@@ -1,0 +1,278 @@
+extends SceneTree
+# تابلت 3:2، لاعب جديد، وجودة عالية: كل شي بلمس حقيقي مثل اللاعب، ونتأكد القائمة مرسومة فعلاً
+
+var g: Node
+var n: int = 0
+
+
+var arabic: bool = false
+
+
+func _initialize() -> void:
+	arabic = TranslationServer.get_locale().begins_with("ar")
+	change_scene_to_file("res://main.tscn")
+	_run()
+
+
+func sec(t: float) -> void:
+	await create_timer(t).timeout
+
+
+func check(ok: bool, t: String) -> void:
+	print(("PASS " if ok else "SCRIPT ERROR FAIL ") + t)
+
+
+func shot(t: String) -> void:
+	await process_frame
+	await process_frame
+	n += 1
+	root.get_texture().get_image().save_jpg("shots/t%02d_%s.jpg" % [n, t], 0.8)
+
+
+func find_btn(q: Node, t: String) -> Button:
+	if q is Button and q.is_visible_in_tree() and q.text.begins_with(t):
+		return q
+	for c in q.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		var r: Button = find_btn(c, t)
+		if r != null:
+			return r
+	return null
+
+
+func touch(p: Vector2, move: Vector2 = Vector2.ZERO, hold: float = 0.0) -> void:
+	for down in [true, false]:
+		if not down:
+			if move != Vector2.ZERO:
+				for i in 5:
+					var d := InputEventScreenDrag.new()
+					d.index = 0
+					d.position = root.get_final_transform() * (p + move * (i + 1) / 5.0)
+					d.relative = root.get_final_transform().basis_xform(move / 5.0)
+					Input.parse_input_event(d)
+					await process_frame
+			if hold > 0.0:
+				await sec(hold)
+		var e := InputEventScreenTouch.new()
+		e.index = 0
+		e.position = root.get_final_transform() * (p if down else p + move)
+		e.pressed = down
+		Input.parse_input_event(e)
+		for i in 3:
+			await process_frame
+
+
+func tap(t: String) -> void:
+	var b: Button = find_btn(g.ui, t)
+	if b == null:
+		check(false, "button " + t)
+		return
+	await touch(b.get_global_rect().get_center())
+	await sec(0.8)
+	print("TAP ", t, " mode=", g.mode, " dialog=", g.dialog != null)
+
+
+# نقرأ البكسل الحقيقي من الشاشة
+func menu_drawn() -> bool:
+	await process_frame
+	await process_frame
+	if not g.menu_ui.is_visible_in_tree() or not is_instance_valid(g.menu_panel):
+		return false
+	var img: Image = root.get_texture().get_image()
+	var r: Rect2 = g.menu_panel.get_global_rect()
+	var p: Vector2 = root.get_final_transform() * (r.position + Vector2(13, r.size.y * 0.8))
+	return img.get_pixelv(Vector2i(p)).get_luminance() < 0.3
+
+
+func back() -> void:
+	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await sec(0.8)
+
+
+func _run() -> void:
+	await sec(0.3)
+	g = current_scene
+	while not g.ready_ok:
+		await process_frame
+	g.auto_q = false
+	g.set_quality(2)
+	await sec(1.0)
+	print("VIEW ", root.size, " ", g.ui.size)
+	# نتأكد الفحص فعلاً بجهاز عربي: عنصر عادي لازم يكون مقلوب
+	check(arabic and not g.ui.is_layout_rtl(), "arabic device")
+	check(Rect2(Vector2.ZERO, g.ui.size).encloses(g.menu_panel.get_global_rect()), "menu inside the screen")
+	check(await menu_drawn(), "menu is on the screen")
+	await shot("menu")
+	var t: float = 0.0
+	while not g.gfx_ok and t < 20.0:
+		await sec(0.3)
+		t += 0.3
+	check(g.gfx_ok and g.gfx_safe == 0, "screen self check")
+	# تغيّر حجم النافذة مثل ما يصير بأندرويد
+	root.size = Vector2i(1400, 840)
+	await sec(0.8)
+	check(await menu_drawn(), "menu after resize")
+	root.size = Vector2i(1400, 920)
+	await sec(0.8)
+	check(await menu_drawn(), "menu after resize back")
+	# زر الرجوع بالقائمة يسأل قبل ما يطلع
+	await back()
+	check(g.dialog != null, "back asks before exit")
+	await shot("ask_exit")
+	await tap("لا، رجوع")
+	check(await menu_drawn(), "menu after no")
+	await tap("الإعدادات")
+	check(g.dialog != null, "settings open")
+	await tap("رجوع")
+	check(await menu_drawn(), "menu after settings")
+	# لاعب جديد: الشخصية أول وبعدين البدء
+	await tap("بدء")
+	check(Rect2(Vector2.ZERO, g.ui.size).encloses(g.dialog.get_child(0).get_global_rect()), "side panel inside the screen")
+	await shot("first_character")
+	await tap("أنثى")
+	check(g.gender == "f", "pick gender")
+	await tap("ذكر")
+	await tap("تمام، يلا نلعب")
+	check(g.made, "character made")
+	await shot("start_panel")
+	await back()
+	check(await menu_drawn(), "menu after back from start")
+	await tap("تغيير الشخصية")
+	await tap("حفظ")
+	check(await menu_drawn(), "menu after character")
+	await tap("بدء")
+	await tap("لعب جديد")
+	await sec(1.0)
+	check(g.mode == "play" and g.solo and g.dialog == null and g.stick.is_visible_in_tree(), "solo play")
+	await shot("play")
+	await touch(g.b_chat.get_global_rect().get_center())
+	await sec(0.6)
+	check(g.dialog != null and Rect2(Vector2.ZERO, g.ui.size).encloses(g.dialog.get_child(0).get_global_rect()), "chat bar inside the screen")
+	await shot("chat")
+	await tap("شلونكم")
+	check(g.dialog == null and g.chat_list.size() > 0, "chat sent")
+	check(not g.b_radio.visible, "no music icon on foot")
+	g.in_car = true
+	await sec(1.6)
+	check(g.b_radio.visible and not g.b_up.visible, "music icon in my car")
+	g.radio_on = true
+	await sec(1.6)
+	var l0: float = g.music.lvl
+	await touch(g.b_up.get_global_rect().get_center())
+	await touch(g.b_up.get_global_rect().get_center())
+	check(g.music.lvl > l0 + 0.15, "louder by touch %.1f" % g.music.lvl)
+	await touch(g.b_down.get_global_rect().get_center())
+	check(absf(g.music.lvl - l0 - 0.1) < 0.02, "quieter by touch %.1f" % g.music.lvl)
+	await shot("music_car")
+	g.radio_on = false
+	await touch(g.b_radio.get_global_rect().get_center())
+	await sec(0.6)
+	check(find_btn(g.ui, "ضيف أغاني") != null, "music by touch")
+	await tap("رجوع")
+	g.in_car = false
+	await sec(1.2)
+	await touch(g.b_job.get_global_rect().get_center())
+	await sec(0.6)
+	check(find_btn(g.ui, "ابدي") != null, "jobs by touch")
+	await tap("رجوع")
+	await back()
+	check(g.dialog != null, "back opens the pause page")
+	await shot("pause")
+	# تعديل الأزرار بلمس حقيقي
+	await tap("التحكم")
+	await shot("controls")
+	await tap("تعديل كل زر")
+	await tap("أزرار السيارة")
+	var gas: Rect2 = g.b_gas.get_global_rect()
+	await tap("+")
+	await tap("+")
+	check(g.b_gas.get_global_rect().size.x > gas.size.x * 1.15, "gas pedal grows")
+	var bp: Vector2 = g.b_brake.get_global_rect().get_center()
+	await touch(bp, Vector2(-120, -60))
+	check(g.edit_sel == "brake" and g.b_brake.get_global_rect().get_center().distance_to(bp + Vector2(-120, -60)) < 12.0, "brake moves")
+	await shot("edit_car")
+	await tap("أزرار المشي")
+	await touch(g.b_hand.get_global_rect().get_center())
+	await tap("+")
+	check(g.edit_sel == "hand" and g.b_hand.scale.x > 1.05, "hand grows")
+	await shot("edit_foot")
+	await tap("تم")
+	check(not g.edit_on and g.dialog != null, "edit closes to settings")
+	var keep: Dictionary = g.pad_cfg.duplicate(true)
+	g.pad_cfg = {}
+	g._load_settings()
+	check(g.pad_cfg.has("brake") and absf(g.pad_cfg["gas"]["s"] - keep["gas"]["s"]) < 0.01, "buttons saved")
+	g._place_pads()
+	await tap("رجوع")
+	g.in_car = true
+	await sec(0.8)
+	await touch(g.b_gas.get_global_rect().get_center(), Vector2.ZERO, 0.8)
+	check(g.v > 0.3 or g.car_z != 0.0, "drive with big pedal")
+	# الستيرن بلمس حقيقي: نمسكه من فوگ ونلفه يمين
+	check(g.b_wheel.visible and not g.stick.visible, "steering wheel in the car")
+	g.v = 8.0
+	var h0: float = g.car_h
+	await touch(g._wheel_c() + Vector2(0, -90) * g.joy_size, Vector2(88, 70) * g.joy_size, 0.5)
+	check(wrapf(g.car_h - h0, -PI, PI) < -0.08, "wheel turns right %.2f" % wrapf(g.car_h - h0, -PI, PI))
+	await sec(1.0)
+	check(absf(g.wheel_a) < 0.1, "wheel comes back")
+	await shot("wheel")
+	h0 = g.car_h
+	g.v = 8.0
+	await touch(g._wheel_c() + Vector2(0, -90) * g.joy_size, Vector2(-88, 70) * g.joy_size, 0.5)
+	check(wrapf(g.car_h - h0, -PI, PI) > 0.08, "wheel turns left")
+	await shot("big_buttons")
+	g.v = 0.0
+	g.in_car = false
+	await back()
+	await tap("اللعب")
+	await tap("القائمة الرئيسية")
+	check(g.mode == "menu" and await menu_drawn(), "menu from play")
+	await tap("بدء")
+	await shot("start_again")
+	await tap("سوي عالم جديد")
+	await tap("افتح العالم")
+	t = 0.0
+	while g.mode != "play" and t < 25.0:
+		await sec(0.3)
+		t += 0.3
+	check(g.mode == "play" and not g.solo, "world play")
+	# قائمة الرقصات بلمس حقيقي
+	await sec(1.0)
+	await touch(g.b_dance.get_global_rect().get_center())
+	await sec(0.3)
+	check(g.dance_box.visible, "dance menu opens")
+	await shot("dance_menu")
+	var tiles: Array = g.dance_box.get_children().filter(func(c: Node) -> bool: return c is Button)
+	await touch(tiles[5].get_global_rect().get_center())
+	await sec(3.0)
+	check(g.me_pose == "d5" and not g.dance_box.visible, "sad sitting by touch")
+	await shot("sad")
+	await touch(g.b_dance.get_global_rect().get_center())
+	await sec(0.3)
+	await touch(tiles[5].get_global_rect().get_center())
+	await sec(0.3)
+	check(g.me_pose == "", "same tile again stands up")
+	await touch(g.b_set.get_global_rect().get_center())
+	await sec(0.8)
+	check(g.dialog != null, "gear by touch")
+	await tap("القائمة الرئيسية")
+	check(g.mode == "menu" and await menu_drawn(), "menu from world")
+	await tap("بدء")
+	await shot("start_world")
+	await tap("رجوع")
+	# نخفي القائمة عمداً: الفحص لازم يلاحظ ويجرّب الوضع الآمن
+	g.menu_ui.modulate.a = 0.0
+	g.gfx_ok = false
+	t = 0.0
+	while not g.gfx_ok and t < 40.0:
+		await sec(0.3)
+		t += 0.3
+	check(g.gfx_ok and g.gfx_safe == 2, "self check notices a hidden menu")
+	g.menu_ui.modulate.a = 1.0
+	await sec(1.0)
+	await shot("safe_mode")
+	check(await menu_drawn(), "menu in safe mode")
+	print("TOUCH DONE ", n)
+	quit()
