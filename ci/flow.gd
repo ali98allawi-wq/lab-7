@@ -412,8 +412,10 @@ func _park() -> void:
 	g._toggle_car()
 	g.yaw = -0.9
 	g.yaw_hold = 9.0
+	await hold(func() -> bool: return g.ent.get("st", "") == "in", 9.0)
+	g.cam_d = 4.0
 	for k in 14:
-		await sec(0.16)
+		await sec(0.06)
 		await shot("enter_%d" % k)
 	await hold(func() -> bool: return g.in_car and g.ent.is_empty(), 12.0)
 	check(g.in_car and g.cur == 0 and g.garage[1].has("at"), "drives the other car")

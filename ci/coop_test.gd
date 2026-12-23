@@ -182,6 +182,7 @@ func _rider() -> void:
 				break
 		g.life.reset()
 		g._slow()
+		print("COPY w8=", w8, " p2=", id_of("p2"), " vis=", g.b_copy.visible, " t=", g.b_copy.get_child(0).text, " can=", g._can_dance(), " pose=", g.me_pose, " path=", g.me_path.size(), " dlg=", g.dialog != null, " busy=", g.front.busy(), " cam=", g.cam_kind, " with=", g.dance_with, " st=", g.buddy.st, " ent=", g.ent)
 		check(w8 == id_of("p2") and g.b_copy.visible and g.b_copy.get_child(0).text == "اركص مثل علي", "copy dance button")
 		g.start_dance(1, w8)
 		flag("dance_p3")
