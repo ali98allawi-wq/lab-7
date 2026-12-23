@@ -1,0 +1,73 @@
+name: Droid
+on:
+  push:
+    branches: [main, lab]
+    paths: [music.gd, droid_player.gd, ci/droid_test.gd, ci/droid_go.txt, .github/workflows/droid.yml]
+permissions:
+  contents: write
+jobs:
+  droid:
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swangle_indirect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache/restore@v4
+        with: { path: ~/gd, key: godot-4.8-stable-android-linux, fail-on-cache-miss: true }
+      - run: keytool -genkeypair -keystore ci/tmp.p12 -storetype PKCS12 -storepass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname CN=t
+      - name: Export
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL; df -h / | tail -1
+          D=4.8.stable; mkdir -p ~/.local/share/godot/export_templates/$D ~/.config/godot out
+          cp ~/gd/t/* ~/.local/share/godot/export_templates/$D/
+          for f in editor_settings-4.tres editor_settings-4.8.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$PWD/ci/tmp.p12" > ~/.config/godot/$f
+          done
+          sed -i -e 's/^include_filter=.*/include_filter="*.bin"/' -e 's/x86_64=false/x86_64=true/' -e 's/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+          rm -f ci/.gdignore; mkdir -p ci && cp ci/droid_test.gd ci/tone.bin . 
+          printf '\n[autoload]\n\nDroidTest="*res://droid_test.gd"\n' >> project.godot
+          ~/gd/godot --headless --path . --import >/dev/null 2>&1
+          ~/gd/godot --headless --path . --export-debug Android out/t.apk 2>&1 | tail -15
+          test -s out/t.apk && unzip -l out/t.apk | grep -E "droid_test|tone.bin"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          cat > run.sh <<'X'
+          adb install -r out/t.apk
+          adb logcat -c
+          adb shell monkey -p com.ali.mazad -c android.intent.category.LAUNCHER 1
+          for i in $(seq 1 200); do adb logcat -d | grep -q "DROID DONE" && break; for p in 1 2 3 4 5; do adb logcat -d | grep -q "DROID SHOT $p" && test ! -e shot$p.png && adb exec-out screencap -p > shot$p.png; done; sleep 3; done
+          adb logcat -d > droid.log
+          adb exec-out screencap -p > droid.png
+          adb shell pidof com.ali.mazad
+          grep -E "godot|Godot|ali.mazad|AndroidRuntime|DEBUG|libc " droid.log | tail -90
+          grep -iE "DROID|SCRIPT ERROR|godot.*E |FATAL|MediaPlayer|JavaClass" droid.log | head -80
+          X
+          sed -i 's/^ *//' run.sh
+      - name: Screen
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libxcb-cursor0 >/dev/null
+          (Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &)
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          disk-size: 3000M
+          emulator-options: ${{ matrix.gpu != 'host' && '-no-window' || '' }} -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          script: bash run.sh
+        env:
+          DISPLAY: ':99'
+      - name: Upload
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete droid-${{ matrix.gpu }} --yes --cleanup-tag 2>/dev/null || true
+          gh release create droid-${{ matrix.gpu }} droid.log droid.png $(ls shot*.png) --prerelease --title droid-${{ matrix.gpu }} --notes test --target "$GITHUB_SHA" || true
+      - name: Result
+        run: |
+          ! grep -q "DROID FAIL" droid.log && grep -q "DROID DONE" droid.log

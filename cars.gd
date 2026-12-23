@@ -1,0 +1,875 @@
+extends RefCounted
+# السيارات والماطورات والأشخاص. المجسمات من art/ والبايسكل مرسوم بالكود
+
+const Buf = preload("res://meshbuf.gd")
+const M3d = preload("res://m3d.gd")
+const Human = preload("res://human.gd")
+const COLORS := ["8e1220", "0e2742", "d9a21a", "17432f", "c9ced2", "f1efe8", "15181b", "6a4a2c", "31566e"]
+const KINDS := ["sedan", "pickup", "roadster", "classic", "royal", "sport"]
+# art ملف المجسم، seat مكان حوض السايق، pas مكان الراكب، l نص الطول و w نص العرض، top السقف، deck مكان السبويلر
+const DATA := {
+	"sedan": {"n": "الرافد", "t": "صالون", "v": 12, "mx": 175.0, "acc": 5.2, "art": "sedan", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "deck": [1.02, -2.1], "side": 1.75},
+	"pickup": {"n": "جبّار", "t": "بيك أب", "v": 26, "mx": 165.0, "acc": 4.8, "art": "truck", "floor": 0.52, "rec": -0.1, "seat": [0.42, 0.96, -0.20], "back": [-0.42, 0.96, -0.95], "l": 2.85, "w": 1.08, "top": 1.85, "deck": [1.32, -3.0], "side": 1.85, "off": -0.45},
+	"roadster": {"n": "ليالي بغداد", "t": "مكشوفة خمسينات", "v": 30, "mx": 180.0, "acc": 5.6, "art": "roadster", "floor": 0.24, "rec": -0.22, "seat": [0.31, 0.54, -0.32], "back": [-0.31, 0.54, -0.32], "l": 2.2, "w": 0.89, "top": 0.95, "deck": [0.80, -1.95], "side": 1.6, "open": true},
+	"classic": {"n": "تحفة", "t": "كلاسيك ستينات", "v": 38, "mx": 195.0, "acc": 6.0, "art": "gt", "floor": 0.22, "rec": -0.25, "seat": [0.31, 0.53, -0.45], "back": [-0.31, 0.53, -0.45], "l": 2.35, "w": 0.87, "top": 0.95, "deck": [0.80, -2.05], "side": 1.6, "open": true},
+	"royal": {"n": "الملكية", "t": "صالون فخم", "v": 62, "mx": 215.0, "acc": 6.4, "art": "saloon", "floor": 0.27, "rec": -0.14, "seat": [0.40, 0.72, 0.08], "back": [-0.44, 0.72, -1.30], "l": 2.75, "w": 1.08, "top": 1.64, "deck": [1.16, -2.5], "side": 1.9, "off": -0.14},
+	"sport": {"n": "شهاب", "t": "سوبر سبورت", "v": 95, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
+	"bike": {"n": "بايسكل", "t": "بلا بانزين", "v": 0.35, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
+	"scooter": {"n": "زاجل", "t": "سكوتر", "v": 2.5, "mx": 95.0, "acc": 3.6, "art": "scooter", "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
+	"chopper": {"n": "الصقر", "t": "چوپر", "v": 8, "mx": 165.0, "acc": 6.0, "art": "chopper", "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
+	"tour": {"n": "الرحّال", "t": "ماطور سفر", "v": 10, "mx": 190.0, "acc": 6.4, "art": "tour", "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
+	"race": {"n": "الريح", "t": "ماطور سباق", "v": 14, "mx": 285.0, "acc": 10.5, "art": "race", "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
+	"taxi": {"n": "تكسي بغداد", "t": "تكسي", "v": 14, "mx": 150.0, "acc": 5.0, "art": "taxi", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "side": 1.75},
+	"tipper": {"n": "القلاب", "t": "شاحنة", "v": 70, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.9, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
+	"semi": {"n": "التريلة", "t": "رأس تريلة", "v": 85, "mx": 125.0, "acc": 3.2, "art": "semi", "floor": 1.22, "rec": -0.05, "seat": [0.52, 1.60, 0.70], "back": [-0.52, 1.60, 0.70], "l": 3.85, "w": 1.3, "top": 3.4, "side": 2.4},
+}
+const TWO := ["bike", "scooter", "chopper", "tour", "race"]
+# الزحمة: نوع ولون لكل سيارة، وبالترتيب حتى الجودة الخفيفة تاخذ الأول
+const TRAFFIC := [["taxi", ""], ["sedan", "c9ced2"], ["pickup", "8a7b5e"], ["sedan", "15181b"], ["taxi", ""], ["royal", "0e2742"], ["tipper", ""], ["sedan", "8e1220"], ["pickup", "f1efe8"], ["classic", "17432f"], ["taxi", ""], ["semi", ""], ["sedan", "f1efe8"], ["roadster", "15181b"]]
+
+const CAR_SHADER := "
+shader_type spatial;
+render_mode diffuse_lambert, specular_schlick_ggx, cull_back;
+uniform vec3 paint = vec3(0.5);
+uniform vec3 rim = vec3(-1.0);
+uniform float lamp = 0.0;
+uniform float stop = 0.0;
+uniform float dirt = 0.0;
+global uniform vec3 sky_top;
+global uniform vec3 sky_hor;
+varying flat float kind;
+varying vec3 lp;
+uniform float foam_on = 0.0;
+uniform float foam[8];
+uniform vec3 foam_at;
+uniform vec2 foam_h;
+uniform vec3 foam_z;
+varying vec3 fp;
+float fh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float fn(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(fh(i), fh(i + vec3(1,0,0)), f.x), mix(fh(i + vec3(0,1,0)), fh(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(fh(i + vec3(0,0,1)), fh(i + vec3(1,0,1)), f.x), mix(fh(i + vec3(0,1,1)), fh(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// كم رغوة بهذي النقطة: الجهة المرشوشة، وتسيل لجوّه بخطوط
+float foam_of(vec3 p, out float puff) {
+	vec3 q = abs(p) / foam_z;
+	if (q.x > 1.12 || q.z > 1.08 || q.y > 1.15 || p.y < -0.1) { puff = 0.0; return 0.0; }
+	float s = atan(p.x, p.z) / 6.2831853 * 8.0 - 0.5;
+	s = s < 0.0 ? s + 8.0 : s;
+	int a = int(s) % 8;
+	float v = mix(foam[a], foam[(a + 1) % 8], smoothstep(0.0, 1.0, fract(s)));
+	float drip = fn(vec3(p.x * 15.0, p.y * 1.6, p.z * 15.0));
+	float fine = fn(p * 24.0);
+	puff = fn(p * 11.0) * 0.4 + fine * 0.35 + fn(p * 62.0) * 0.25;
+	float need = drip * 0.42 + fine * 0.33 + (1.0 - clamp(p.y / foam_z.y, 0.0, 1.0)) * 0.12;
+	// بين الفقاعات يبقى فلم صابون خفيف، فالصبغ يبين باهت مو بقع
+	return max(smoothstep(need - 0.10, need + 0.10, v * 1.12 - 0.05), smoothstep(0.0, 0.5, v) * (0.5 + 0.2 * fine));
+}
+void vertex() {
+	if (foam_on > 0.5) {
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
+		fp = vec3(w.x * foam_h.y - w.z * foam_h.x, w.y, w.x * foam_h.x + w.z * foam_h.y);
+	}
+	kind = floor(COLOR.a * 8.0 + 0.5);
+	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
+	lp = VERTEX;
+}
+void fragment() {
+	vec3 c = COLOR.rgb;
+	float rough = UV.x;
+	float metal = UV.y;
+	if (kind == 1.0) { c = min(paint * 1.45, vec3(0.95)); rough = 0.2; metal = 0.35; }
+	if (kind == 6.0) { c = paint * 0.7; }
+	if (kind == 8.0 && rim.r >= 0.0) { c = rim; }
+	if (kind == 1.0 || kind == 8.0) {
+		c = mix(c, vec3(0.36, 0.25, 0.14), dirt * (0.35 + 0.5 * smoothstep(0.9, 0.2, lp.y)));
+		rough = mix(rough, 0.95, dirt);
+		metal *= 1.0 - dirt;
+	}
+	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	vec3 env = mix(sky_hor * 0.28, sky_hor, smoothstep(-0.12, 0.06, r.y));
+	env = mix(env, sky_top, smoothstep(0.06, 0.7, r.y));
+	float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	float gl = 1.0 - rough;
+	ALBEDO = c * (1.0 - metal * 0.75);
+	ROUGHNESS = clamp(rough, 0.12, 1.0);
+	SPECULAR = 0.5;
+	EMISSION = env * (metal * c * (0.35 + 0.65 * gl) + f * gl * 0.7);
+	if (kind == 2.0) { EMISSION += vec3(1.0, 0.95, 0.82) * lamp * 1.6; }
+	if (kind == 3.0) { EMISSION += vec3(0.9, 0.02, 0.01) * (lamp * 0.35 + stop * 1.6); }
+	if (kind == 5.0) { EMISSION += c * 0.6; }
+	if (foam_on > 0.5) {
+		float pf;
+		float k = foam_of(fp, pf);
+		if (k > 0.01) {
+			// انتفاخ: نميّل السطح حسب شكل الفقاعات
+			vec3 g = vec3(dFdx(pf), dFdy(pf), 0.0);
+			vec3 fnm = normalize(NORMAL - vec3(clamp(g.xy * 5.0, vec2(-0.6), vec2(0.6)), 0.0) * k);
+			NORMAL = normalize(mix(NORMAL, fnm, k));
+			vec3 fc = mix(vec3(0.80, 0.85, 0.90), vec3(0.98, 0.99, 1.0), smoothstep(0.28, 0.58, pf));
+			ALBEDO = mix(ALBEDO, fc, k);
+			ROUGHNESS = mix(ROUGHNESS, 0.8, k);
+			SPECULAR = mix(SPECULAR, 0.3, k);
+			EMISSION = mix(EMISSION, fc * 0.10, k);
+		}
+	}
+}
+"
+const GLASS_SHADER := "
+shader_type spatial;
+render_mode diffuse_lambert, cull_disabled, depth_draw_never;
+uniform vec4 tint = vec4(0.0, 0.0, 0.0, 0.0);
+global uniform vec3 sky_top;
+global uniform vec3 sky_hor;
+uniform float foam_on = 0.0;
+uniform float foam[8];
+uniform vec3 foam_at;
+uniform vec2 foam_h;
+uniform vec3 foam_z;
+varying vec3 fp;
+float fh(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float fn(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(fh(i), fh(i + vec3(1,0,0)), f.x), mix(fh(i + vec3(0,1,0)), fh(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(fh(i + vec3(0,0,1)), fh(i + vec3(1,0,1)), f.x), mix(fh(i + vec3(0,1,1)), fh(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// كم رغوة بهذي النقطة: الجهة المرشوشة، وتسيل لجوّه بخطوط
+float foam_of(vec3 p, out float puff) {
+	vec3 q = abs(p) / foam_z;
+	if (q.x > 1.12 || q.z > 1.08 || q.y > 1.15 || p.y < -0.1) { puff = 0.0; return 0.0; }
+	float s = atan(p.x, p.z) / 6.2831853 * 8.0 - 0.5;
+	s = s < 0.0 ? s + 8.0 : s;
+	int a = int(s) % 8;
+	float v = mix(foam[a], foam[(a + 1) % 8], smoothstep(0.0, 1.0, fract(s)));
+	float drip = fn(vec3(p.x * 7.0, p.y * 1.3, p.z * 7.0));
+	float big = fn(p * 5.0);
+	puff = big * 0.5 + fn(p * 13.0) * 0.32 + fn(p * 34.0) * 0.18;
+	float need = drip * 0.45 + big * 0.35 + (1.0 - clamp(p.y / foam_z.y, 0.0, 1.0)) * 0.12;
+	return smoothstep(need - 0.06, need + 0.1, v * 1.12 - 0.04);
+}
+void vertex() {
+	if (foam_on > 0.5) {
+		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
+		fp = vec3(w.x * foam_h.y - w.z * foam_h.x, w.y, w.x * foam_h.x + w.z * foam_h.y);
+	}
+}
+void fragment() {
+	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
+	vec3 env = mix(sky_hor * 0.4, sky_hor, smoothstep(-0.12, 0.06, r.y));
+	env = mix(env, sky_top, smoothstep(0.06, 0.7, r.y));
+	float f = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 4.0);
+	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)), tint.rgb, tint.a);
+	EMISSION = env * f * 0.75;
+	ROUGHNESS = 0.2;
+	ALPHA = clamp(mix(COLOR.a * 0.8, max(COLOR.a, tint.a), step(0.01, tint.a)) + f * 0.35, 0.0, 0.97);
+	if (foam_on > 0.5) {
+		float pf;
+		float k = foam_of(fp, pf);
+		vec3 fc = mix(vec3(0.80, 0.85, 0.90), vec3(0.98, 0.99, 1.0), smoothstep(0.28, 0.58, pf));
+		ALBEDO = mix(ALBEDO, fc, k);
+		EMISSION = mix(EMISSION, fc * 0.10, k);
+		ROUGHNESS = mix(ROUGHNESS, 0.8, k);
+		ALPHA = mix(ALPHA, 0.97, k);
+	}
+}
+"
+
+var mat: Material
+var shadow_mat: ShaderMaterial
+var car_sh: Shader
+var glass_sh: Shader
+var clear_glass: ShaderMaterial
+var parts: Dictionary = {}
+var far_mats: Dictionary = {}
+var lite: int = 1
+
+
+func _init(m: Material) -> void:
+	mat = m
+	RenderingServer.global_shader_parameter_add("sky_top", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.1, 0.35, 0.5))
+	RenderingServer.global_shader_parameter_add("sky_hor", RenderingServer.GLOBAL_VAR_TYPE_VEC3, Vector3(0.8, 0.7, 0.5))
+	car_sh = Shader.new()
+	car_sh.code = CAR_SHADER
+	glass_sh = Shader.new()
+	glass_sh.code = GLASS_SHADER
+	clear_glass = ShaderMaterial.new()
+	clear_glass.shader = glass_sh
+	# ظل ناعم تحت السيارة
+	var ss := Shader.new()
+	ss.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never;\nvoid fragment() { vec2 p = abs(UV - 0.5) * 2.0; float a = (1.0 - smoothstep(0.55, 1.0, p.x)) * (1.0 - smoothstep(0.7, 1.0, p.y)); ALBEDO = vec3(0.01, 0.03, 0.04); ALPHA = a * 0.62; }"
+	shadow_mat = ShaderMaterial.new()
+	shadow_mat.shader = ss
+
+
+static func half_len(k: String) -> float:
+	return DATA[k]["l"]
+
+
+static func lin(hex: String) -> Vector3:
+	var c: Color = Color(hex).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b)
+
+
+func sky(top: Color, hor: Color) -> void:
+	var a: Color = top.srgb_to_linear()
+	var b: Color = hor.srgb_to_linear()
+	RenderingServer.global_shader_parameter_set("sky_top", Vector3(a.r, a.g, a.b))
+	RenderingServer.global_shader_parameter_set("sky_hor", Vector3(b.r, b.g, b.b))
+
+
+# مجسم مشترك بين كل السيارات من نفس النوع
+func _mesh(art: String, key: String, l: Array) -> ArrayMesh:
+	var k: String = art + key
+	if parts.has(k):
+		return parts[k]
+	var m := ArrayMesh.new()
+	for r in l:
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, M3d.arrays(art, r, false))
+		m.surface_set_name(m.get_surface_count() - 1, "g" if int(r["g"]) == 1 else "b")
+	if l.is_empty():
+		m = null
+	parts[k] = m
+	return m
+
+
+func _inst(m: ArrayMesh, body_m: Material, glass_m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = m
+	for i in m.get_surface_count():
+		mi.set_surface_override_material(i, glass_m if m.surface_get_name(i) == "g" else body_m)
+	return mi
+
+
+func paint_mat(art: String, hex: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = car_sh
+	if hex == "":
+		var p: Array = M3d.head(art)["paint"]
+		var c := Color(p[0], p[1], p[2]).srgb_to_linear()
+		m.set_shader_parameter("paint", Vector3(c.r, c.g, c.b))
+	else:
+		m.set_shader_parameter("paint", lin(hex))
+	return m
+
+
+func _shadow(w: float, l: float, y: float) -> MeshInstance3D:
+	var sh := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(w, l)
+	pm.material = shadow_mat
+	sh.mesh = pm
+	sh.position.y = y
+	return sh
+
+
+# سيارة بعيدة: مجسمين بس، للزحمة والمعارض
+func make(kind: String, hex: String, _still: bool = true) -> Node3D:
+	var d: Dictionary = DATA[kind]
+	var art: String = d["art"]
+	var g := Node3D.new()
+	var key: String = art + hex
+	if not far_mats.has(key):
+		far_mats[key] = paint_mat(art, hex)
+	var mi: MeshInstance3D = _inst(_mesh(art, "far", M3d.head(art)["far"]), far_mats[key], clear_glass)
+	g.add_child(mi)
+	g.add_child(_shadow(d["w"] * 2.0 + 0.7, d["l"] * 2.0 + 0.9, 0.05))
+	g.set_meta("far", mi)
+	g.set_meta("wheels", [])
+	g.set_meta("r", 0.36)
+	return g
+
+
+const UP := [0.0, -0.07, 0.16, 0.42]
+const WHEEL_K := [1.0, 1.0, 1.16, 1.5]
+const OUT := [0.0, 0.0, 0.05, 0.22]
+const NEON := ["", "2aa8ff", "ff3b30", "35e06f", "b04dff", "ffffff"]
+const RIMS := ["", "e9eef0", "d9a520", "101316", "b9c6ca"]
+const TINT := [Vector4(0, 0, 0, 0), Vector4(0.03, 0.05, 0.06, 0.55), Vector4(0.01, 0.015, 0.02, 0.8), Vector4(0.0, 0.0, 0.0, 0.96)]
+
+
+func _glass(_tint: int) -> Material:
+	return clear_glass
+
+
+# لون البدي حسب الصبغ والنظافة
+func tone(c: Dictionary) -> String:
+	var col := Color(c["c"])
+	var p: float = c["p"]
+	if p < 0.5:
+		col = col.lerp(Color("8a6a52"), 0.4 * (1.0 - p * 2.0))
+	return col.to_html(false)
+
+
+# مركبة كاملة بقطعها: أبواب تنفتح وتايرات تلف وستيرن
+func model(kind: String, hex: String, lv: int) -> Node3D:
+	var d: Dictionary = DATA[kind]
+	var art: String = d["art"]
+	var h: Dictionary = M3d.head(art)
+	var bm: ShaderMaterial = paint_mat(art, hex)
+	var gm := ShaderMaterial.new()
+	gm.shader = glass_sh
+	var g := Node3D.new()
+	var hull := Node3D.new()
+	g.add_child(hull)
+	var nodes: Array = []
+	var wheels: Array = []
+	var doors: Dictionary = {}
+	var r: float = 0.36
+	for i in h["parts"].size():
+		var p: Dictionary = h["parts"][i]
+		var nm: String = p["n"]
+		var n := Node3D.new()
+		var t := Vector3(p["t"][0], p["t"][1], p["t"][2])
+		var q := Quaternion(p["q"][0], p["q"][1], p["q"][2], p["q"][3]).normalized()
+		var hold: Node3D = n
+		var wheel: bool = nm.begins_with("Wheel")
+		n.position = t
+		if wheel:
+			# محور يلف بالاستدارة، وجوّاه محور يدور، وجوّاه المجسم
+			var s := Node3D.new()
+			n.add_child(s)
+			hold = Node3D.new()
+			hold.quaternion = q
+			s.add_child(hold)
+			wheels.append([n, s, nm])
+			if int(p["p"]) <= 0:
+				r = t.y
+		else:
+			n.quaternion = q
+		# النقلات محسوبة على الأب، وكل القطع بنفس اتجاه البدي
+		var pr: int = int(p["p"])
+		if pr < 0:
+			hull.add_child(n)
+		elif wheel and pr == 0 and h["parts"][0]["n"] != "Motorcycle" and h["parts"][0]["n"] != "Scooter":
+			g.add_child(n)
+		else:
+			nodes[pr].add_child(n)
+		nodes.append(hold if not wheel else n)
+		var m: ArrayMesh = _mesh(art, "%d_%d" % [i if not wheel else _same(h, i), lv], p["l"][lv])
+		if m != null:
+			hold.add_child(_inst(m, bm, gm))
+		if p.has("open") and nm.begins_with("Door"):
+			var ax: Array = p["open"]["axis"]
+			var bb: AABB = m.get_aabb() if m != null else AABB(Vector3(-0.1, -0.3, -1.0), Vector3(0.2, 0.8, 1.0))
+			var sx: float = signf(t.x)
+			var hn := Vector3(bb.position.x + (bb.size.x if sx > 0.0 else 0.0), bb.position.y + bb.size.y * (0.56 if bb.size.y > 0.75 else 0.75), bb.position.z + 0.14)
+			doors[nm] = [n, deg_to_rad(float(p["open"]["deg"])), 0.0, 0.0, Vector3(ax[0], ax[1], ax[2]).normalized(), q, hn]
+		elif nm == "Steering_Wheel":
+			g.set_meta("sw", [n, q])
+		elif nm == "Fork":
+			g.set_meta("fork", [n, q])
+	g.set_meta("hull", hull)
+	g.set_meta("wheels", wheels)
+	g.set_meta("doors", doors)
+	g.set_meta("r", r)
+	g.set_meta("mat", bm)
+	g.set_meta("glass", gm)
+	g.set_meta("kind", kind)
+	var sh: MeshInstance3D = _shadow(d["w"] * 2.0 + (0.7 if not TWO.has(kind) else 0.15), d["l"] * 2.0 + (0.9 if not TWO.has(kind) else 0.3), 0.05)
+	g.add_child(sh)
+	if TWO.has(kind):
+		g.set_meta("sh", sh)
+	return g
+
+
+# مقعد راكب: مكان فارغ جوّه السيارة، والي يركب ينحط عليه بالضبط
+class Seat extends Node3D:
+	var grips: Array = []
+	var pegs: Array = []
+	var lean: float = 0.0
+	var door: String = ""
+	var stand: Vector2 = Vector2.ZERO
+	# نفس مكان راكب التكسي
+	var back: bool = false
+
+
+# التايرات المتشابهة تشترك بنفس المجسم
+func _same(h: Dictionary, i: int) -> int:
+	var l: Array = h["parts"][i]["l"]
+	for k in i:
+		if h["parts"][k]["n"].begins_with("Wheel") and h["parts"][k]["l"] == l:
+			return k
+	return i
+
+
+func _rider(look: Dictionary, _at: Vector3, hands: Array, pegs: Array, lean: float) -> Node3D:
+	var man: Node3D = person(look)
+	man.state("ride" if not pegs.is_empty() else "drive")
+	man.lean = lean
+	man.set_meta("h", hands)
+	man.set_meta("p", pegs)
+	return man
+
+
+# نكعّد الشخص: حوضه بهاي النقطة، ونحوّل أماكن اليدين لمكانه
+func _sit_at(man: Node3D, at: Vector3, k: float = 1.0) -> void:
+	man.scale = Vector3.ONE * k
+	man.position = at + Human.seat_off(man.g == "f") * k
+	man.grips = []
+	man.pegs = []
+	for v in man.get_meta("h"):
+		man.grips.append((v - man.position) / k)
+	for v in man.get_meta("p"):
+		man.pegs.append((v - man.position) / k)
+
+
+# معلومات الصعود: ماطور، ارتفاع الأرضية، نص العرض، ومكشوفة لو لا
+func _mount(n: Node3D, kind: String, seat: Vector3) -> void:
+	var d: Dictionary = DATA[kind]
+	n.set_meta("mount", {"two": TWO.has(kind), "floor": float(d.get("floor", 0.0)), "seat": seat, "w": float(d["w"]), "duck": 0.0 if d.has("open") or TWO.has(kind) or float(d.get("floor", 0.0)) > 0.9 else 1.0})
+
+
+# السگف فوگ راس السايق والراكب الي ورا. الي راسه يطلع ينزل بمقعده ويرجع ليورا
+const ROOF := {"sedan": [1.32, 1.18], "taxi": [1.32, 1.18], "sport": [1.07, 1.07], "royal": [1.58, 1.46]}
+
+
+# يرجع [نزول المقعد، الحجم، الميلان]
+static func _fit(kind: String, back: bool, rec: float) -> Array:
+	if TWO.has(kind):
+		return [0.0, 1.0, rec]
+	var k: float = 0.93
+	var le: float = minf(rec, -0.42) if back and ROOF.has(kind) else rec
+	if not ROOF.has(kind):
+		return [0.0, k, le]
+	var y: float = DATA[kind]["back" if back else "seat"][1]
+	var tall: float = 0.99 * cos(le)
+	var more: float = y + tall * k - float(ROOF[kind][1 if back else 0])
+	var drop: float = clampf(more, 0.0, 0.09)
+	return [drop, maxf(0.80, k - maxf(0.0, more - drop) / tall), le]
+
+
+func _seat(hull: Node3D, kind: String, p: Vector3, door_n: String, grips: Array, pegs: Array, lean: float, side: float, back: bool) -> Seat:
+	var q := Seat.new()
+	var ft: Array = _fit(kind, p.z < float(DATA[kind]["seat"][2]) - 0.3, lean)
+	var k: float = ft[1]
+	p.y -= float(ft[0])
+	lean = ft[2]
+	q.scale = Vector3.ONE * k
+	q.position = p + Human.seat_off(false) * k
+	for v in grips:
+		q.grips.append((v - q.position) / k)
+	for v in pegs:
+		q.pegs.append((v - q.position) / k)
+	q.lean = lean
+	q.door = door_n
+	q.stand = Vector2(side, p.z + 0.1)
+	q.back = back
+	hull.add_child(q)
+	_mount(q, kind, p)
+	return q
+
+
+# مقاعد الركاب: صالون 3، ذات البابين والشاحنة 1، الماطور الكبير 1
+func _seats(g: Node3D, hull: Node3D, kind: String) -> void:
+	var d: Dictionary = DATA[kind]
+	var out: Array = []
+	if TWO.has(kind):
+		if kind != "bike" and kind != "scooter":
+			var s: Vector3 = v3(d["seat"])
+			var pg: Vector3 = v3(d["peg"])
+			out.append(_seat(hull, kind, s + Vector3(0, 0.08, -0.36), "", [Vector3(0.17, s.y + 0.24, s.z + 0.06), Vector3(-0.17, s.y + 0.24, s.z + 0.06)], [Vector3(0.25, pg.y + 0.06, s.z - 0.02), Vector3(-0.25, pg.y + 0.06, s.z - 0.02)], minf(0.18, float(d["lean"]) + 0.06), float(d["side"]), true))
+		g.set_meta("seats", out)
+		return
+	var ds: Dictionary = g.get_meta("doors")
+	var a: Vector3 = v3(d["seat"])
+	var b: Vector3 = v3(d["back"])
+	var fl: float = d["floor"]
+	var side: float = d["side"]
+	var l: Array = [["Door_R", b, -1.0, true]]
+	if ds.has("Door_RL"):
+		l = [["Door_FR", Vector3(-a.x, a.y, a.z), -1.0, false], ["Door_RR", b, -1.0, true], ["Door_RL", Vector3(-b.x, b.y, b.z), 1.0, false]]
+	for q in l:
+		var p: Vector3 = q[1]
+		var fz: float = 0.74 if q[0] == "Door_FR" or q[0] == "Door_R" else 0.55
+		out.append(_seat(hull, kind, p, q[0], [], [Vector3(p.x + 0.12, fl, p.z + fz), Vector3(p.x - 0.12, fl, p.z + fz + 0.02)], d["rec"], side * float(q[2]), q[3]))
+	g.set_meta("seats", out)
+
+
+# أوقات الصعود: a من يبدي يدخل، d شگد ياخذ
+static func times(n: Node3D) -> Dictionary:
+	var m: Dictionary = n.get_meta("mount", {})
+	if m.get("two", false):
+		return {"a": 0.2, "d": 1.25}
+	return {"a": 0.8, "d": 2.1 if float(m.get("floor", 0.0)) > 0.9 else 1.3}
+
+
+static func door_goal(n: Node3D, nm: String) -> float:
+	return n.get_meta("doors")[nm][3] if n.has_meta("doors") and n.get_meta("doors").has(nm) else 0.0
+
+
+# مكان يدة الباب هسه إذا الباب يتحرك، حتى الإيد تبقى عليها
+static func hand_on(n: Node3D, nm: String) -> Vector3:
+	if nm == "" or not n.has_meta("doors") or not n.get_meta("doors").has(nm):
+		return Vector3.INF
+	var d: Array = n.get_meta("doors")[nm]
+	if d[2] == d[3]:
+		return Vector3.INF
+	return d[0].global_transform * d[6]
+
+
+static func v3(a: Array, m: float = 1.0) -> Vector3:
+	return Vector3(a[0] * m, a[1], a[2])
+
+
+# سيارة اللاعب بكل تعديلاتها، من جوّه وبرّه
+func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
+	var kind: String = c["k"]
+	if kind == "bike":
+		return _bicycle(c, look)
+	var d: Dictionary = DATA[kind]
+	if lv < 0:
+		lv = lite
+	var g: Node3D = model(kind, tone(c), lv)
+	var hull: Node3D = g.get_meta("hull")
+	var bm: ShaderMaterial = g.get_meta("mat")
+	bm.set_shader_parameter("dirt", clampf(1.0 - float(c["d"]) * 1.25, 0.0, 1.0) * 0.85)
+	var two: bool = TWO.has(kind)
+	if two:
+		var gr: Vector3 = v3(d["grip"])
+		var pg: Vector3 = v3(d["peg"])
+		if kind != "scooter":
+			look = look.duplicate()
+			look["cover"] = "helmet"
+			look["coverc"] = tone(c)
+		var man: Node3D = _rider(look, Vector3.ZERO, [gr, Vector3(-gr.x, gr.y, gr.z)], [pg, Vector3(-pg.x, pg.y, pg.z)], d["lean"])
+		hull.add_child(man)
+		_sit_at(man, v3(d["seat"]))
+		if str(c.get("job", "")) == "box":
+			var bo := Buf.new()
+			var st: Array = d["seat"]
+			bo.box(0, st[1] + 0.02, st[2] - 0.52, 0.46, 0.42, 0.42, "c8261c")
+			bo.box(0, st[1] + 0.44, st[2] - 0.52, 0.49, 0.04, 0.45, "ffffff")
+			var bi := MeshInstance3D.new()
+			bi.mesh = bo.mesh(mat)
+			hull.add_child(bi)
+		g.set_meta("driver", man)
+		g.set_meta("two", true)
+		g.set_meta("pedal", false)
+		_mount(man, kind, v3(d["seat"]))
+		_seats(g, hull, kind)
+		return g
+	var mods: Dictionary = c["m"]
+	var h: int = clampi(int(mods["h"]), 0, 3)
+	var r0: float = g.get_meta("r")
+	hull.position.y = UP[h] + r0 * (WHEEL_K[h] - 1.0)
+	g.set_meta("hull_y", hull.position.y)
+	for w in g.get_meta("wheels"):
+		w[0].position.y = r0 * WHEEL_K[h]
+		w[0].position.x += signf(w[0].position.x) * OUT[h]
+		w[1].scale = Vector3(WHEEL_K[h] * (1.12 if h >= 2 else 1.0), WHEEL_K[h], WHEEL_K[h])
+	g.set_meta("r", r0 * WHEEL_K[h])
+	var rm: String = RIMS[clampi(int(mods["r"]), 0, 4)]
+	if rm != "":
+		bm.set_shader_parameter("rim", lin(rm))
+	var gm: ShaderMaterial = g.get_meta("glass")
+	gm.set_shader_parameter("tint", TINT[clampi(int(mods["t"]), 0, 3)])
+	var o := Buf.new()
+	# السبويلر
+	var sp: int = int(mods["s"])
+	if sp > 0 and d.has("deck"):
+		var y: float = d["deck"][0]
+		var z: float = d["deck"][1]
+		var w2: float = d["w"] * 1.6
+		if sp == 1:
+			o.box(0, y, z, w2, 0.05, 0.22, tone(c))
+			o.box(0, y + 0.05, z - 0.07, w2, 0.045, 0.10, "15191c")
+		else:
+			for s in [-0.45, 0.45]:
+				o.box(s, y - 0.06, z, 0.05, 0.36, 0.14, "15191c")
+			o.box(0, y + 0.30, z - 0.03, w2, 0.04, 0.34, "15191c")
+			for s in [-1.0, 1.0]:
+				o.box(s * w2 / 2.0, y + 0.22, z - 0.03, 0.035, 0.2, 0.38, tone(c))
+	if kind == "sport":
+		# قواعد الجناح الي ويه السيارة
+		for s in [-0.47, 0.47]:
+			o.box(s, 0.84, -1.95, 0.045, 0.23, 0.17, "15191c")
+	var sg: String = str(c.get("job", ""))
+	if sg == "taxi" and kind != "taxi":
+		var ty: float = float(d["top"]) - 0.01
+		var tz: float = -0.3
+		if d.has("open"):
+			ty = float(d["deck"][0]) + 0.02
+			tz = float(d["deck"][1]) + 0.35
+		o.box(0, ty, tz, 0.62, 0.17, 0.22, "ffc93c")
+		for e in [1.0, -1.0]:
+			var tl := Label3D.new()
+			tl.text = "تكسي"
+			tl.font = load("res://font.ttf")
+			tl.font_size = 48
+			tl.outline_size = 0
+			tl.modulate = Color("15191c")
+			tl.pixel_size = 0.0029
+			tl.double_sided = false
+			tl.position = Vector3(0, ty + 0.085, tz + 0.118 * e)
+			tl.rotation.y = 0.0 if e > 0.0 else PI
+			hull.add_child(tl)
+	elif sg == "box":
+		var by: float = float(d["top"]) - 0.02
+		var bz: float = -0.45
+		if d.has("open"):
+			by = float(d["deck"][0])
+			bz = float(d["deck"][1]) + 0.35
+		o.box(0, by, bz, 0.6, 0.45, 0.5, "c8261c")
+		o.box(0, by + 0.45, bz, 0.64, 0.04, 0.54, "ffffff")
+	if o.v.size() > 0:
+		var om := MeshInstance3D.new()
+		om.mesh = o.mesh(mat)
+		hull.add_child(om)
+	# لوحة الأرقام
+	for q in M3d.head(d["art"])["plate"]:
+		var pl := Label3D.new()
+		pl.text = plate_of(c)
+		pl.font = load("res://font.ttf")
+		pl.font_size = 64
+		pl.outline_size = 0
+		pl.modulate = Color("15191c")
+		pl.pixel_size = float(q[4]) / 98.0
+		pl.double_sided = false
+		var f: float = 1.0 if float(q[2]) > 0.0 else -1.0
+		pl.position = Vector3(q[0], q[1], float(q[2]) + 0.012 * f)
+		pl.rotation.y = 0.0 if f > 0.0 else PI
+		pl.visibility_range_end = 22.0
+		hull.add_child(pl)
+	# النيون تحت السيارة
+	var ne: int = clampi(int(mods["n"]), 0, 5)
+	if ne > 0:
+		var np := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(d["w"] * 2.0 + 1.3, d["l"] * 2.0 + 1.2)
+		var nm := ShaderMaterial.new()
+		var ns := Shader.new()
+		ns.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never;\nuniform vec3 col;\nvoid fragment() { vec2 p = abs(UV - 0.5) * 2.0; float a = (1.0 - smoothstep(0.35, 1.0, p.x)) * (1.0 - smoothstep(0.55, 1.0, p.y)); ALBEDO = col * a; }"
+		nm.shader = ns
+		nm.set_shader_parameter("col", lin(NEON[ne]))
+		pm.material = nm
+		np.mesh = pm
+		np.position.y = 0.07
+		g.add_child(np)
+	# السايق والراكب
+	var seat: Vector3 = v3(d["seat"])
+	var fl: float = d["floor"]
+	var ft: Array = _fit(kind, false, d["rec"])
+	seat.y -= float(ft[0])
+	var man2: Node3D = _rider(look, seat, [], [Vector3(seat.x + 0.13, fl, seat.z + 0.74), Vector3(seat.x - 0.13, fl, seat.z + 0.76)], ft[2])
+	hull.add_child(man2)
+	var sw: Array = g.get_meta("sw")
+	man2.set_meta("h", [Vector3(sw[0].position.x + 0.15, sw[0].position.y + 0.02, sw[0].position.z - 0.10), Vector3(sw[0].position.x - 0.15, sw[0].position.y + 0.02, sw[0].position.z - 0.10)])
+	_sit_at(man2, seat, ft[1])
+	g.set_meta("driver", man2)
+	_mount(man2, kind, seat)
+	_seats(g, hull, kind)
+	var pas: Dictionary = c.get("pas", {})
+	if not pas.is_empty():
+		var pn: Node3D = person(pas)
+		pn.state("sit")
+		hull.add_child(pn)
+		var bf: Array = _fit(kind, float(d["back"][2]) < float(d["seat"][2]) - 0.3, d["rec"])
+		pn.lean = bf[2]
+		pn.set_meta("h", [])
+		var bk: Vector3 = v3(d["back"])
+		pn.set_meta("p", [Vector3(bk.x + 0.12, fl, bk.z + 0.55), Vector3(bk.x - 0.12, fl, bk.z + 0.57)])
+		_sit_at(pn, bk - Vector3(0, float(bf[0]), 0), bf[1])
+	return g
+
+
+static func plate_of(c: Dictionary) -> String:
+	return "%d بغداد" % (10000 + absi((str(c["k"]) + str(c.get("id", c.get("paid", 0)))).hash()) % 89999)
+
+
+# البايسكل والسايق فوگه
+func _bicycle(c: Dictionary, look: Dictionary) -> Node3D:
+	var kind: String = c["k"]
+	var hex: String = tone(c)
+	var bike: bool = kind == "bike"
+	var race: bool = kind == "race"
+	var r: float = 0.34 if bike else 0.33
+	var b: float = 0.55 if bike else 0.72
+	var g := Node3D.new()
+	var hull := Node3D.new()
+	g.add_child(hull)
+	g.set_meta("hull", hull)
+	var o := Buf.new()
+	var dk: String = "20292e"
+	var st: String = "b9c6ca"
+	var seat: float = 0.88 if bike else (0.84 if race else 0.78)
+	# الشوكة والمقود
+	for e in [-0.09, 0.09]:
+		o.bar(Vector3(e, r, b), Vector3(e, 0.98, b - 0.24), 0.045, st)
+	var hy: float = 0.93 if race else 1.06
+	o.bar(Vector3(-0.32, hy, b - 0.32), Vector3(0.32, hy, b - 0.32), 0.04, dk)
+	for e in [-0.3, 0.3]:
+		o.box(e, hy - 0.03, b - 0.34, 0.12, 0.06, 0.07, dk)
+	if bike:
+		o.bar(Vector3(0, 0.95, b - 0.24), Vector3(0, 0.36, 0.02), 0.05, hex)
+		o.bar(Vector3(0, 0.88, b - 0.22), Vector3(0, 0.78, -0.24), 0.05, hex)
+		o.bar(Vector3(0, 0.36, 0.02), Vector3(0, 0.86, -0.28), 0.05, hex)
+		o.bar(Vector3(0, 0.36, 0.02), Vector3(0, r, -b), 0.04, hex)
+		o.bar(Vector3(0, 0.8, -0.26), Vector3(0, r, -b), 0.04, hex)
+		o.box(0, 0.84, -0.3, 0.17, 0.06, 0.28, dk)
+		o.box(0, 0.3, 0.02, 0.3, 0.05, 0.12, st)
+	if str(c.get("job", "")) == "box":
+		o.box(0, seat + 0.02, -0.68, 0.5, 0.46, 0.44, "e8432e")
+		o.box(0, seat + 0.48, -0.68, 0.53, 0.04, 0.47, "ffffff")
+	var bm := MeshInstance3D.new()
+	bm.mesh = o.mesh(mat)
+	hull.add_child(bm)
+	var wo := Buf.new()
+	if bike:
+		for q in 18:
+			var a0: float = TAU * q / 18.0
+			var a1: float = TAU * (q + 1) / 18.0
+			wo.bar(Vector3(0, cos(a0) * (r - 0.02), sin(a0) * (r - 0.02)), Vector3(0, cos(a1) * (r - 0.02), sin(a1) * (r - 0.02)), 0.045, "1b2529")
+			if q % 3 == 0:
+				wo.bar(Vector3.ZERO, Vector3(0, cos(a0) * r, sin(a0) * r), 0.012, "dfe9ea")
+	else:
+		wo.rim_wheel(r, 0.15, 1 if not race else 3, false)
+	var wm: ArrayMesh = wo.mesh(mat)
+	var wheels: Array = []
+	for z in [b, -b]:
+		var piv := Node3D.new()
+		piv.position = Vector3(0, r, z)
+		var mi := MeshInstance3D.new()
+		mi.mesh = wm
+		piv.add_child(mi)
+		hull.add_child(piv)
+		wheels.append([piv, mi])
+	var man: Node3D = _rider(look, Vector3(0, seat + 0.09, -0.30), [Vector3(0.30, hy + 0.03, b - 0.36), Vector3(-0.30, hy + 0.03, b - 0.36)], [Vector3(0.12, 0.30, 0.0), Vector3(-0.12, 0.30, 0.0)], 0.22)
+	hull.add_child(man)
+	_sit_at(man, Vector3(0, seat + 0.09, -0.30))
+	var sh := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(0.7, 2.1)
+	pm.material = shadow_mat
+	sh.mesh = pm
+	sh.position.y = 0.07
+	g.add_child(sh)
+	g.set_meta("sh", sh)
+	g.set_meta("wheels", wheels)
+	g.set_meta("r", r)
+	g.set_meta("driver", man)
+	g.set_meta("two", true)
+	g.set_meta("pedal", bike)
+	_mount(man, "bike" if bike else "scooter", Vector3(0, seat + 0.09, -0.30))
+	g.set_meta("seats", [])
+	return g
+
+
+# حركة العجلات والميلان والستيرن. كل القيم من السياقة نفسها
+static func roll(n: Node3D, spin: float, steer: float, v: float, on: bool) -> float:
+	var wheels: Array = n.get_meta("wheels")
+	var two: bool = n.has_meta("two")
+	var pedal: bool = two and n.get_meta("pedal")
+	for i in wheels.size():
+		wheels[i][1].rotation.x = spin
+		if two:
+			if pedal and i == 0:
+				wheels[i][0].rotation.y = -steer * 0.45
+		elif wheels[i][2].contains("_F") or wheels[i][2].begins_with("Wheel_1"):
+			wheels[i][0].rotation.y = -steer * 0.5
+	if n.has_meta("fork"):
+		var fk: Array = n.get_meta("fork")
+		fk[0].quaternion = Quaternion(Vector3.UP, -steer * 0.28) * fk[1]
+	if n.has_meta("sw"):
+		var sw: Array = n.get_meta("sw")
+		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 1.7)
+	var man: Node3D = n.get_meta("driver")
+	man.turn = steer
+	if not two and man.has_meta("h"):
+		# اليدين تلف ويه الستيرن
+		var c: Vector3 = ((man.get_meta("h")[0] + man.get_meta("h")[1]) * 0.5 - man.position) / man.scale.x
+		var a: float = clampf(steer * 1.1, -1.2, 1.2)
+		for i in 2:
+			var s: float = 0.16 if i == 0 else -0.16
+			man.grips[i] = c + Vector3(cos(a) * s, -sin(a) * s, 0)
+	if not two:
+		return steer * minf(1.0, absf(v) / 20.0) * 0.012 if on else 0.0
+	if pedal:
+		for i in 2:
+			var a2: float = spin * 0.42 + (0.0 if i == 0 else PI)
+			man.pegs[i] = Vector3(0.10 if i == 0 else -0.10, 0.36 + cos(a2) * 0.15, 0.02 + sin(a2) * 0.15) - man.position
+	var a3: float = steer * minf(1.0, absf(v) / 9.0) * 0.42 if on else 0.10
+	# الظل يبقى على الگاع
+	if n.has_meta("sh"):
+		n.get_meta("sh").rotation.z = -n.rotation.z
+	return a3
+
+
+# رفع التاير الأمامي: الدراجة كلها تدور حول التاير الي ورا
+static func stunt(n: Node3D, k: float, up: float) -> void:
+	if not n.has_meta("two"):
+		return
+	n.get_meta("driver").rise = up
+	var hull: Node3D = n.get_meta("hull")
+	var back: float = -0.6
+	for w in n.get_meta("wheels"):
+		back = minf(back, w[0].position.z)
+	var a: float = smoothstep(0.0, 1.0, k) * 0.72
+	hull.transform = Transform3D(Basis(Vector3.RIGHT, -a), Vector3(0, 0, back)) * Transform3D(Basis.IDENTITY, Vector3(0, 0, -back))
+	# التاير الي ورا يبقى لازگ بالگاع
+	var r: float = n.get_meta("r")
+	hull.transform.origin += Vector3(0, r - (hull.transform * Vector3(0, r, back)).y, 0)
+
+
+# نوابض: البدي ينزل كدامه بالبريك ويميل بالاستدارة
+static func sway(n: Node3D, ax: float, ay: float, dt: float) -> void:
+	if n.has_meta("two") or not n.has_meta("hull"):
+		return
+	var hull: Node3D = n.get_meta("hull")
+	var st: Array = n.get_meta("sway", [0.0, 0.0, 0.0, 0.0])
+	var tx: float = clampf(-ax * 0.0042, -0.038, 0.045)
+	var tz: float = clampf(ay * 0.0030, -0.05, 0.05)
+	st[1] += ((tx - st[0]) * 95.0 - st[1] * 11.0) * dt
+	st[0] += st[1] * dt
+	st[3] += ((tz - st[2]) * 95.0 - st[3] * 11.0) * dt
+	st[2] += st[3] * dt
+	n.set_meta("sway", st)
+	hull.rotation.x = clampf(st[0], -0.07, 0.07)
+	hull.rotation.z = clampf(st[2], -0.08, 0.08)
+
+
+# لايتات: lamp ليل، stop بريك
+static func lights(n: Node3D, lamp: float, stop: float) -> void:
+	if n.has_meta("mat"):
+		var m: ShaderMaterial = n.get_meta("mat")
+		m.set_shader_parameter("lamp", lamp)
+		m.set_shader_parameter("stop", stop)
+
+
+static func door(n: Node3D, nm: String, k: float) -> void:
+	if n.has_meta("doors") and n.get_meta("doors").has(nm):
+		n.get_meta("doors")[nm][3] = k
+
+
+static func door_step(n: Node3D, dt: float) -> void:
+	if not n.has_meta("doors"):
+		return
+	var ds: Dictionary = n.get_meta("doors")
+	for k in ds:
+		var d: Array = ds[k]
+		if d[2] != d[3]:
+			d[2] = move_toward(d[2], d[3], dt * 2.6)
+			d[0].quaternion = Quaternion(d[4], d[1] * smoothstep(0.0, 1.0, d[2])) * d[5]
+
+
+# اسم باب السايق وباب الراكب حسب السيارة
+static func door_name(n: Node3D, driver: bool) -> String:
+	var ds: Dictionary = n.get_meta("doors", {})
+	for k in (["Door_FL", "Door_L"] if driver else ["Door_RR", "Door_R"]):
+		if ds.has(k):
+			return k
+	return ""
+
+
+func person(look: Dictionary) -> Node3D:
+	var h: Node3D = Human.new()
+	h.setup(look)
+	return h
+
+
+static func walk(g: Node3D, _t: float, _a: float, hold: bool = false) -> void:
+	g.state("walk" if not hold else "holdwalk")
+
+
+static func pose(g: Node3D, kind: String, _t: float) -> void:
+	g.state(kind)

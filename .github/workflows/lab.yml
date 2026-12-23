@@ -1,0 +1,97 @@
+name: Lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [lab]
+permissions:
+  contents: write
+concurrency: { group: lab, cancel-in-progress: true }
+env: { D: 4.8.stable }
+jobs:
+  # يشغّل بس الفحوصات المطلوبة، حتى ما تنحسب دقيقة على كل فحص مطفي
+  pick:
+    runs-on: ubuntu-latest
+    outputs: { k: "${{ steps.a.outputs.k }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: a
+        run: |
+          W=$(cat ci/want.txt 2>/dev/null || echo all); [ "$W" = all ] && W="studio art flow look people ride duo smoke touch net net2 net3 net4 update perf coop boot"
+          echo "k=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$W")" >> $GITHUB_OUTPUT
+  t:
+    needs: pick
+    strategy:
+      fail-fast: false
+      matrix:
+        k: ${{ fromJson(needs.pick.outputs.k) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - id: want
+        run: |
+          W=$(cat ci/want.txt 2>/dev/null || echo all); if [ "$W" = all ] || echo "$W" | grep -qw "${{ matrix.k }}"; then echo go=1 >> $GITHUB_OUTPUT; fi
+      - uses: actions/cache@v4
+        id: gd
+        with: { path: ~/gd, key: godot-4.8-stable-android-linux }
+      - if: steps.gd.outputs.cache-hit != 'true'
+        run: |
+          V=4.8-stable; mkdir -p ~/gd/t && cd ~/gd; B=https://github.com/godotengine/godot/releases/download/$V
+          curl -fsSL -o g.zip $B/Godot_v${V}_linux.x86_64.zip && unzip -q g.zip && mv Godot_v${V}_linux.x86_64 godot
+          curl -fsSL -o t.tpz $B/Godot_v${V}_export_templates.tpz && unzip -qj t.tpz 'templates/android_debug.apk' 'templates/android_release.apk' 'templates/version.txt' 'templates/linux_release.x86_64' 'templates/linux_debug.x86_64' -d t
+          rm g.zip t.tpz
+      - name: Run
+        if: steps.want.outputs.go == '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 >/dev/null
+          mkdir -p shots && touch shots/.gdignore
+          ~/gd/godot --headless --path . --import > import.log 2>&1 || true
+          export LIBGL_ALWAYS_SOFTWARE=1
+          G="$HOME/gd/godot --path . --audio-driver Dummy --rendering-driver opengl3"
+          case "${{ matrix.k }}" in
+            studio) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/studio.gd > studio.log 2>&1 || true;;
+            look) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/look.gd > look.log 2>&1 || true;;
+            art) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/art.gd > art.log 2>&1 || true;;
+            flow) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/flow.gd > flow.log 2>&1 || true;;
+            people) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/people.gd > people.log 2>&1 || true;;
+            ride) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/ride.gd > ride.log 2>&1 || true;;
+            smoke) timeout 2000 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/smoke.gd > smoke.log 2>&1 || true;;
+            perf)
+              timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/perf.gd > perf_new.log 2>&1 || true
+              timeout 400 ~/gd/godot --headless --path . -s ci/perf.gd 2>&1 | sed 's/PERF/PERF-CPU/' > cpu_new.log || true
+              git fetch -q --depth 1 origin old && mkdir -p /tmp/m && git archive FETCH_HEAD | tar x -C /tmp/m && cp ci/perf.gd /tmp/m/ci/ && rm -f /tmp/m/ci/.gdignore
+              W=$PWD; cd /tmp/m; ~/gd/godot --headless --path . --import >/dev/null 2>&1 || true
+              HOME=/tmp/hm; mkdir -p $HOME; timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" /home/runner/gd/godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 1280x720 -s ci/perf.gd > $W/perf_old.log 2>&1 || true
+              HOME=/tmp/hm timeout 400 /home/runner/gd/godot --headless --path . -s ci/perf.gd 2>&1 | sed 's/PERF/PERF-CPU/' > $W/cpu_old.log || true
+              cd $W;;
+            update)
+              mkdir -p ~/.local/share/godot/export_templates/$D; cp ~/gd/t/* ~/.local/share/godot/export_templates/$D/
+              bash ci/update.sh > up.log 2>&1 || true;;
+            touch) timeout 900 xvfb-run -a -s "-screen 0 1400x920x24" $G --language ar --resolution 1400x920 -s ci/touch_test.gd > touch.log 2>&1 || true;;
+            boot)
+              mkdir -p ~/.local/share/godot/export_templates/$D; cp ~/gd/t/* ~/.local/share/godot/export_templates/$D/
+              bash ci/boot.sh > boot.log 2>&1 || true;;
+            coop)
+              rm -f /tmp/c_*
+              q() { HOME=/tmp/k_$1; mkdir -p $HOME; export HOME; timeout 700 xvfb-run -a -s "-screen 0 960x540x24" /home/runner/gd/godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 960x540 -s ci/coop_test.gd -- $1 > coop_$1.log 2>&1 || true; }
+              d() { HOME=/tmp/k_$1; mkdir -p $HOME; export HOME; timeout 700 /home/runner/gd/godot --headless --path . -s ci/coop_test.gd -- $1 > coop_$1.log 2>&1 || true; }
+              for k in p1 p4 p6; do (d $k) & done; for k in p2 p3 p5; do (q $k) & done; wait;;
+            duo)
+              rm -f /tmp/c_*; export HOME=/tmp/k_a; mkdir -p $HOME
+              (timeout 500 /home/runner/gd/godot --headless --path . -s ci/duo.gd -- a > duo_a.log 2>&1 || true) &
+              HOME=/tmp/k_b; mkdir -p $HOME; timeout 500 xvfb-run -a -s "-screen 0 1280x720x24" /home/runner/gd/godot --path . --audio-driver Dummy --rendering-driver opengl3 --resolution 1280x720 -s ci/duo.gd -- b > duo_b.log 2>&1 || true
+              wait;;
+            net*)
+              p() { HOME=/tmp/h_$1 timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/net_test.gd -- $1 > net_$1.log 2>&1 || true; }
+              mkdir -p /tmp/h_host /tmp/h_join /tmp/h_third
+              p host & sleep 1; p join & sleep 1; p third; wait;;
+          esac
+          grep -hE "SCRIPT ERROR|Parse Error|SHADER ERROR|Failed to load" -A3 import.log *.log | sort | uniq -c | sort -rn | head -40 || true
+          zip -qr ${{ matrix.k }}.zip shots *.log
+      - name: Upload
+        if: steps.want.outputs.go == '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          T=lab-${{ matrix.k }}
+          gh release delete $T --yes --cleanup-tag 2>/dev/null || true
+          gh release create $T ${{ matrix.k }}.zip --prerelease --title $T --notes "$GITHUB_SHA" --target "$GITHUB_SHA"
