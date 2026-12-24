@@ -99,6 +99,13 @@ var lamps := PackedFloat32Array()
 var lamp_at: Array = []
 var solid: ShaderMaterial
 var tinted: ShaderMaterial
+var solid_f: ShaderMaterial
+var tinted_f: ShaderMaterial
+# النسخ المفصلة ترسم بس يم الكاميرا: [مجسم، بيانات، طول الصف، مربعات، 4 عقد]
+var close: Array = []
+var far2_nodes: Array = []
+var close_r: float = 90.0
+var close_at := Vector2(-99999, 0)
 var ground_mat: ShaderMaterial
 var water: ShaderMaterial
 var near_nodes: Array = []
@@ -750,6 +757,8 @@ uniform sampler2DArray surf : source_color, filter_linear_mipmap_anisotropic, re
 uniform sampler2D signs : source_color, filter_linear_mipmap;
 uniform float night = 0.0;
 uniform float inst = 0.0;
+// البعيد يختفي لما نسخته المفصلة ترسم: مكان الكاميرا ونص القطر
+uniform highp vec3 near_at = vec3(0.0, 0.0, -1.0);
 uniform vec3 sky_c : source_color = vec3(0.6, 0.75, 0.85);
 varying flat float ly;
 varying highp vec3 w;
@@ -764,6 +773,7 @@ void vertex() {
 		if (ly > 11.5 && ly < 12.5) { UV.x += floor(INSTANCE_CUSTOM.a * 4.0 + 0.01) * 0.25; }
 		seed = INSTANCE_CUSTOM.a * 7.0 + INSTANCE_CUSTOM.g * 31.0 + INSTANCE_CUSTOM.b * 13.0;
 	}
+	if (near_at.z > 0.0 && distance(MODEL_MATRIX[3].xz, near_at.xy) < near_at.z) { VERTEX = vec3(0.0, -30.0, 0.0); }
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
@@ -895,11 +905,14 @@ func _mats() -> void:
 	var sg := ImageTexture.create_from_image(_tex("res://signs.img"))
 	solid = ShaderMaterial.new()
 	tinted = ShaderMaterial.new()
-	for m in [solid, tinted]:
+	solid_f = ShaderMaterial.new()
+	tinted_f = ShaderMaterial.new()
+	for m in [solid, tinted, solid_f, tinted_f]:
 		m.shader = b
 		m.set_shader_parameter("surf", tex_a)
 		m.set_shader_parameter("signs", sg)
 	tinted.set_shader_parameter("inst", 1.0)
+	tinted_f.set_shader_parameter("inst", 1.0)
 	var w := Shader.new()
 	w.code = SEA_S
 	water = ShaderMaterial.new()
@@ -917,7 +930,7 @@ func light(night: float, sky: Color, wet: float) -> void:
 		pool_mat.set_shader_parameter("night", night)
 		for n in pool_nodes:
 			n.visible = night > 0.05
-	for m in [solid, tinted]:
+	for m in [solid, tinted, solid_f, tinted_f]:
 		m.set_shader_parameter("night", night)
 		m.set_shader_parameter("sky_c", sky)
 	for m in [water, lake_mat]:
@@ -1027,7 +1040,7 @@ func _kits() -> void:
 	var far: Array = []
 	for q in d["kit"]:
 		near.append(_mesh(q["near"], tinted))
-		far.append(_mesh(q["far"], tinted))
+		far.append(_mesh(q["far"], tinted_f))
 	var o: PackedFloat32Array = floats(d["inst"])
 	var g: Dictionary = {}
 	for i in o.size() / 8:
@@ -1067,8 +1080,13 @@ func _kits() -> void:
 	for key in g:
 		var t: int = key % 32
 		var n: int = g[key].size() / 20
-		near_nodes.append(_multi_list(near[t], g[key], n, true))
-		far_nodes.append(_multi_list(far[t], g[key], n, true))
+		far2_nodes.append(_multi_list(far[t], g[key], n, true))
+	for t in near.size():
+		var all := PackedFloat32Array()
+		for key in g:
+			if key % 32 == t:
+				all.append_array(g[key])
+		_close_add(near[t], all, 20)
 
 
 func _props_all() -> void:
@@ -1084,8 +1102,73 @@ func _props_all() -> void:
 			pole(o[k], o[k + 2], float(q[2]) * o[k + 3])
 		for key in g:
 			var nm: String = q[1][key & 3]
-			detail_nodes.append(_multi_list(_prop_mesh(nm), g[key], g[key].size() / 12, false))
-			far_nodes.append(_multi_list(_prop_mesh(nm + "_f"), g[key], g[key].size() / 12, false))
+			if not _pm.has(nm + "_f"):
+				_pm[nm + "_f"] = _mesh(d["prop"][nm + "_f"], solid_f)
+			far2_nodes.append(_multi_list(_prop_mesh(nm + "_f"), g[key], g[key].size() / 12, false))
+		for t in q[1].size():
+			var all := PackedFloat32Array()
+			for key in g:
+				if key & 3 == t:
+					all.append_array(g[key])
+			_close_add(_prop_mesh(q[1][t]), all, 12)
+
+
+func _close_add(mesh: Mesh, b: PackedFloat32Array, w: int) -> void:
+	var g: Dictionary = {}
+	for i in b.size() / w:
+		var k: int = floori(b[i * w + 3] / 60.0) * 4096 + floori(b[i * w + 11] / 60.0)
+		if not g.has(k):
+			g[k] = PackedInt32Array()
+		g[k].append(i)
+	var four: Array = []
+	for i in 4:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = w == 20
+		mm.use_custom_data = w == 20
+		mm.mesh = mesh
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.visible = false
+		root.add_child(mi)
+		four.append(mi)
+	close.append([mesh, b, w, g, four])
+
+
+# كل ما تتحرك الكاميرا 6 متر: نختار البنايات والأشجار القريبة ونقسمها 4 جهات حتى الي ورانا ما ينرسم
+func close_step(at: Vector2) -> void:
+	if at.distance_to(close_at) < 6.0:
+		return
+	close_at = at
+	for m in [solid_f, tinted_f]:
+		m.set_shader_parameter("near_at", Vector3(at.x, at.y, close_r))
+	var c: int = ceili(close_r / 60.0)
+	var ci: int = floori(at.x / 60.0)
+	var cj: int = floori(at.y / 60.0)
+	var r2: float = (close_r + 0.05) * (close_r + 0.05)
+	for q in close:
+		var b: PackedFloat32Array = q[1]
+		var w: int = q[2]
+		var g: Dictionary = q[3]
+		var out: Array = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+		for i in range(ci - c, ci + c + 1):
+			for j in range(cj - c, cj + c + 1):
+				var l: Variant = g.get(i * 4096 + j)
+				if l == null:
+					continue
+				for n in l:
+					var dx: float = b[n * w + 3] - at.x
+					var dz: float = b[n * w + 11] - at.y
+					if dx * dx + dz * dz < r2:
+						out[(1 if dx > 0.0 else 0) + (2 if dz > 0.0 else 0)].append_array(b.slice(n * w, n * w + w))
+		for k in 4:
+			var mi: MultiMeshInstance3D = q[4][k]
+			var n: int = out[k].size() / w
+			mi.visible = n > 0
+			if n > 0:
+				if mi.multimesh.instance_count != n:
+					mi.multimesh.instance_count = n
+				mi.multimesh.buffer = out[k]
 
 
 var _pm: Dictionary = {}
@@ -1196,6 +1279,10 @@ func ranges(far: float, det: float) -> void:
 	for n in far_nodes:
 		n.visibility_range_begin = a
 		n.visibility_range_end = far * 1.35 + 160.0
+	for n in far2_nodes:
+		n.visibility_range_end = far * 1.35 + 160.0
+	close_r = 50.0 + det * 0.38
+	close_at = Vector2(-99999, 0)
 	for n in cell_nodes:
 		n.visibility_range_end = far * 1.5 + 200.0
 	for n in pool_nodes:

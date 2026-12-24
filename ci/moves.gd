@@ -259,7 +259,7 @@ func _run() -> void:
 		if e[1] == "wall":
 			check(g.life.down <= 0.0 and g.life.blood > 97.0, "a wall height lands on the feet")
 			await sec(0.6)
-		if e[1] == "low":
+		elif e[1] == "low":
 			check(g.life.blood > 97.0, "low fall keeps blood %.0f" % g.life.blood)
 			g.yaw = 1.45
 			for i in 14:

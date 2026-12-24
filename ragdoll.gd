@@ -282,7 +282,16 @@ func apply(man: Node3D) -> void:
 			pl = fw * a[2]
 		man._ik(a[0], q[i + 2], mid + pl.normalized() * 3.0, 1.0, a[3])
 		sk.set_bone_pose_rotation(a[0] + 2, Quaternion(Vector3.RIGHT, 0.45) if a[3] else Quaternion.IDENTITY)
-	_limbs(man, [], 1.0)
+	var sink: float = 0.0
+	for q2 in [[0, 0.14], [3, 0.14], [5, 0.12]]:
+		sink = maxf(sink, float(q2[1]) - sk.get_bone_global_pose(q2[0]).origin.y)
+	if sink > 0.0 and p[0].y - fl[0] < 0.5:
+		# الجذع والراس فوگ الگاع
+		var keep: Array = _ends(sk)
+		sk.set_bone_pose_position(0, sk.get_bone_pose_position(0) + Vector3(0, minf(sink, 0.12), 0))
+		_limbs(man, keep, 1.0)
+	else:
+		_limbs(man, [], 1.0)
 	if up < 0.0:
 		return
 	# الگومة: ينقلب على جنبه، يسند على إيديه وركبه، يقرفص، ينحني، ويعدل جسمه
@@ -480,7 +489,7 @@ func _pose(man: Node3D, k: String) -> Array:
 			rot = Quaternion(Vector3.BACK, -PI / 2.0) * Quaternion(Vector3.RIGHT, PI / 2.0)
 			bend = 0.10
 			hd = 0.05
-			g = [[Vector3(0.36, 0.05, 0.60), Vector3(0.7, 0.2, 0.2)], [Vector3(0.40, 0.05, 0.18), Vector3(0.8, 0.6, -0.3)], [Vector3(0.10, 0.10, -0.60), Vector3(0.9, 0.12, 0.1), 0.5], [Vector3(-0.05, 0.24, -0.78), Vector3(1.2, 0.3, -0.2), 0.5]]
+			g = [[Vector3(0.36, 0.05, 0.60), Vector3(0.7, 0.2, 0.2)], [Vector3(0.42, 0.05, 0.02), Vector3(0.8, 0.6, -0.3)], [Vector3(0.10, 0.10, -0.60), Vector3(0.9, 0.12, 0.1), 0.5], [Vector3(-0.05, 0.24, -0.78), Vector3(1.2, 0.3, -0.2), 0.5]]
 		"prone":
 			at = Vector3(0, 0.145, 0)
 			rot = Quaternion(Vector3.RIGHT, PI / 2.0)

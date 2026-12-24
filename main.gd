@@ -4450,6 +4450,7 @@ func _sky_update(dt: float) -> void:
 	sky_mat.set_shader_parameter("disc", (1.0 - cur_mix) * smoothstep(-0.1, 0.05, up))
 	env.background_color = hor
 	cars.sky(top, hor)
+	city.close_step(Vector2(cam.global_position.x, cam.global_position.z))
 	city.light(clampf(night * 1.1 + cur_dark * 0.4, 0.0, 1.0), hor, 1.0 if rain_a > 0.3 else 0.0)
 	env.fog_light_color = hor
 	env.fog_depth_end = cur_far * 7.0
