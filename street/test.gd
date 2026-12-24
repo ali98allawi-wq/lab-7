@@ -394,8 +394,9 @@ func _go() -> void:
 	var tin: float = 0.0
 	var fk: int = 0
 	var through: bool = false
-	st.idle_look = -60.0
-	st.cy = PI + 2.4 + PI
+	fc.fov = 50.0
+	fc.look_at_from_position(c.global_transform * Vector3(-3.0, 1.75, 1.9), c.global_transform * Vector3(0, 0.95, 0.0))
+	fc.make_current()
 	while st.mode != "drive" and tin < 9.0:
 		if fmod(tin, 0.25) < 0.05:
 			await shot("31_far_%02d" % fk)
@@ -405,6 +406,7 @@ func _go() -> void:
 		var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
 		if st.mode == "enter" and me.ride_on == "" and absf(lp.x) < 0.95 and absf(lp.z) < 2.4:
 			through = true
+	st.cam.make_current()
 	say("enter far side", st.mode == "drive" and not through, "%.1f s" % tin)
 	# --- السياقة
 	st.bot = {"gas": 1.0}

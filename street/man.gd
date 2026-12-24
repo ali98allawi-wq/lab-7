@@ -730,7 +730,7 @@ func try_climb() -> bool:
 	var hit: Dictionary = {}
 	for y in [0.32, 0.48, 0.70, 0.95, 1.5]:
 		var h: Dictionary = _ray(o + Vector3(0, y, 0), o + Vector3(0, y, 0) + f * (1.15 + vel * 0.12), GM)
-		if not h.is_empty() and absf(h["normal"].y) < 0.6 and (hit.is_empty() or h["position"].distance_to(o) < hit["position"].distance_to(o)):
+		if not h.is_empty() and absf(h["normal"].y) < (0.93 if h["collider"].has_meta("car") else 0.6) and (hit.is_empty() or h["position"].distance_to(o) < hit["position"].distance_to(o)):
 			hit = h
 	if hit.is_empty():
 		return false
@@ -749,7 +749,7 @@ func try_climb() -> bool:
 	for d in ([0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78, 0.92, 1.06, 1.2] if who.has_meta("car") else [0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78]):
 		var a: Vector3 = w - n * d
 		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), GM)
-		if not t.is_empty() and t["normal"].y > 0.72 and (top.is_empty() or (d < 0.2 and t["position"].y > top["position"].y)):
+		if not t.is_empty() and t["normal"].y > (0.90 if who.has_meta("car") else 0.72) and (top.is_empty() or (d < 0.2 and t["position"].y > top["position"].y)):
 			top = t
 			egap = maxf(0.0, d - 0.14)
 		if d > 0.1 and not top.is_empty():

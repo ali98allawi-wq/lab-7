@@ -881,6 +881,11 @@ func _empty_lot(s: float, z: float) -> void:
 	sm.mesh = props.mesh("stump")
 	sm.position = Vector3(s * (HALF + WALK + 6.0), KERB - 0.03, z + 8.0)
 	add_child(sm)
+	# جذع الشجرة صلب بشكله الحقيقي
+	var sc := CollisionShape3D.new()
+	sc.shape = sm.mesh.create_trimesh_shape()
+	sc.position = sm.position
+	body.add_child(sc)
 
 
 # غرض من المجسمات الجاهزة: ينگلب وينداس
