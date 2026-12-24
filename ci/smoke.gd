@@ -410,6 +410,7 @@ func cars_test() -> void:
 		check(not g.in_car and g.ent.is_empty(), k + " get out")
 		if k == "sedan":
 			await shot("beside_sedan")
+		print("BEFORE ", k, " busy=", g.life.busy(), " blood=", g.life.blood)
 		g._toggle_car()
 		var t: float = 0.0
 		while not (g.in_car and g.ent.is_empty()) and t < 9.0:
@@ -417,6 +418,8 @@ func cars_test() -> void:
 			t += 0.1
 			if k == "sedan" and absf(t - 1.0) < 0.05:
 				await shot("in_sedan")
+		if not g.in_car:
+			print("STUCK ent=", g.ent, " path=", g.me_path, " me=", Vector2(g.me_x, g.me_z), " car=", Vector2(g.car_x, g.car_z), " h=", g.car_h, " busy=", g.life.busy(), " blood=", g.life.blood, " pose=", g.me_pose, " hop=", g.me_node.hop_t, " st=", g.buddy.st)
 		check(g.in_car, k + " get in")
 	g.garage = keep
 	g.take_car(kc)

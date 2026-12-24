@@ -1,1 +1,1 @@
-flow smoke perf ride
+smoke update boot touch net net2

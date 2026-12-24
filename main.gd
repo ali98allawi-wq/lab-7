@@ -2717,7 +2717,7 @@ func _make_me() -> void:
 func _toggle_car() -> void:
 	if run_lock:
 		_unlock()
-	if buddy.press():
+	if buddy.press() or life.busy():
 		return
 	if me_pose == "sit" or me_pose == "eat" or not me_path.is_empty() or not ent.is_empty():
 		return
