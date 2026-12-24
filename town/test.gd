@@ -75,7 +75,7 @@ func go() -> void:
 	g = load("res://game.gd").new()
 	g.dry = true
 	root.add_child(g)
-	while not g.ready_ok:
+	while not g.ready_ok and Time.get_ticks_msec() < 90000:
 		await process_frame
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
 	g.S["money"] = 400000
