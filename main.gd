@@ -3985,7 +3985,7 @@ func _grab_edge() -> bool:
 	if in_car or life.busy() or not climb.is_empty() or me_pose != "" or rides.on_boat() or hotel.in_room() or shops.inside or me_x > City.WX:
 		return false
 	var e: Dictionary = city.ledge(me_x, me_z, me_h, me_abs())
-	if e.is_empty() and me_v < 2.7 and me_y < 0.3:
+	if e.is_empty() and me_y < 0.3:
 		e = _car_edge()
 	if e.is_empty():
 		return false
