@@ -426,7 +426,7 @@ func _seat(dt: float) -> void:
 		var pw: float = me.ride_pull()
 		if pw > me.hand_w:
 			me.hand_w = pw
-			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.25 if far_side else -0.25, -0.08, -0.05))
+			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.30 if far_side else -0.30, -0.08, -0.05))
 		me.walls = [_wall(far_side, me.ride_in())]
 	if k < 1.0:
 		return
@@ -454,7 +454,7 @@ func _seat(dt: float) -> void:
 # من كرسي الراكب لكرسي السايق: يرفع نفسه، يعبر فوگ الكونسول، ويگعد
 func _wall(right: bool, w: float) -> Array:
 	var d: Array = car.model.get_meta("doors")[_door_n(right)]
-	return [d[0].global_transform, Vector3(d[6]).x + (0.24 if right else -0.24), 1.0 if right else -1.0, w]
+	return [d[0].global_transform, Vector3(d[6]).x + (0.13 if right else -0.13), 1.0 if right else -1.0, w]
 
 
 func _shift(dt: float, drv: Node3D, h: float) -> void:

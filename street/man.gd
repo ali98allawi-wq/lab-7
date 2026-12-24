@@ -1035,30 +1035,37 @@ func _climb_pose() -> void:
 		_fly_pose(fw)
 
 
+# أبعد نقطة من الإيد عن حد الباب: الرسغ وأطراف الأصابع (موجب = طالعة)
+func _out(w: Array, arm: int) -> float:
+	var t: Transform3D = global_transform * Transform3D(Basis(), sk.position) * sk.get_bone_global_pose(arm + 2)
+	var dv: Transform3D = Transform3D(w[0]).affine_inverse()
+	var m: float = -9.0
+	for r in [0.0, 0.10, 0.20]:
+		var q: Vector3 = dv * (t * Vector3(r if arm == ARM_L else -r, 0, 0))
+		m = maxf(m, (float(w[1]) - q.x) * float(w[2]))
+	return m
+
+
 # الإيد ما تطلع من الباب: إذا عبرت سمكه ترجع لجوّه
 func _keep_in(w: Array) -> void:
 	if float(w[3]) < 0.01:
 		return
-	var tw: Transform3D = global_transform * Transform3D(Basis(), sk.position)
-	var dv: Transform3D = Transform3D(w[0]).affine_inverse()
 	for arm in [ARM_L, ARM_R]:
-		var q: Vector3 = dv * (tw * sk.get_bone_global_pose(arm + 2).origin)
-		var deep: float = (float(w[1]) - q.x) * float(w[2])
-		if deep <= 0.0:
-			continue
-		q.x = float(w[1])
-		var tl: Vector3 = global_transform.affine_inverse() * (Transform3D(w[0]) * q)
-		_ik(arm, tl, tl + Vector3(-0.35 if arm == ARM_R else 0.35, -0.6, -0.5), float(w[3]), false)
+		# مرتين: زاوية الإيد تتغير شوية بعد أول سحبة
+		for i in 2:
+			var deep: float = _out(w, arm)
+			if deep <= 0.0:
+				break
+			var g0: Vector3 = global_transform * (sk.position + sk.get_bone_global_pose(arm + 2).origin)
+			var q: Vector3 = Transform3D(w[0]).affine_inverse() * g0
+			q.x += (deep + 0.01) * float(w[2])
+			var tl: Vector3 = global_transform.affine_inverse() * (Transform3D(w[0]) * q)
+			_ik(arm, tl, tl + Vector3(-0.35 if arm == ARM_R else 0.35, -0.6, -0.5), float(w[3]), false)
 
 
 # كم طالعة إيده برّه الباب (للفحص)
 func poke(w: Array) -> float:
-	var dv: Transform3D = Transform3D(w[0]).affine_inverse()
-	var m: float = -9.0
-	for arm in [ARM_L, ARM_R]:
-		var q: Vector3 = dv * (global_transform * (sk.position + sk.get_bone_global_pose(arm + 2).origin))
-		m = maxf(m, (float(w[1]) - q.x) * float(w[2]))
-	return m
+	return maxf(_out(w, ARM_L), _out(w, ARM_R))
 
 
 func head_y() -> float:
