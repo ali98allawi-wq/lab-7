@@ -17,7 +17,6 @@ _,R0,R1=pickle.load(open('clips.pkl','rb')); pk=pack.Pack(); H={}
 for k,n,fps,sp in (('stop_m','m_run_stop',30,1.45),):
     Q,P,ln,v=clip(n,fps,True,R0); leg=R0[3]['thigh_l'][1]-R0[3]['foot_l'][1]; z=P[:,2]; s=np.convolve(np.pad(z,6,mode='reflect',reflect_type='odd'),np.hanning(15)[1:-1]/np.hanning(15).sum(),'valid'); s=s[:len(z)]; vz=np.gradient(s)*leg*(len(z)-1)/ln*sp; P=P.copy(); P[:,2]-=s; P[:,0]-=np.linspace(P[0,0],P[-1,0],len(P)); e=np.linspace(0,1,len(P)); 
     H[k]={'n':len(Q),'len':round(ln/sp,4),'o':len(pk.blob),'loop':False,'v':3.0,'vz':[round(float(max(0,x)),2) for x in vz]}; pk.blob+=np.round(Q,3).astype(np.float32).tobytes()+np.round(P,4).astype(np.float32).tobytes(); print(H[k])
-Qj,Pj,lj,_=mclip('Standard_Run',30); s_=np.linspace(0,1,len(Pj))[:,None]; vj=(Pj[-1,2]-Pj[0,2])/lj*K; Pk=(Pj-Pj[0]-(Pj[-1]-Pj[0])*s_)*K; Pk[:,1]=(Pj[:,1]-.97)*K; Pk[:,2]-=Pk[:,2].mean(); Pk[:,0]-=Pk[:,0].mean(); put('jog_m',Qj,Pk,lj,True,v=round(float(vj),2)); print('jog v',vj)
 pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
 # ---- حركات Mixamo: تسلق كامل (قفزة ومسكة ثم سحب ووگفة)، نزلة، وركض
 H0=H; a0=a; pk0=pk; sys.path.insert(0,O+'tools'); from mix import *; H=H0; a=a0; pk=pk0
@@ -41,6 +40,7 @@ px=np.r_[Pa[:,0],np.zeros(m),Pb[:,0]]*K*0
 put('climb_m',Q,np.zeros((len(Q),3)),T/SP,py=fl(y),pz=fl(z),up=fl(ss(.22,.62,t)),w0=fl(1-ss(.20,.36,t)),w1=fl(ss(T-.42,T-.02,t)),hip=round(hip,4),edge=round(2.44*K,3),grab=round(.55/T,3))
 Ql,Pl,ll,_=mclip('Falling_To_Landing',30,.24,1.0); Pd=np.zeros_like(Pl); Pd[:,1]=(Pl[:,1]-.97)*K; put('land_m',Ql,Pd,ll/1.15)
 Qr,Pr,lr,_=mclip('Running',30); s_=np.linspace(0,1,len(Pr))[:,None]; v=(Pr[-1,2]-Pr[0,2])/lr*K; Pd=(Pr-Pr[0]-(Pr[-1]-Pr[0])*s_)*K; Pd[:,1]=(Pr[:,1]-.97)*K; Pd[:,2]-=Pd[:,2].mean(); Pd[:,0]-=Pd[:,0].mean(); put('run_m',Qr,Pd,lr,True,v=round(float(v),2)); print('run v',v)
+Qj,Pj,lj,_=mclip('Standard_Run',30); s_=np.linspace(0,1,len(Pj))[:,None]; vj=(Pj[-1,2]-Pj[0,2])/lj*K; Pk=(Pj-Pj[0]-(Pj[-1]-Pj[0])*s_)*K; Pk[:,1]=(Pj[:,1]-.97)*K; Pk[:,2]-=Pk[:,2].mean(); Pk[:,0]-=Pk[:,0].mean(); put('jog_m',Qj,Pk,lj,True,v=round(float(vj),2)); print('jog v',vj)
 pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
 if len(sys.argv)>1:
     ims=[]; a['T']=a['T'].convert('RGBA')
