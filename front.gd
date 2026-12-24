@@ -214,7 +214,7 @@ func step(dt: float) -> void:
 				if game.world.is_empty():
 					game.world = Store.city()
 				game.net.host()
-			elif ok and t > 2.4 and box.bar.value > 97.0:
+			elif ok and t > 2.4 and (box.bar.value > 97.0 or t > 5.0):
 				_shut()
 				_news()
 

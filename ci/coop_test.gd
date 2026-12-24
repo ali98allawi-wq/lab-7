@@ -178,7 +178,7 @@ func _rider() -> void:
 		for k in 60:
 			await wait(0.2)
 			w8 = g.dancer()
-			if w8 != 0:
+			if w8 != 0 and not g.front.busy():
 				break
 		g.life.reset()
 		g._slow()
