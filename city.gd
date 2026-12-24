@@ -952,6 +952,8 @@ func _boxes() -> void:
 func _multi_list(mesh: Mesh, buf: PackedFloat32Array, n: int, custom: bool) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# لون أبيض وياه: بدون اللون الرسم الخفيف يقرا البيانات غلط
+	mm.use_colors = custom
 	mm.use_custom_data = custom
 	mm.mesh = mesh
 	mm.instance_count = n
@@ -989,7 +991,7 @@ func _kits() -> void:
 			g[key] = PackedFloat32Array()
 		_row(g[key], x, y, z, a, 1.0)
 		var tc := Color(q["tints"][int(o[k + 5])])
-		g[key].append_array([tc.r, tc.g, tc.b, o[k + 6] / 4.0])
+		g[key].append_array([1.0, 1.0, 1.0, 1.0, tc.r, tc.g, tc.b, o[k + 6] / 4.0])
 		var c: float = cos(a)
 		var s: float = sin(a)
 		for b in q["cols"]:
@@ -1006,7 +1008,7 @@ func _kits() -> void:
 			add_floor(x - 3.0 * s, z - 3.0 * c, float(q["w"]) * 0.5, 3.0, a, y + 0.15, y + 0.15)
 	for key in g:
 		var t: int = key % 32
-		var n: int = g[key].size() / 16
+		var n: int = g[key].size() / 20
 		near_nodes.append(_multi_list(near[t], g[key], n, true))
 		far_nodes.append(_multi_list(far[t], g[key], n, true))
 

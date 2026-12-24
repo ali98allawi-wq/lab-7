@@ -237,7 +237,7 @@ func _card() -> Dictionary:
 		# راكب تكسي: الباقين يشوفون التكسي وسايقه مكان سيارتي
 		c = game.rides.card["car"]
 		return {"n": game.pname, "id": game.pid, "lvl": game.level, "b": Version.BUILD, "look": game.menus.look(), "car": {"k": c["k"], "c": c["c"], "p": c["p"], "d": c["d"], "m": c["m"]}, "drv": game.rides.card["drv"]}
-	return {"n": game.pname, "id": game.pid, "lvl": game.level, "b": Version.BUILD, "look": game.menus.look(), "car": {"k": c["k"], "c": c["c"], "p": c["p"], "d": c["d"], "m": c["m"]}, "job": game.jobs.sign_of(), "pas": game.jobs.rider()}
+	return {"n": game.pname, "id": game.pid, "lvl": game.level, "b": Version.BUILD, "look": game.menus.look(), "car": {"k": c["k"], "c": c["c"], "p": c["p"], "d": c["d"], "m": c["m"]}, "job": game.jobs.sign_of(), "load": game.jobs.crate, "pas": game.jobs.rider()}
 
 
 func push_card() -> void:
@@ -267,6 +267,7 @@ func _who(d: Dictionary) -> void:
 	var car: Dictionary = game.trade.fix({"k": str(c.get("k", "sedan")), "c": _hex(c.get("c"), "ffb11f"), "p": clampf(float(c.get("p", 1.0)), 0.0, 1.0), "d": clampf(float(c.get("d", 1.0)), 0.0, 1.0), "m": c.get("m", {})})
 	var sg: String = str(d.get("job", ""))
 	car["job"] = sg if sg == "taxi" or sg == "box" else ""
+	car["load"] = clampi(int(d.get("load", 0)), 0, 9999)
 	var pas: Variant = d.get("pas", {})
 	if pas is Dictionary and not pas.is_empty():
 		car["pas"] = People.clean(pas)
@@ -298,9 +299,7 @@ func _who(d: Dictionary) -> void:
 	var dl: Variant = d.get("drv", {})
 	var cn: Node3D = game.cars.make_player(car, People.clean(dl) if dl is Dictionary and not dl.is_empty() else look)
 	me.add_child(_tag(q["n"], 2.05))
-	# راكب التكسي اسمه فوگه، مو فوگ التكسي هم
-	if not d.has("drv"):
-		cn.add_child(_tag(q["n"], 2.4))
+	# السيارة بدون اسم. الي جوّاها اسمه فوگ راسه هو (net._move)
 	var say_me: Label3D = game.bubbles.track(game.make_tag("", 2.2, Color.WHITE, 0.0075, 60.0))
 	var say_car: Label3D = game.bubbles.track(game.make_tag("", 2.6, Color.WHITE, 0.0075, 60.0))
 	me.add_child(say_me)

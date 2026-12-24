@@ -23,6 +23,11 @@ var clock: float = 0.0
 var wait: float = 0.0
 var chat_t: float = 0.0
 var shut_t: float = 0.0
+# رقم البضاعة الي بالصندوق، 0 فارغ
+var crate: int = 0
+# فتح الصندوق وتحميله أو تنزيله: {t, k عدد الصناديق، n كم وحدة تحركت، out}
+var pack: Dictionary = {}
+var ground: Array = []
 # الدائرة الي نوگف بيها هسه، وشگد صار لي واگف
 var mark: Node3D
 var mark_mat: ShaderMaterial
@@ -92,8 +97,10 @@ func text() -> String:
 		"taxiride":
 			return "%s إلى %s   التقييم %.1f" % [npc["n"], goal_n, stars]
 		"foodgo":
-			return "استلم الطلب من %s، وگّف بالدائرة" % from_n
+			return "استلم الطلب من %s، وگّف بالدائرة" % from_n if pack.is_empty() else "نحمّل الصناديق"
 		"foodcarry":
+			if not pack.is_empty():
+				return "ننزّل الصناديق"
 			return "وصّل الطلب إلى %s   %s" % [npc["n"], "%d ثانية" % int(clock) if clock > 0.0 else "تأخرت"]
 	return "ندوّر على شغل..." if active() else ""
 
@@ -223,6 +230,8 @@ func stop() -> void:
 	if kind == "":
 		return
 	game.pas_door = 0.0
+	pack = {}
+	crate = 0
 	kind = ""
 	st = ""
 	hop = {}
@@ -268,7 +277,91 @@ func _next() -> void:
 
 
 func act(a: String) -> void:
-	if a == "job_take":
+	if a == "job_take" and pack.is_empty():
+		crate = randi_range(1, 9999)
+		_set_ring(Vector2.INF, true)
+		if game.nav.target.get("job", false):
+			game.nav.clear()
+		game._make_car()
+		for q in game.car_node.get_meta("cargo", []):
+			q.visible = false
+		pack = {"t": 0.0, "n": 0, "out": false}
+		game.sounds.hit("click")
+	elif a == "job_give" and pack.is_empty():
+		_set_ring(Vector2.INF, true)
+		pack = {"t": 0.0, "n": 0, "out": true}
+
+
+# الصندوق ينفتح، الصناديق تنتقل وحدة وحدة، وينسد
+func _pack(dt: float) -> void:
+	for q in ground.duplicate():
+		q[1] -= dt
+		if q[1] <= 0.0:
+			q[0].queue_free()
+			ground.erase(q)
+	if pack.is_empty():
+		return
+	var car: Node3D = game.car_node
+	var l: Array = car.get_meta("cargo", [])
+	var t0: float = pack["t"]
+	pack["t"] += dt
+	var t: float = pack["t"]
+	var lid: bool = Cars.door_name(car, false) == "Trunk"
+	if t0 == 0.0 and lid:
+		game.sounds.hit("door", 1.15)
+	if lid:
+		game.pas_door = 1.0 if t < 0.8 + l.size() * 0.24 + 0.4 else 0.0
+	game.v = move_toward(game.v, 0.0, dt * 9.0)
+	var k: int = clampi(int((t - (0.75 if lid else 0.15)) / 0.24) + 1, 0, l.size()) if t > (0.75 if lid else 0.15) else 0
+	while int(pack["n"]) < k:
+		var b: MeshInstance3D = l[pack["n"]]
+		if pack["out"]:
+			b.visible = false
+			_drop_box(b, pack["n"])
+		else:
+			b.visible = true
+			b.scale = Vector3(0.2, 0.2, 0.2)
+			b.create_tween().tween_property(b, "scale", Vector3.ONE, 0.16)
+		pack["n"] += 1
+		game.sounds.hit("land", 1.7)
+	if t > 0.8 + l.size() * 0.24 + (1.0 if lid else 0.25):
+		game.pas_door = 0.0
+		if lid:
+			game.sounds.hit("door")
+		var o: bool = pack["out"]
+		pack = {}
+		if l.is_empty() and o:
+			_drop_box(null, 0)
+		_give() if o else _take()
+
+
+# الصندوق ينزل عالگاع يم الزبون
+func _drop_box(b: MeshInstance3D, i: int) -> void:
+	if npc.is_empty():
+		return
+	var m: MeshInstance3D
+	if b != null:
+		m = MeshInstance3D.new()
+		m.mesh = b.mesh
+	else:
+		m = game.cars.cargo_box([Vector3.ZERO, Vector3(0.34, 0.26, 0.34), "c98d4f"])
+	var c := Vector2(npc["x"], npc["z"])
+	var f: Vector2 = (_lane(c) - c).normalized()
+	var s := Vector2(-f.y, f.x)
+	var p: Vector2 = c + s * (0.75 + 0.52 * (i % 3)) + f * (0.25 - 0.55 * (i / 3))
+	var y: float = game.ground_y(p, game.ground_y(c) + 0.3)
+	game.add_child(m)
+	m.position = Vector3(p.x, y + 0.7, p.y)
+	m.rotation.y = i * 0.7
+	m.visibility_range_end = 60.0
+	m.create_tween().tween_property(m, "position:y", y, 0.2).set_ease(Tween.EASE_IN)
+	ground.append([m, 17.0])
+
+
+func _take() -> void:
+	if kind != "food":
+		return
+	if true:
 		st = "carry"
 		goal = _street(150.0, 620.0)
 		npc = _person(goal)
@@ -278,7 +371,14 @@ func act(a: String) -> void:
 		_set_ring(_curb(goal), false)
 		game.sounds.hit("click")
 		game.toast("استلمت الطلب، وصّله قبل ما يبرد")
-	elif a == "job_give":
+
+
+func _give() -> void:
+	if npc.is_empty() or kind != "food":
+		return
+	if true:
+		crate = 0
+		game.net.push_card()
 		say(npc, Talk.GOT, "clap")
 		_pay(18.0 + far / 1000.0 * 60.0, clampf(clock / 60.0, 0.0, 1.0) * 0.5, "food")
 		npc["pose"] = "idle"
@@ -326,6 +426,7 @@ func _inside(list: Array) -> void:
 
 
 func update(dt: float) -> void:
+	_pack(dt)
 	if shut_t > 0.0:
 		shut_t -= dt
 		if shut_t <= 0.0:
@@ -354,6 +455,8 @@ func update(dt: float) -> void:
 		return
 	if st == "carry":
 		clock -= dt
+	if not pack.is_empty():
+		return
 	if kind == "food" and _parked(dt):
 		act("job_take" if st == "go" else "job_give")
 		return

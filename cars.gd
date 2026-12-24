@@ -202,6 +202,9 @@ func _init(m: Material) -> void:
 	shadow_mat.shader = ss
 
 
+var lids: Dictionary = {}
+
+
 static func half_len(k: String) -> float:
 	return DATA[k]["l"]
 
@@ -585,33 +588,22 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 		for s in [-0.47, 0.47]:
 			o.box(s, 0.84, -1.95, 0.045, 0.23, 0.17, "15191c")
 	var sg: String = str(c.get("job", ""))
-	if sg == "taxi" and kind != "taxi":
-		var ty: float = float(d["top"]) - 0.01
-		var tz: float = -0.3
-		if d.has("open"):
-			ty = float(d["deck"][0]) + 0.02
-			tz = float(d["deck"][1]) + 0.35
-		o.box(0, ty, tz, 0.62, 0.17, 0.22, "ffc93c")
-		for e in [1.0, -1.0]:
-			var tl := Label3D.new()
-			tl.text = "تكسي"
-			tl.font = load("res://font.ttf")
-			tl.font_size = 48
-			tl.outline_size = 0
-			tl.modulate = Color("15191c")
-			tl.pixel_size = 0.0029
-			tl.double_sided = false
-			tl.position = Vector3(0, ty + 0.085, tz + 0.118 * e)
-			tl.rotation.y = 0.0 if e > 0.0 else PI
-			hull.add_child(tl)
+	if sg == "taxi" and HOOD.has(kind):
+		# لمبة صفرة صغيرة على البنيد: هذا يشتغل تكسي
+		var hd: Array = HOOD[kind]
+		o.box(0, float(hd[0]) - 0.01, hd[1], 0.15, 0.03, 0.10, "20262a")
+		var lm := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.12, 0.055, 0.075)
+		var ym := StandardMaterial3D.new()
+		ym.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ym.albedo_color = Color("ffd21f")
+		bx.material = ym
+		lm.mesh = bx
+		lm.position = Vector3(0, float(hd[0]) + 0.045, hd[1])
+		hull.add_child(lm)
 	elif sg == "box":
-		var by: float = float(d["top"]) - 0.02
-		var bz: float = -0.45
-		if d.has("open"):
-			by = float(d["deck"][0])
-			bz = float(d["deck"][1]) + 0.35
-		o.box(0, by, bz, 0.6, 0.45, 0.5, "c8261c")
-		o.box(0, by + 0.45, bz, 0.64, 0.04, 0.54, "ffffff")
+		_trunk(g, kind, int(c.get("load", 0)))
 	if o.v.size() > 0:
 		var om := MeshInstance3D.new()
 		om.mesh = o.mesh(mat)
@@ -671,6 +663,156 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 		pn.set_meta("p", [Vector3(bk.x + 0.12, fl, bk.z + 0.55), Vector3(bk.x - 0.12, fl, bk.z + 0.57)])
 		_sit_at(pn, bk - Vector3(0, float(bf[0]), 0), bf[1])
 	return g
+
+
+# غطا الصندوق الي ورا: [بداية الغطا z، ارتفاعه، نص العرض، نهاية السيارة]
+const LID := {"sedan": [-1.52, 1.12, 0.70, -2.5], "taxi": [-1.52, 1.12, 0.70, -2.5], "roadster": [-1.25, 0.79, 0.56, -2.2], "classic": [-1.3, 0.79, 0.56, -2.34], "royal": [-1.95, 1.17, 0.74, -2.9], "sport": [-1.3, 0.97, 0.62, -2.25]}
+# سيارة مكشوفة من ورا: الصناديق تنحط على الگاع مالتها [z، ارتفاع، نص العرض، نص الطول]
+const BED := {"pickup": [-2.35, 0.99, 0.62, 0.62], "tipper": [-1.2, 1.5, 0.8, 1.4], "semi": [-2.75, 1.12, 0.5, 0.6]}
+# لمبة شغل التكسي على البنيد: [ارتفاع، z]
+const HOOD := {"sedan": [0.93, 1.55], "taxi": [0.93, 1.55], "pickup": [1.17, 1.6], "roadster": [0.79, 1.4], "classic": [0.78, 1.45], "royal": [1.12, 1.75], "sport": [0.70, 1.45], "tipper": [3.04, 3.4], "semi": [1.73, 3.0]}
+const BOXC := ["c98d4f", "2b6c8f", "e0b070", "b5402f", "3f7f57", "a8743c", "8a4fd0", "e9d3a4", "d08a35"]
+
+
+# صناديق البضاعة: أحجام وألوان حسب الرقم. ترجع [مكان، قياس، لون]
+static func cargo_list(sd: int, hx: float, hz: float, top: float) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = sd * 7919 + 3
+	var out: Array = []
+	var x: float = -hx
+	while x < hx - 0.16:
+		var w: float = minf(r.randf_range(0.20, 0.52), hx - x)
+		var z: float = -hz
+		while z < hz - 0.16 and out.size() < 7:
+			var d: float = minf(r.randf_range(0.22, 0.50), hz - z)
+			var h: float = minf(r.randf_range(0.14, 0.42), top)
+			out.append([Vector3(x + w / 2.0, 0, z + d / 2.0), Vector3(w - 0.03, h, d - 0.03), BOXC[r.randi() % BOXC.size()]])
+			if h < top - 0.16 and r.randf() < 0.5:
+				out.append([Vector3(x + w / 2.0, h, z + d / 2.0), Vector3(w * 0.7, minf(0.15, top - h), d * 0.7), BOXC[r.randi() % BOXC.size()]])
+			z += d
+		x += w
+	return out
+
+
+func cargo_box(q: Array) -> MeshInstance3D:
+	var s: Vector3 = q[1]
+	var o := Buf.new()
+	o.box(0, 0, 0, s.x, s.y, s.z, q[2])
+	# شريط لاصق وورقة العنوان
+	o.box(0, -0.002, 0, minf(0.05, s.x * 0.3), s.y + 0.006, s.z + 0.006, "efe4c8")
+	o.box(s.x * 0.24, s.y * 0.45, 0, s.x * 0.24, s.y * 0.3, s.z + 0.01, "ffffff")
+	var i := MeshInstance3D.new()
+	i.mesh = o.mesh(mat)
+	i.position = q[0]
+	return i
+
+
+# يفصل غطا الصندوق عن البدي حتى ينفتح، ويحط الصناديق جوّاه
+func _trunk(g: Node3D, kind: String, sd: int) -> void:
+	var hull: Node3D = g.get_meta("hull")
+	var hold := Node3D.new()
+	hull.add_child(hold)
+	var hx: float
+	var hz: float
+	var top: float = 0.36
+	if BED.has(kind):
+		var e: Array = BED[kind]
+		hold.position = Vector3(0, e[1], e[0])
+		hx = e[2]
+		hz = e[3]
+		top = 0.6
+	else:
+		var l: Array = LID[kind]
+		var hy: float = l[1]
+		hx = float(l[2]) - 0.10
+		hz = (float(l[0]) - float(l[3])) / 2.0 - 0.16
+		var mz: float = (float(l[0]) + float(l[3])) / 2.0 + 0.04
+		hold.position = Vector3(0, hy - 0.50, mz)
+		top = 0.38
+		_split(g, kind, l)
+		# حوض الصندوق من جوّه
+		var o := Buf.new()
+		var c := Color("1b1e21")
+		var a := Vector3(-hx - 0.05, hy - 0.52, mz - hz - 0.05)
+		var b := Vector3(hx + 0.05, hy - 0.06, mz + hz + 0.05)
+		o.quad(Vector3(a.x, a.y, b.z), Vector3(b.x, a.y, b.z), Vector3(b.x, a.y, a.z), Vector3(a.x, a.y, a.z), c)
+		o.quad(Vector3(a.x, a.y, a.z), Vector3(b.x, a.y, a.z), Vector3(b.x, b.y, a.z), Vector3(a.x, b.y, a.z), c)
+		o.quad(Vector3(b.x, a.y, b.z), Vector3(a.x, a.y, b.z), Vector3(a.x, b.y, b.z), Vector3(b.x, b.y, b.z), c)
+		o.quad(Vector3(a.x, a.y, b.z), Vector3(a.x, a.y, a.z), Vector3(a.x, b.y, a.z), Vector3(a.x, b.y, b.z), c)
+		o.quad(Vector3(b.x, a.y, a.z), Vector3(b.x, a.y, b.z), Vector3(b.x, b.y, b.z), Vector3(b.x, b.y, a.z), c)
+		var ti := MeshInstance3D.new()
+		ti.mesh = o.mesh(mat)
+		hull.add_child(ti)
+	var list: Array = []
+	for q in cargo_list(maxi(1, sd), hx, hz, top):
+		var i: MeshInstance3D = cargo_box(q)
+		i.visible = sd > 0
+		hold.add_child(i)
+		list.append(i)
+	g.set_meta("hold", hold)
+	g.set_meta("cargo", list)
+	g.set_meta("room", [hx, hz, top])
+
+
+func _split(g: Node3D, kind: String, l: Array) -> void:
+	var hull: Node3D = g.get_meta("hull")
+	var part: Node3D = hull.get_child(0)
+	var mi: MeshInstance3D = null
+	for q in part.get_children():
+		if q is MeshInstance3D and mi == null:
+			mi = q
+	if mi == null or mi.mesh == null:
+		return
+	var key: String = "%s_%d" % [kind, mi.mesh.get_instance_id()]
+	if not lids.has(key):
+		var t: Transform3D = part.transform
+		var m0: ArrayMesh = mi.mesh
+		var body := ArrayMesh.new()
+		var lid := ArrayMesh.new()
+		for s in m0.get_surface_count():
+			var a: Array = m0.surface_get_arrays(s)
+			var nm: String = m0.surface_get_name(s)
+			if nm == "b":
+				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+				var i0 := PackedInt32Array()
+				var i1 := PackedInt32Array()
+				var zf: float = float(l[0]) - t.origin.z
+				var ylow: float = float(l[1]) - 0.17 - t.origin.y
+				for k in range(0, ix.size(), 3):
+					var p: Vector3 = v[ix[k]]
+					var up: bool = false
+					if p.z < zf + 0.3 and p.y > ylow - 0.2:
+						var p1: Vector3 = v[ix[k + 1]]
+						var p2: Vector3 = v[ix[k + 2]]
+						var c: Vector3 = (p + p1 + p2) / 3.0
+						up = c.z < zf and c.y > ylow and c.y < float(l[1]) + 0.12 - t.origin.y and absf(c.x) < float(l[2]) and absf((p1 - p).cross(p2 - p).normalized().y) > 0.45
+					if up:
+						i1.append_array([ix[k], ix[k + 1], ix[k + 2]])
+					else:
+						i0.append_array([ix[k], ix[k + 1], ix[k + 2]])
+				if i1.size() > 0:
+					var b: Array = a.duplicate()
+					b[Mesh.ARRAY_INDEX] = i1
+					lid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+				a[Mesh.ARRAY_INDEX] = i0
+			body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			body.surface_set_name(body.get_surface_count() - 1, nm)
+		lids[key] = [body, lid]
+	var r: Array = lids[key]
+	if r[1].get_surface_count() == 0:
+		return
+	mi.mesh = r[0]
+	var hinge := Vector3(0, l[1], l[0])
+	var n := Node3D.new()
+	n.position = hinge
+	hull.add_child(n)
+	var li := MeshInstance3D.new()
+	li.mesh = r[1]
+	li.material_override = g.get_meta("mat")
+	li.transform = Transform3D(Basis.IDENTITY, -hinge) * part.transform * mi.transform
+	n.add_child(li)
+	g.get_meta("doors")["Trunk"] = [n, deg_to_rad(66.0), 0.0, 0.0, Vector3.RIGHT, Quaternion.IDENTITY, Vector3.ZERO]
 
 
 static func plate_of(c: Dictionary) -> String:
@@ -855,6 +997,9 @@ static func door_step(n: Node3D, dt: float) -> void:
 # اسم باب السايق وباب الراكب حسب السيارة
 static func door_name(n: Node3D, driver: bool) -> String:
 	var ds: Dictionary = n.get_meta("doors", {})
+	# شغل التوصيل: «الباب الثاني» هو غطا الصندوق
+	if not driver and n.has_meta("cargo"):
+		return "Trunk" if ds.has("Trunk") else ""
 	for k in (["Door_FL", "Door_L"] if driver else ["Door_RR", "Door_R"]):
 		if ds.has(k):
 			return k

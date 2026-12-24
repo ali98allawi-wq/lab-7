@@ -18,52 +18,13 @@ func setup() -> void:
 	for i in MAX:
 		var p := PanelContainer.new()
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.02, 0.17, 0.21, 0.88)
-		s.set_corner_radius_all(14)
-		s.content_margin_left = 16
-		s.content_margin_right = 16
-		s.content_margin_top = 7
-		s.content_margin_bottom = 9
-		p.add_theme_stylebox_override("panel", s)
-		var l := Label.new()
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_font_override("font", game.font)
-		l.add_theme_font_size_override("font_size", 23)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(l)
-		p.visible = false
-		add_child(p)
-		pool.append({"p": p, "l": l, "t": "", "of": 0})
-
-
-func track(l: Label3D) -> Label3D:
-	l.layers = 0
-	src.append(l)
-	return l
-
-
-func name_tag(l: Label3D) -> Label3D:
-	l.layers = 0
-	l.set_meta("nm", true)
-	l.set_meta("lvl", 1)
-	names.append(l)
-	return l
-
-
-func _draw() -> void:
-	var f: Font = game.font
-	for q in draws:
-		var r: Rect2 = q[0]
-		var s := StyleBoxFlat.new()
-		s.bg_color = Color(0.02, 0.17, 0.21, 0.72)
-		s.set_corner_radius_all(15)
-		draw_style_box(s, Rect2(r.position + Vector2(14, 2), r.size - Vector2(14, 4)))
-		var c: Vector2 = r.position + Vector2(17, r.size.y / 2.0)
-		draw_circle(c, 17.0, Color("ffc93c"))
-		draw_circle(c, 14.0, Color("083f4a"))
-		draw_string(f, c + Vector2(-16, 6), str(q[2]), HORIZONTAL_ALIGNMENT_CENTER, 32, 16, Color.WHITE)
-		draw_string(f, r.position + Vector2(38, 24), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+		# اسم صغير بدون لوحة: دائرة المستوى، وبصفها الاسم بحافة غامقة
+		var c: Vector2 = r.position + Vector2(8, r.size.y / 2.0)
+		draw_circle(c, 8.0, Color("ffc93c"))
+		draw_circle(c, 6.4, Color("083f4a"))
+		draw_string(f, c + Vector2(-8, 3.6), str(q[2]), HORIZONTAL_ALIGNMENT_CENTER, 16, 9, Color.WHITE)
+		draw_string_outline(f, r.position + Vector2(19, 13), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color(0.02, 0.05, 0.07, 0.85))
+		draw_string(f, r.position + Vector2(19, 13), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 
 # كل اسم بمكانه، وإذا اثنين تراكبوا الأبعد يصعد فوگ
@@ -82,17 +43,17 @@ func _names(used: Array) -> void:
 			continue
 		var at: Vector3 = l.global_position
 		var d: float = cam.global_position.distance_to(at)
-		if d > 60.0 or cam.is_position_behind(at):
+		if d > 42.0 or cam.is_position_behind(at):
 			continue
 		list.append([d, l, at])
 	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for q in list:
 		var l: Label3D = q[1]
-		var w: float = game.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 52.0
+		var w: float = game.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 22.0
 		var s: Vector2 = cam.unproject_position(q[2]) * k
 		if s.x < -40.0 or s.x > size.x + 40.0 or s.y < 0.0 or s.y > size.y:
 			continue
-		var r := Rect2((s - Vector2(w / 2.0, 40.0)).round(), Vector2(w, 34.0))
+		var r := Rect2((s - Vector2(w / 2.0, 20.0)).round(), Vector2(w, 18.0))
 		var ok: bool = true
 		for turn in 6:
 			ok = true

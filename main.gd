@@ -2946,6 +2946,7 @@ func show_car(c: Dictionary) -> void:
 	var cc: Dictionary = c.duplicate()
 	cc["job"] = jobs.sign_of()
 	cc["pas"] = jobs.rider()
+	cc["load"] = jobs.crate
 	car_node = cars.make_player(cc, menus.look())
 	car_node.set_meta("tone", c["c"])
 	add_child(car_node)
