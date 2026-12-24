@@ -1,6 +1,9 @@
 extends "res://human.gd"
 # الشخص: مشي وركض بوزن، القدم على الگاع، وتسلق بمراحل. الحركات الأساسية من human.gd
 
+# الي ينداس عليه: العالم، الأغراض، وسطح السيارة
+const GM := 13
+const STEP := 0.34
 const LOCO := ["walk", "jog", "run"]
 var vel: float = 0.0
 var yaw: float = 0.0
@@ -18,6 +21,11 @@ var fo: Array = [0.0, 0.0]
 var pel: float = 0.0
 var phase0: Dictionary = {}
 var cap: CapsuleShape3D
+var cap_f: CapsuleShape3D
+# غرض خفيف صعد عليه: يثبت لحد ما ينزل منه
+var held: RigidBody3D = null
+var gap: float = 0.0
+var box_on: bool = false
 var landed: float = 0.0
 # التسلق
 var ck: float = 0.0
@@ -118,7 +126,7 @@ func ride_start(k: String) -> void:
 	land_t = -1.0
 	vel = 0.0
 	lock = k
-	_play(k, 0.18 if k == "enter_m" else 0.0)
+	_play(k, 0.18 if k != "exit_m" else 0.0)
 	ap.seek(0.0, false)
 
 
@@ -146,12 +154,13 @@ func ride_step(dt: float, at: Vector3, h: float, sc: float, gy: float) -> float:
 	var yw: float = _arr("yw")
 	cl = was
 	ck = wk
-	var into: bool = ride_on == "enter_m"
+	var into: bool = ride_on != "exit_m"
+	var rt: bool = ride_on == "enterr_m"
 	var b: float = smoothstep(float(d["sit"][0]), float(d["sit"][1]), ride_k)
 	if not into:
 		b = 1.0 - b
 	var hs2: float = float(d["hy"][-1 if into else 0])
-	var base: float = h - (PI / 2.0 if into else 0.0)
+	var base: float = h - ((-PI / 2.0 if rt else PI / 2.0) if into else 0.0)
 	var p: Vector3 = at + Basis(Vector3.UP, base) * o
 	p.y = lerpf(gy + hy, at.y + hy - hs2, b)
 	var k: float = lerpf(1.0, sc, b)
@@ -177,7 +186,7 @@ func ride_door() -> float:
 
 # يسحب الباب من جوّه: وزن الإيد على مسكته الداخلية
 func ride_pull() -> float:
-	var q: Array = rides[ride_on]["close" if ride_on == "enter_m" else "open"]
+	var q: Array = rides[ride_on]["close" if ride_on != "exit_m" else "open"]
 	return smoothstep(float(q[0]) - 0.05, float(q[0]), ride_k) * (1.0 - smoothstep(float(q[1]), float(q[1]) + 0.07, ride_k))
 
 
@@ -198,7 +207,7 @@ func _extra() -> void:
 	pace["run_m"] = float(h["run_m"]["v"])
 	pace["jog_m"] = float(h["jog_m"]["v"])
 	pace["walk_m"] = float(h["walk_m"]["v"])
-	rides = {"enter_m": h["enter_m"], "exit_m": h["exit_m"]}
+	rides = {"enter_m": h["enter_m"], "enterr_m": h["enterr_m"], "exit_m": h["exit_m"]}
 	moves = h
 	if not lib.has_animation("climb_m"):
 		for k in h:
@@ -237,8 +246,11 @@ func _extra() -> void:
 func ready_up() -> void:
 	_extra()
 	cap = CapsuleShape3D.new()
-	cap.radius = 0.27
-	cap.height = 1.25
+	cap.radius = 0.28
+	cap.height = 1.43
+	cap_f = CapsuleShape3D.new()
+	cap_f.radius = 0.26
+	cap_f.height = 1.0
 	# وين القدم اليسار لگدام بكل حركة، حتى التبديل بين المشي والركض ما يكسر الخطوة
 	for c in ap.get_animation_list():
 		if not _loco(c):
@@ -376,10 +388,23 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	var p: Vector3 = global_position + fwd() * vel * dt
 	p = _slide(p)
 	# الگاع
-	var h: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 1.2, 0), 1)
+	var h: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 1.2, 0), GM)
+	if not fly and not h.is_empty() and h["collider"].has_meta("car"):
+		# واگف على سيارة تمشي: يمشي وياها
+		var cv: Vector3 = h["collider"].get_meta("car").linear_velocity
+		if cv.length() > 0.2:
+			p += cv * dt
+			if cv.length() > 7.0:
+				global_position = p
+				knock(cv)
+				return
+	if held != null and (not is_instance_valid(held) or held.global_position.distance_to(global_position) > 2.2):
+		if is_instance_valid(held):
+			held.freeze = false
+		held = null
 	var gy: float = h["position"].y if not h.is_empty() and h["normal"].y > 0.5 else -INF
 	if gy == -INF:
-		var h2: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 30, 0), 1)
+		var h2: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 30, 0), GM)
 		gy = h2["position"].y if not h2.is_empty() else 0.0
 	if fly:
 		vy -= 12.5 * dt
@@ -519,14 +544,17 @@ func _fall_step(dt: float) -> void:
 	fk = minf(1.0, fk + dt / float(cl["len"]))
 	ck = fk
 	var at := Vector3(_arr("hx"), 0, _arr("hz"))
+	if lock == "trip_m":
+		# اندفاعه يعبره للجهة الثانية من الشي الي عثر بيه
+		at.z += 0.5 * smoothstep(0.0, 0.26, fk)
 	var yw: float = _arr("yw")
 	cl = was
 	ck = wk
 	yaw = wrapf(fy + yw, -PI, PI)
 	rotation.y = yaw
-	var p: Vector3 = _slide(global_position + Basis(Vector3.UP, fy) * (at - fd))
+	var p: Vector3 = _slide(global_position + Basis(Vector3.UP, fy) * (at - fd), true)
 	fd = at
-	var h: Dictionary = _ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 1.2, 0), 1)
+	var h: Dictionary = _ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 1.2, 0), GM)
 	if not h.is_empty():
 		p.y = lerpf(p.y, h["position"].y, 1.0 - exp(-dt * 12.0))
 	ground = p.y
@@ -641,6 +669,7 @@ func reset() -> void:
 	if rag != null:
 		drop_rag()
 	mode = "walk"
+	box_on = false
 	lock = ""
 	snap = []
 	fly = false
@@ -661,14 +690,15 @@ func _launch(v: float) -> void:
 
 
 # ما يدخل بأي شي: نطلعه من كل تلامس، ويمشي ويه الحايط بدل ما يلزگ
-func _slide(p: Vector3) -> Vector3:
+func _slide(p: Vector3, down: bool = false) -> Vector3:
 	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = cap
+	q.shape = cap_f if down else cap
+	var cy: float = 0.60 + cap_f.height / 2.0 if down else STEP + cap.height / 2.0
 	q.collision_mask = 7
 	q.margin = 0.02
 	for k in 4:
-		q.transform = Transform3D(Basis(), p + Vector3(0, 0.52 + cap.height / 2.0, 0))
+		q.transform = Transform3D(Basis(), p + Vector3(0, cy, 0))
 		var l: Array = sp.collide_shape(q, 6)
 		if l.is_empty():
 			break
@@ -698,9 +728,9 @@ func try_climb() -> bool:
 	var f: Vector3 = fwd()
 	var o: Vector3 = global_position
 	var hit: Dictionary = {}
-	for y in [0.55, 0.95, 1.5]:
-		var h: Dictionary = _ray(o + Vector3(0, y, 0), o + Vector3(0, y, 0) + f * (1.15 + vel * 0.12), 1)
-		if not h.is_empty() and absf(h["normal"].y) < 0.4 and (hit.is_empty() or h["position"].distance_to(o) < hit["position"].distance_to(o)):
+	for y in [0.32, 0.48, 0.70, 0.95, 1.5]:
+		var h: Dictionary = _ray(o + Vector3(0, y, 0), o + Vector3(0, y, 0) + f * (1.15 + vel * 0.12), GM)
+		if not h.is_empty() and absf(h["normal"].y) < 0.6 and (hit.is_empty() or h["position"].distance_to(o) < hit["position"].distance_to(o)):
 			hit = h
 	if hit.is_empty():
 		return false
@@ -708,23 +738,39 @@ func try_climb() -> bool:
 	if n.dot(f) > -0.45:
 		return false
 	var w: Vector3 = hit["position"] * Vector3(1, 0, 1)
+	var who: Object = hit["collider"]
+	if who.has_meta("car") and who.get_meta("car").linear_velocity.length() > 1.0:
+		return false
+	if who is RigidBody3D and who.collision_layer == 4 and who.mass < 9.0:
+		return false
+	# الحافة: أول سطح ينوگف عليه ورا الوجه. بالسيارة السگف أبعد من الباب
 	var top: Dictionary = {}
-	for d in [0.05, 0.14]:
+	gap = 0.0
+	for d in [0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78]:
 		var a: Vector3 = w - n * d
-		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), 1)
-		if not t.is_empty() and t["normal"].y > 0.6 and (top.is_empty() or t["position"].y > top["position"].y):
+		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), GM)
+		if not t.is_empty() and t["normal"].y > 0.72 and (top.is_empty() or (d < 0.2 and t["position"].y > top["position"].y)):
 			top = t
+			gap = maxf(0.0, d - 0.14)
+		if d > 0.1 and not top.is_empty():
+			# حافة ضيقة وراها جامة أو حايط: يكمل يدور على أبعد منها
+			var cy2: float = top["position"].y + 0.3
+			var e: Vector3 = w - n * gap
+			if _ray(Vector3(e.x, cy2, e.z) + n * 0.1, Vector3(e.x, cy2, e.z) - n * 0.5, GM).is_empty():
+				break
+			top = {}
 	if top.is_empty():
 		return false
+	w -= n * gap
 	var ey: float = top["position"].y
 	ch = ey - o.y
-	if ch < 0.4 or ch > 3.05:
+	if ch < STEP - 0.02 or ch > 3.05:
 		return false
 	# مجال للجسم فوگ الحافة
-	if not _ray(Vector3(w.x, ey + 0.3, w.z) + n * 0.1, Vector3(w.x, ey + 0.3, w.z) - n * 0.5, 1).is_empty():
+	if not _ray(Vector3(w.x, ey + 0.3, w.z) + n * 0.1, Vector3(w.x, ey + 0.3, w.z) - n * 0.5, GM).is_empty():
 		return false
 	var b: Vector3 = w - n * 0.42
-	var t2: Dictionary = _ray(Vector3(b.x, ey + 0.6, b.z), Vector3(b.x, ey - 0.35, b.z), 1)
+	var t2: Dictionary = _ray(Vector3(b.x, ey + 0.6, b.z), Vector3(b.x, ey - 0.35, b.z), GM)
 	cthin = t2.is_empty() or absf(t2["position"].y - ey) > 0.2
 	cn = n
 	ce = Vector3(w.x, ey, w.z)
@@ -735,7 +781,18 @@ func try_climb() -> bool:
 	land_t = -1.0
 	lock = ""
 	vel = 0.0
+	jk = 0
+	if who is RigidBody3D and who.collision_layer == 4:
+		held = who
+		held.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+		held.freeze = true
 	clip_on = ch > 1.3 and g == "m"
+	box_on = ch <= 1.2 and g == "m"
+	if box_on:
+		lock = "box_m"
+		_play("box_m", 0.10)
+		ap.seek(0.0, false)
+		return true
 	if clip_on:
 		ct = cl["len"]
 		lock = "climb_m"
@@ -814,6 +871,7 @@ func _clip_step(dt: float) -> void:
 	var y: float = lerpf(lerpf(pel - hip, -ch, _arr("w0")), 0.0, _arr("w1"))
 	poff = pel - hip - y
 	var z: float = _arr("pz") + (0.34 * smoothstep(0.86, 1.0, ck) if cthin else 0.12 * smoothstep(0.86, 1.0, ck))
+	z -= gap * (1.0 - _arr("up"))
 	var goal: Vector3 = ce - cn * z + Vector3(0, y, 0)
 	yaw = lerp_angle(yaw, atan2(-cn.x, -cn.z), minf(1.0, dt * 14.0))
 	rotation.y = yaw
@@ -834,7 +892,41 @@ func _clip_step(dt: float) -> void:
 		push_t = 1.05 if cthin else 0.0
 
 
+# طلعة على شي واطي: قدمه تنحط فوگه بالضبط شگد ما چان ارتفاعه
+func _box_step(dt: float) -> void:
+	var was: Dictionary = cl
+	cl = moves["box_m"]
+	ck = minf(1.0, ck + dt / float(cl["len"]))
+	state("stop")
+	var d0: float = clampf((from - ce).dot(cn), 0.0, 1.6)
+	var z: float = lerpf(-d0, 0.46, _arr("z"))
+	box_s = _arr("s")
+	box_w = _arr("fw")
+	cl = was
+	var sd: Vector3 = Vector3.UP.cross(cn)
+	yaw = lerp_angle(yaw, atan2(-cn.x, -cn.z), minf(1.0, dt * 12.0))
+	rotation.y = yaw
+	global_position = Vector3(ce.x, 0, ce.z) + sd * (from - ce).dot(sd) - cn * z + Vector3(0, ce.y - ch * (1.0 - box_s), 0)
+	if ck >= 1.0:
+		mode = "walk"
+		box_on = false
+		lock = ""
+		yaw_v = 0.0
+		last = Vector3.INF
+		fly = cthin
+		vy = 0.0
+		vel = 1.8 if cthin else 0.5
+		push_t = 0.7 if cthin else 0.0
+
+
+var box_s: float = 0.0
+var box_w: float = 0.0
+
+
 func _climb_step(dt: float) -> void:
+	if box_on:
+		_box_step(dt)
+		return
 	if clip_on:
 		_clip_step(dt)
 		return
@@ -868,8 +960,9 @@ func _climb_pose() -> void:
 		sk.rotation = Vector3.ZERO
 		if hand_w > 0.01:
 			var hp: Vector3 = global_transform.affine_inverse() * hand_at
-			_ik(ARM_L, hp, hp + Vector3(0.5, -0.8, -0.3), hand_w, false)
-			_grip(ARM_L, 0.7 * hand_w, 0.8 * hand_w, 0.3 * hand_w)
+			var ha: int = ARM_R if ride_on == "enterr_m" else ARM_L
+			_ik(ha, hp, hp + Vector3(-0.5 if ha == ARM_R else 0.5, -0.8, -0.3), hand_w, false)
+			_grip(ha, 0.7 * hand_w, 0.8 * hand_w, 0.3 * hand_w)
 		return
 	if mode == "fall" or mode == "rag":
 		sk.rotation = Vector3.ZERO
@@ -883,6 +976,18 @@ func _climb_pose() -> void:
 		var hw2: float = smoothstep(0.30, 0.36, ck) * (1.0 - smoothstep(0.60, 0.68, ck))
 		_grip(ARM_L, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
 		_grip(ARM_R, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
+		if gap > 0.05 and hw2 > 0.01:
+			# الحافة أبعد من الوجه: الإيد تمتد لها
+			var ig: Transform3D = global_transform.affine_inverse()
+			for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
+				var hp2: Vector3 = ig * (ce + Vector3(0, 0.03, 0)) + Vector3(0.21 * float(q[1]), 0, 0)
+				_ik(q[0], hp2, hp2 + Vector3(0.5 * float(q[1]), -0.7, -0.4), hw2, false)
+		return
+	if mode == "climb" and box_on:
+		sk.rotation = Vector3.ZERO
+		var fr: Vector3 = sk.get_bone_global_pose(LEG_R + 2).origin + sk.position + Vector3(0, (ch - float(moves["box_m"]["h0"])) * (1.0 - box_s) * box_w, 0)
+		if box_w > 0.01 and box_s < 0.99:
+			_ik(LEG_R, fr, fr + Vector3(-0.08, 0.5, 1.4), 1.0, true)
 		return
 	if mode == "climb":
 		_climb_ik()
@@ -924,7 +1029,7 @@ func _ground_pose(dt: float) -> void:
 		ft.append(t.origin)
 		rot.append(sk.get_bone_global_pose(leg + 2).basis.orthonormalized())
 		var w: Vector3 = global_transform * t.origin
-		var h: Dictionary = _ray(Vector3(w.x, global_position.y + 0.5, w.z), Vector3(w.x, global_position.y - 0.4, w.z), 1)
+		var h: Dictionary = _ray(Vector3(w.x, global_position.y + 0.5, w.z), Vector3(w.x, global_position.y - 0.4, w.z), GM)
 		var o: float = clampf(h["position"].y - global_position.y, -0.28, 0.32) if not h.is_empty() else 0.0
 		fo[i] = lerpf(fo[i], o, minf(1.0, dt * 16.0))
 		low = minf(low, fo[i])

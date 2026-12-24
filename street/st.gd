@@ -36,6 +36,7 @@ var step_n: int = 0
 var bot: Dictionary = {}
 var fps_t: float = 0.0
 var low_n: int = 0
+var gpu_ms: float = 0.0
 var slow_t: float = 0.0
 
 
@@ -45,7 +46,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
 	Engine.max_fps = 60
 	var hpx: float = float(DisplayServer.window_get_size().y)
-	get_viewport().scaling_3d_scale = clampf(1080.0 / maxf(hpx, 1.0), 0.6, 1.0)
+	get_viewport().scaling_3d_scale = clampf(1080.0 / maxf(hpx, 1.0), 0.55, 1.0)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	world = World.new()
 	add_child(world)
@@ -89,6 +90,16 @@ func _ready() -> void:
 		c.global_transform = Transform3D(Basis(Vector3.UP, q[3]), q[2])
 		c.reset_physics_interpolation()
 		fleet.append(c)
+	# سيارتين تمشي وحدها: وحدة على كيفها ووحدة بسرعة الشارع
+	for q in [["sedan", "c9ced2", Vector3(-3.3, 0.05, 40.0), 0.0, 14.0, 84.0, 5.0, true], ["suv", "5a1016", Vector3(3.3, 0.05, -30.0), PI, -118.0, -18.0, 14.0, false]]:
+		var c: Car = Car.new()
+		add_child(c)
+		c.setup(cars, q[0], q[1], LOOK.duplicate(), mk)
+		c.global_transform = Transform3D(Basis(Vector3.UP, q[3]), q[2])
+		c.reset_physics_interpolation()
+		c.npc = true
+		fleet.append(c)
+		npcs.append({"c": c, "z0": q[4], "z1": q[5], "top": q[6], "soft": q[7], "dir": 1.0 if q[3] == 0.0 else -1.0, "turn": false, "hold": 0.0, "stuck": 0.0})
 	me = Man.new()
 	me.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(me)
@@ -200,7 +211,7 @@ func near_car() -> Car:
 	var bd: float = 3.6
 	for c in fleet:
 		var d: float = c.global_position.distance_to(me.global_position)
-		if d < bd and c.linear_velocity.length() < 1.0:
+		if not c.npc and d < bd and c.linear_velocity.length() < 1.0:
 			bd = d
 			best = c
 	return best
@@ -212,6 +223,10 @@ func enter() -> void:
 		return
 	car = c
 	mode = "enter"
+	# من جهة الراكب: يصعد من بابه وبعدها يتحول لمكان السايق
+	var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
+	far_side = lp.x < 0.0 and _door_n(true) != ""
+	shift_t = -1.0
 	me.stop_t = -1.0
 	me.land_t = -1.0
 	me.lock = ""
@@ -223,6 +238,7 @@ func leave() -> void:
 	if mode != "drive" or absf(car.v) > 2.5:
 		return
 	mode = "leave"
+	far_side = false
 	car.on = false
 	pad.clear()
 	me.visible = true
@@ -235,32 +251,110 @@ func _gy(p: Vector3) -> float:
 	return h["position"].y if not h.is_empty() else 0.0
 
 
-# سيارة تمشي وضربت الشخص
+var npcs: Array = []
+var traffic: bool = true
+var far_side: bool = false
+var shift_t: float = -1.0
+const KNOCK := 5.5
+
+
+func _door_n(right: bool) -> String:
+	var ds: Dictionary = car.model.get_meta("doors", {})
+	for k in (["Door_FR", "Door_R"] if right else ["Door_FL", "Door_L"]):
+		if ds.has(k):
+			return k
+	return ""
+
+
+# يمشي بخطه، يخفف من يشوف شي گدامه، ويلف بنهاية طريقه
+func _traffic(dt: float) -> void:
+	if not traffic:
+		return
+	for q in npcs:
+		var c: Car = q["c"]
+		var p: Vector3 = c.global_position
+		if absf(p.z - me.global_position.z) > 170.0 and c.freeze:
+			continue
+		c.wake()
+		c.on = true
+		var dir: float = q["dir"]
+		var rest: float = ((float(q["z1"]) if dir > 0.0 else float(q["z0"])) - p.z) * dir
+		if rest < 0.0:
+			q["dir"] = -dir
+			dir = -dir
+			q["turn"] = true
+		var f: Vector3 = c.global_transform.basis.z
+		var go := Vector2(-3.3 * dir - p.x, dir * (6.5 + absf(c.v) * 0.55))
+		var err: float = angle_difference(atan2(f.x, f.z), atan2(go.x, go.y))
+		if q["turn"] and absf(err) < 0.25:
+			q["turn"] = false
+		c.steer_in = clampf(-err * 2.6, -1.0, 1.0)
+		var want: float = float(q["top"])
+		if q["turn"] or absf(err) > 0.5:
+			want = 3.4
+		else:
+			want = minf(want, sqrt(11.5 + 5.0 * maxf(0.0, rest)))
+		# شي گدامه: سيارة أو غرض
+		var ln: float = float(Cars.DATA[c.kind]["l"])
+		var see: float = 5.0 + c.v * c.v / 9.0
+		var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		for x in [-0.8, 0.0, 0.8]:
+			var a: Vector3 = c.global_transform * Vector3(x, 0.65, ln * 0.9)
+			var r: Dictionary = sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + f * see, 3, [c.get_rid()]))
+			if not r.is_empty():
+				want = minf(want, sqrt(maxf(0.0, (a.distance_to(r["position"]) - 2.2) * 6.0)))
+		var l: Vector3 = c.global_transform.affine_inverse() * me.global_position
+		if mode == "walk" and l.z > 0.0 and absf(l.x) < 1.9 and absf(l.y) < 0.6:
+			if me.mode != "walk" and l.z < 16.0:
+				want = 0.0
+			elif q["soft"] and l.z < ln + 7.0:
+				want = minf(want, 1.7)
+		if q["hold"] > 0.0:
+			q["hold"] -= dt
+			want = 0.0
+		c.gas = 0.0
+		c.brake = 0.0
+		c.hand = false
+		if want < 0.2 and c.v < 1.0:
+			c.hand = true
+		elif c.v < want:
+			c.gas = clampf((want - c.v) * 0.35, 0.05, 0.55)
+		elif c.v > want + 0.5 and c.v > 0.9:
+			c.brake = clampf((c.v - want) * 0.22, 0.08, 1.0)
+
+
+# سيارة تمشي وضربت الشخص. على كيفها تدفعه بس، والسريعة توگعه
 func _struck(dt: float) -> void:
 	if me.mode != "walk":
 		return
 	for c in fleet:
 		var v: Vector3 = c.linear_velocity
-		if c.freeze or v.length() < 2.5:
+		if c.freeze or v.length() < KNOCK:
 			continue
 		var iv: Transform3D = c.global_transform.affine_inverse()
 		var l: Vector3 = iv * me.global_position
 		var lv: Vector3 = iv.basis * v
 		var d: Dictionary = Cars.DATA[c.kind]
-		if absf(l.y) < 1.4 and absf(l.x) < float(d["w"]) + 0.30 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + 0.32 + absf(lv.z) * dt and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
+		if absf(l.y) < 0.6 and absf(l.x) < float(d["w"]) + 0.30 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + 0.32 + absf(lv.z) * dt and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
 			me.knock(v * 0.85)
+			for q in npcs:
+				if q["c"] == c:
+					q["hold"] = 4.0
 			snd.hit("bump", 0.9)
 			return
 
 
 # مكان حوض السايق وهو كاعد
-func _hip() -> Vector3:
+func _hip(right: bool = false) -> Vector3:
 	var drv: Node3D = car.model.get_meta("driver")
-	return drv.get_parent().global_transform * (drv.position - me.Human_seat() * drv.scale.x)
+	var at: Vector3 = drv.get_parent().global_transform * (drv.position - me.Human_seat() * drv.scale.x)
+	if right:
+		at = car.global_transform * ((car.global_transform.affine_inverse() * at) * Vector3(-1, 1, 1))
+	return at
 
 
 func _door(k: float) -> void:
-	var n: String = Cars.door_name(car.model, true)
+	var n: String = _door_n(far_side)
 	var ds: Dictionary = car.model.get_meta("doors")
 	if not ds.has(n):
 		return
@@ -282,6 +376,9 @@ func _approach(dt: float) -> bool:
 	var seat: Vector3 = iv * _hip()
 	var w: float = float(d["w"]) + 0.45
 	var l: float = float(d["l"]) + 0.65
+	if far_side:
+		# نفس الحساب بس معكوس
+		p.x = -p.x
 	var go := Vector3(seat.x + 1.70, 0, seat.z + 0.12)
 	var last: bool = true
 	if p.x < w - 0.05:
@@ -293,6 +390,8 @@ func _approach(dt: float) -> bool:
 				go.z = p.z
 		else:
 			go = Vector3(w + 0.5, 0, sz * l)
+	if far_side:
+		go.x = -go.x
 	var to: Vector3 = (car.global_transform * go - me.global_position) * Vector3(1, 0, 1)
 	if last and to.length() < 0.75:
 		return true
@@ -309,14 +408,17 @@ func _seat(dt: float) -> void:
 	if mode == "enter" and me.ride_on == "":
 		if not _approach(dt):
 			return
-		me.ride_start("enter_m")
+		me.ride_start("enterr_m" if far_side else "enter_m")
 	var drv: Node3D = car.model.get_meta("driver")
 	var f: Vector3 = car.global_transform.basis.z
-	var hp: Vector3 = _hip()
-	var gy: float = _gy(car.global_transform * Vector3(float(Cars.DATA[car.kind]["side"]) + 0.2, 0.3, float(Cars.DATA[car.kind]["seat"][2])))
+	if shift_t >= 0.0:
+		_shift(dt, drv, atan2(f.x, f.z))
+		return
+	var hp: Vector3 = _hip(far_side)
+	var gy: float = _gy(car.global_transform * Vector3((float(Cars.DATA[car.kind]["side"]) + 0.2) * (-1.0 if far_side else 1.0), 0.3, float(Cars.DATA[car.kind]["seat"][2])))
 	var k: float = me.ride_step(dt, hp, atan2(f.x, f.z), drv.scale.x, gy)
 	_door(me.ride_door())
-	var dn: String = Cars.door_name(car.model, true)
+	var dn: String = _door_n(far_side)
 	var ds: Dictionary = car.model.get_meta("doors")
 	if ds.has(dn):
 		me.hand_at = ds[dn][0].global_transform * Vector3(ds[dn][6])
@@ -324,19 +426,21 @@ func _seat(dt: float) -> void:
 		var pw: float = me.ride_pull()
 		if pw > me.hand_w:
 			me.hand_w = pw
-			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(-0.20, -0.08, -0.05))
+			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.20 if far_side else -0.20, -0.08, -0.05))
 	if k < 1.0:
 		return
 	var into: bool = mode == "enter"
+	if into and far_side:
+		_door(0.0)
+		shift_t = 0.0
+		me.hand_w = 0.0
+		me.lock = ""
+		_shift(0.0, drv, atan2(f.x, f.z))
+		return
 	me.ride_end()
 	_door(0.0)
 	if into:
-		me.visible = false
-		mode = "drive"
-		car.on = true
-		car.wake()
-		pad.driving = true
-		snd.hit("start1")
+		_drive_on()
 	else:
 		me.rotation = Vector3(0, me.yaw, 0)
 		me.global_position.y = _gy(me.global_position)
@@ -346,7 +450,35 @@ func _seat(dt: float) -> void:
 	pad.queue_redraw()
 
 
-func _physics_process(_dt: float) -> void:
+# من كرسي الراكب لكرسي السايق: يرفع نفسه، يعبر فوگ الكونسول، ويگعد
+func _shift(dt: float, drv: Node3D, h: float) -> void:
+	shift_t = minf(1.0, shift_t + dt / 1.05)
+	var k: float = smoothstep(0.08, 0.92, shift_t)
+	var up: float = sin(PI * k)
+	var hp: Vector3 = _hip(true).lerp(_hip(), k) + Vector3(0, 0.15 * up, 0)
+	var b := Basis(Vector3.UP, h - 0.30 * up) * Basis(Vector3.BACK, -0.24 * up) * Basis(Vector3.RIGHT, 0.16 * up)
+	me.scale = Vector3.ONE
+	me.global_transform = Transform3D(b.scaled(Vector3.ONE * drv.scale.x), hp + b * me.Human_seat() * drv.scale.x)
+	me.state("ride")
+	if shift_t >= 1.0:
+		shift_t = -1.0
+		far_side = false
+		me.ride_end()
+		_drive_on()
+		pad.queue_redraw()
+
+
+func _drive_on() -> void:
+	me.visible = false
+	mode = "drive"
+	car.on = true
+	car.wake()
+	pad.driving = true
+	snd.hit("start1")
+
+
+func _physics_process(dt: float) -> void:
+	_traffic(dt)
 	if car == null or not car.on:
 		return
 	# عمود أو حنفية بطريق السيارة: ينكسر قبل ما يوگفها
@@ -418,12 +550,13 @@ func _process(dt: float) -> void:
 	if fps_t > 0.5:
 		fps_t = 0.0
 		var vr: RID = get_viewport().get_viewport_rid()
+		gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(vr)
 		pad.info = "FPS %d  |  C %.0f  P %.0f  R %.0f  G %.0f  |  %d%%" % [int(Engine.get_frames_per_second()), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vr), int(get_viewport().scaling_3d_scale * 100.0)]
 		pad.queue_redraw()
 	# إذا الجهاز تعب: ينزل دقة الرسم شوي بدل ما يقطّع
 	if bot.is_empty() and t > 6.0:
-		slow_t = slow_t + dt if Engine.get_frames_per_second() < 48.0 else maxf(0.0, slow_t - dt)
-		if slow_t > 3.0 and low_n < 3:
+		slow_t = slow_t + dt if Engine.get_frames_per_second() < 46.0 and gpu_ms > 15.0 else maxf(0.0, slow_t - dt)
+		if slow_t > 3.0 and low_n < 2:
 			low_n += 1
 			slow_t = 0.0
 			get_viewport().scaling_3d_scale *= 0.87

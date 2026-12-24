@@ -73,6 +73,9 @@ void fragment() {
 	ALBEDO = c.rgb * COLOR.rgb;
 	ALPHA = c.a;
 	ALPHA_SCISSOR_THRESHOLD = cut;
+	// الورق القريب من الكاميرا يختفي بالتدريج بدل ما يغطي الشاشة
+	float nd = -VERTEX.z;
+	if (nd < 2.8 && fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(0.0671, 0.00584)))) > smoothstep(1.0, 2.8, nd)) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.35));
 	BACKLIGHT = c.rgb * 0.45;
@@ -688,6 +691,7 @@ func _house(c: Vector3, s: float, k: int) -> void:
 				while z < q[1]:
 					box("steel", Vector3(x0 + s * 0.25, KERB + 1.0, z), Vector3(0.035, 0.8, 0.035), 1.0, Color(0.05, 0.05, 0.055))
 					z += 0.16
+				hard(Vector3(x0 + s * 0.25, KERB + 1.38, (q[0] + q[1]) / 2.0), Vector3(0.08, 0.76, q[1] - q[0] - 0.3))
 				box("steel", Vector3(x0 + s * 0.25, KERB + 1.72, (q[0] + q[1]) / 2.0), Vector3(0.05, 0.05, q[1] - q[0]), 1.0, Color(0.05, 0.05, 0.055))
 	# حايط بين الجيران
 	var nz: float = c.z - w / 2.0 - 3.4
@@ -883,6 +887,17 @@ func _empty_lot(s: float, z: float) -> void:
 func thing(k: String, at: Vector3, yaw: float, kg: float) -> RigidBody3D:
 	var m: ArrayMesh = props.mesh(k)
 	var a: AABB = m.get_aabb()
+	if kg >= 60.0:
+		# الثقيل واگف بمكانه وينصعد عليه، وتزحزحه السيارة بس
+		var p: Dictionary = _breaker(m, at, minf(a.size.x, a.size.z) * 0.5, a.size.y, kg)
+		var b: RigidBody3D = p["n"]
+		var bs := BoxShape3D.new()
+		bs.size = a.size
+		b.get_child(1).shape = bs
+		b.get_child(1).position = a.get_center()
+		b.rotation.y = yaw
+		p["at"] = b.transform
+		return b
 	var n: RigidBody3D = _loose(m, at, a.size * Vector3(0.96, 1.0, 0.96), kg)
 	n.rotation.y = yaw
 	n.get_child(0).visibility_range_end = 90.0

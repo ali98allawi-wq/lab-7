@@ -85,6 +85,10 @@ u=np.clip(tt-t0,0,air); Pd=np.zeros_like(P); Pd[:,1]=P[:,1]-.97*K-(v0*u-6.25*u*u
 TO,LD=.055,.625; ts=warp([[.02],[LD,1.],[.90,1.3]]); Q,P=rs('Running_Jump',ts); tt=np.arange(len(ts))/30.; t0=TO-.02; t1=float(np.interp(LD,ts,tt)); air=t1-t0; v0=12.5*air/2
 u=np.clip(tt-t0,0,air); Pd=np.zeros_like(P); Pd[:,1]=P[:,1]-.97*K-(v0*u-6.25*u*u); print('leap rest y',Pd[:,1].round(2)); ev=dict(up=round(t0,3),down=round(t1,3),vy=round(v0,3)); put('leap_m',Q,Pd,tt[-1],**ev)
 sw=[B.index(b[:-2]+('_r' if b.endswith('_l') else '_l')) if b[-2:] in ('_l','_r') else i for i,b in enumerate(B)]; put('leapr_m',cont((Q*np.array([1.,-1,-1,1]))[:,sw]),Pd,tt[-1],**ev)
+# صعود من باب الراكب: نفس الحركة معكوسة
+e_=H['enter_m']; n_=e_['n']; Qe=np.frombuffer(pk.blob,np.float32,n_*len(B)*4,e_['o']).reshape(n_,-1,4).copy(); put('enterr_m',cont((Qe*np.array([1.,-1,-1,1]))[:,sw]),np.zeros((n_,3)),e_['len'],**{**{k:v for k,v in e_.items() if k not in ('n','len','o','loop')},'hx':fl(-np.array(e_['hx'])),'yw':fl(-np.array(e_['yw']))})
+# طلعة خفيفة على شي واطي: رجل فوگه ويدفع بالثانية
+ts=warp([[.12],[1.36,1.25]]); Q,P=rs('Jumping_1',ts); s_=ss(.45,1.05,ts); h0=.61*K; Pd=np.zeros_like(P); Pd[:,1]=P[:,1]-.98*K-h0*s_; print('box rest y',Pd[:,1].round(2)[::4]); put('box_m',Q,Pd,(len(ts)-1)/30.,s=fl(s_),z=fl((P[:,2]-P[0,2])/(P[-1,2]-P[0,2])),fw=fl(ss(.36,.62,ts)),h0=round(h0,3))
 def fallclip(k,Q,P,y0,y1,turn):
     e=np.linspace(0,1,len(Q)); t=np.arange(len(Q))/30.; a_,b_=turn; w=np.clip((t-a_)/(b_-a_),0,1); w=w*w*(3-2*w); yw=y0+(y1-y0)*w
     Q=Q.copy(); Q[:,0]=(Ro.from_euler('y',-yw[:,None])*Ro.from_quat(Q[:,0])).as_quat(); Q=cont(Q); Pd=np.zeros_like(P); Pd[:,1]=P[:,1]-hip

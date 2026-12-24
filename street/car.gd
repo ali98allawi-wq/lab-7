@@ -33,6 +33,9 @@ var sh: Node3D
 var hull_y: float = 0.0
 var flat_t: float = 0.0
 const MARKS := 1800
+static var tops: Dictionary = {}
+# سيارة تمشي وحدها
+var npc: bool = false
 
 
 func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) -> void:
@@ -54,6 +57,20 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	fm.free()
 	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	model.add_child(fi)
+	# سطح السيارة الحقيقي: القدم والتسلق يستعملونه، وما يأثر على فيزياء السيارة
+	if not tops.has(k):
+		var tm := ConcavePolygonShape3D.new()
+		tm.backface_collision = true
+		tm.set_faces(fi.mesh.get_faces())
+		tops[k] = tm
+	var tb := StaticBody3D.new()
+	tb.collision_layer = 8
+	tb.collision_mask = 0
+	tb.set_meta("car", self)
+	var tc := CollisionShape3D.new()
+	tc.shape = tops[k]
+	tb.add_child(tc)
+	fi.add_child(tb)
 	if sh != null:
 		# الظل الناعم يصير ظل تلامس بس، لأن الشمس عندها ظل حقيقي
 		sh.top_level = true

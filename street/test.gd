@@ -104,6 +104,12 @@ func _go() -> void:
 	touch(1, Vector2.ZERO, false)
 	say("jump button", st.me.global_position.y > y0 + 0.2, "%.2f" % (st.me.global_position.y - y0))
 	await wait(1.2)
+	st.traffic = false
+	for q in st.npcs:
+		q["c"].on = false
+		q["c"].global_position = Vector3(44.0, 0.05, -150.0 + 12.0 * st.npcs.find(q))
+		q["c"].linear_velocity = Vector3.ZERO
+		q["c"].freeze = true
 	var quick: bool = OS.get_cmdline_user_args().has("quick")
 	await shot("01_start")
 	print("DRAW calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
@@ -286,11 +292,83 @@ func _go() -> void:
 		i = 0
 		while me.mode == "climb" and i < 40:
 			await wait(0.16)
-			if not quick:
+			if false:
 				await shot("22_box%d_%02d" % [int(p.shape.size.y), i])
 			i += 1
 		await wait(0.4)
 		say("climb box", did and absf(me.global_position.y - (p.position.y + p.shape.size.y / 2.0)) < 0.2, "h %.2f y %.2f" % [p.shape.size.y, me.global_position.y])
+	# --- المصطبة: ما يدخل بيها، ويصعد فوگها
+	st.bot = {"stick": Vector2.ZERO}
+	me.reset()
+	me.global_position = Vector3(-9.4, 0.15, 36.0)
+	me.yaw = -PI / 2.0
+	st.cy = -PI / 2.0 + 0.8
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	st.idle_look = -60.0
+	st.bot = {"stick": Vector2(0, -0.4).rotated(st.cy + PI / 2.0)}
+	await wait(1.2)
+	st.bot = {"stick": Vector2.ZERO}
+	say("bench solid", me.global_position.x > -10.15, str(me.global_position))
+	await wait(0.3)
+	did = me.try_climb()
+	for k in 9:
+		await wait(0.13)
+		await shot("23_bench_%02d" % k)
+	say("bench top", did and absf(me.global_position.y - 0.65) < 0.08 and me.mode == "walk", "%s %s" % [me.global_position, me.mode])
+	# سياج الشيش فوگ الحايط: يعبره كله
+	var rail := Vector3.ZERO
+	for p in st.world.body.get_children():
+		if p.shape is BoxShape3D and absf(p.shape.size.y - 0.76) < 0.01 and p.shape.size.z > 2.5:
+			rail = p.position
+	var sx: float = signf(rail.x)
+	print("RAIL ", rail)
+	me.reset()
+	me.global_position = Vector3(rail.x - sx * 0.8, 0.15, rail.z)
+	me.yaw = PI / 2.0 * sx
+	st.cy = (PI / 2.0 - 0.8) * sx
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	await wait(0.3)
+	did = me.try_climb()
+	for k in 12:
+		await wait(0.2)
+		await shot("24_rail_%02d" % k)
+	await wait(0.8)
+	say("rail over", did and (me.global_position.x - rail.x) * sx > 0.3 and me.global_position.y < 0.3 and me.mode == "walk", str(me.global_position))
+	# --- فوگ السيارة: من گدام للبنيد وبعدين السگف، ومن الجنب للسگف
+	put(c, Vector3(5.9, 0.02, 20.0), 0.0, 0.0)
+	await wait(0.6)
+	me.reset()
+	me.global_position = c.global_transform * Vector3(0.1, 0, 3.5)
+	me.yaw = PI
+	st.cy = PI - 0.9
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	await wait(0.3)
+	did = me.try_climb()
+	for k in 9:
+		await wait(0.14)
+		await shot("25_hood_%02d" % k)
+	say("hood", did and me.global_position.y > 0.75, "%s ch %.2f" % [me.global_position, me.ch])
+	st.bot = {"stick": Vector2(0, -0.4).rotated(st.cy - PI)}
+	await wait(0.8)
+	st.bot = {"stick": Vector2.ZERO}
+	await wait(0.2)
+	did = me.try_climb()
+	await wait(1.4)
+	await shot("25_roof")
+	say("roof", did and me.global_position.y > 1.3, "%s ch %.2f" % [me.global_position, me.ch])
+	me.reset()
+	me.global_position = c.global_transform * Vector3(1.75, 0, -0.3)
+	me.yaw = -PI / 2.0
+	st.cy = -PI / 2.0 + 0.8
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	await wait(0.3)
+	did = me.try_climb()
+	for k in 11:
+		await wait(0.18)
+		await shot("26_side_%02d" % k)
+	await wait(0.4)
+	say("roof from side", did and me.global_position.y > 1.3, "%s ch %.2f gap %.2f" % [me.global_position, me.ch, me.gap])
+	me.reset()
 	# --- الصعود للسيارة
 	put(c, Vector3(5.9, 0.02, 20.0), 0.0, 0.0)
 	me.global_position = c.global_transform * Vector3(2.4, 0, -0.6)
@@ -311,9 +389,15 @@ func _go() -> void:
 	await wait(4.0)
 	me.global_position = c.global_transform * Vector3(-1.7, 0, 0.4)
 	st.enter()
+	say("far door", st.far_side, st._door_n(true))
 	var tin: float = 0.0
+	var fk: int = 0
 	var through: bool = false
+	st.cy = PI + 2.4
 	while st.mode != "drive" and tin < 9.0:
+		if fmod(tin, 0.25) < 0.05:
+			await shot("31_far_%02d" % fk)
+			fk += 1
 		await wait(0.05)
 		tin += 0.05
 		var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
@@ -454,6 +538,65 @@ func _go() -> void:
 	say("leave", st.mode == "walk", st.mode)
 	await shot("40_out")
 	# الأعمدة ترجع
+	# --- سيارتين تمشي وحدها
+	st.traffic = true
+	st.bot = {"stick": Vector2.ZERO}
+	var slow: Dictionary = st.npcs[0]
+	var fast: Dictionary = st.npcs[1]
+	put(c, Vector3(6.0, 0.02, -100.0), 0.0, 0.0)
+	put(slow["c"], Vector3(-3.3, 0.05, 30.0), 0.0, 4.0)
+	put(fast["c"], Vector3(3.3, 0.05, -26.0), PI, 6.0)
+	slow["dir"] = 1.0
+	fast["dir"] = -1.0
+	me.reset()
+	me.global_position = Vector3(-3.6, 0.0, 46.0)
+	me.yaw = PI
+	st.cy = 0.6
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	var fell: bool = false
+	var near: float = 99.0
+	for k in 60:
+		await wait(0.15)
+		fell = fell or me.mode != "walk"
+		near = minf(near, me.global_position.distance_to(slow["c"].global_position))
+		if near < 4.5 and k % 3 == 0:
+			await shot("40_slow_%02d" % k)
+	say("slow car no fall", not fell and near < 3.2, "near %.2f fell %s v %.1f" % [near, fell, slow["c"].v])
+	me.reset()
+	me.global_position = Vector3(3.5, 0.0, fast["c"].global_position.z + 30.0 * fast["dir"])
+	if absf(me.global_position.z) > 112.0 or me.global_position.z > -24.0:
+		me.global_position.z = -66.0
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	fell = false
+	for k in 160:
+		me.global_position.x = -3.3 * float(fast["dir"]) if not fell else me.global_position.x
+		await wait(0.1)
+		if me.mode == "rag" and not fell:
+			fell = true
+			print("HIT v ", fast["c"].v)
+			for j in 5:
+				await wait(0.2)
+				await shot("41_fast_%d" % j)
+			break
+	say("fast car fall", fell, "%s z %.0f v %.1f" % [me.mode, fast["c"].global_position.z, fast["c"].v])
+	await wait(5.0)
+	say("fast up", me.mode == "walk", me.mode)
+	me.reset()
+	me.global_position = Vector3(12.0, 0.15, 0.0)
+	var off: float = 0.0
+	var turns: Array = [0, 0]
+	var ld: Array = [slow["dir"], fast["dir"]]
+	for k in 300:
+		await wait(0.15)
+		for j in 2:
+			var q: Dictionary = st.npcs[j]
+			off = maxf(off, absf(q["c"].global_position.x))
+			if q["dir"] != ld[j]:
+				ld[j] = q["dir"]
+				turns[j] += 1
+		if k == 150:
+			await shot("42_cars")
+	say("cars loop", turns[0] > 0 and turns[1] > 1 and off < 7.4, "turns %s off %.1f v %.1f %.1f" % [turns, off, slow["c"].v, fast["c"].v])
 	print("PHYS ms %.2f" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
 	print("STREET DONE ok %d bad %d" % [ok, bad])
 	quit()
