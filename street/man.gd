@@ -242,6 +242,19 @@ func _extra() -> void:
 			if lib.has_animation(k):
 				lib.remove_animation(k)
 			lib.add_animation(k, an)
+	_extra3()
+	if av.begins_with("av_x") and ResourceLoader.exists("res://data/pp_%s.png" % av.substr(3)):
+		if not px_m.has(av):
+			var s3 := Shader.new()
+			var i0: int = HQ.find("void vertex()")
+			var i1: int = HQ.find("void fragment()")
+			s3.code = HQ.substr(0, i0) + HQ.substr(i1)
+			var m3 := ShaderMaterial.new()
+			m3.shader = s3
+			m3.set_shader_parameter("tex", load("res://data/pp_%s.png" % av.substr(3)))
+			m3.set_shader_parameter("xt", load("res://data/pp_%s_x.png" % av.substr(3)))
+			px_m[av] = m3
+		mi.material_override = px_m[av]
 	if av == "av_m5":
 		var sh := Shader.new()
 		sh.code = HQ
@@ -250,6 +263,87 @@ func _extra() -> void:
 		m.set_shader_parameter("tex", load("res://tex/hq_m5.png"))
 		m.set_shader_parameter("xt", load("res://tex/hq_m5_x.png"))
 		mi.material_override = m
+
+
+static var px_m: Dictionary = {}
+static var got3: bool = false
+
+
+# الحركات الإضافية: رقص وسباحة وگعدة وسلام
+func _extra3() -> void:
+	if not M3d.has("anim3"):
+		return
+	var h: Dictionary = M3d.head("anim3")
+	for k in h:
+		moves[k] = h[k]
+	if got3 and lib.has_animation("swim_m"):
+		return
+	got3 = true
+	var b: PackedByteArray = M3d.blob("anim3")
+	var bn: Array = M3d.head("hum_m")["bones"]
+	var ba := Vector3(bn[0][2], bn[0][3], bn[0][4])
+	for k in h:
+		var q: Dictionary = h[k]
+		var n: int = int(q["n"])
+		var o: int = int(q["o"])
+		var rot: PackedVector4Array = b.slice(o, o + n * bn.size() * 16).to_vector4_array()
+		var pos: PackedVector3Array = b.slice(o + n * bn.size() * 16, o + n * bn.size() * 16 + n * 12).to_vector3_array()
+		var an := Animation.new()
+		var l: float = q["len"]
+		an.length = l
+		an.loop_mode = Animation.LOOP_LINEAR if q["loop"] else Animation.LOOP_NONE
+		for i in bn.size():
+			var t: int = an.add_track(Animation.TYPE_ROTATION_3D)
+			an.track_set_path(t, NodePath("Sk:" + str(bn[i][0])))
+			for f in n:
+				var v: Vector4 = rot[f * bn.size() + i]
+				an.rotation_track_insert_key(t, l * f / (n - 1), Quaternion(v.x, v.y, v.z, v.w).normalized())
+		var pt: int = an.add_track(Animation.TYPE_POSITION_3D)
+		an.track_set_path(pt, NodePath("Sk:pelvis"))
+		for f in n:
+			an.position_track_insert_key(pt, l * f / (n - 1), ba + pos[f] * 0.885)
+		if lib.has_animation(k):
+			lib.remove_animation(k)
+		lib.add_animation(k, an)
+
+
+# حركة يختارها اللاعب: تبقى لحد ما يتحرك، والي تخلص ترجعه للوگفة
+var act_on: String = ""
+var lite: bool = false
+
+
+func act(k: String) -> void:
+	if not moves.has(k) or mode != "walk" or fly:
+		return
+	act_on = k
+	vel = 0.0
+	stop_t = -1.0
+	lock = k
+	clip = ""
+	_play(k, 0.3)
+
+
+func act_step(moving: bool) -> void:
+	if act_on == "":
+		return
+	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")
+	if moving:
+		if up != "":
+			act_on = up
+			lock = up
+			clip = ""
+			_play(up, 0.15)
+		elif not act_on.begins_with("up_"):
+			act_stop()
+	if act_on != "" and up == "" and not bool(moves[act_on]["loop"]) and ap.current_animation_position > ap.current_animation_length - 0.08:
+		act_stop()
+
+
+func act_stop() -> void:
+	act_on = ""
+	lock = ""
+	clip = ""
+	_play("idle_" + g, 0.35)
 
 
 func ready_up() -> void:
@@ -964,6 +1058,8 @@ func _climb_step(dt: float) -> void:
 
 # كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
 func _climb_pose() -> void:
+	if lite and mode == "walk":
+		return
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
 		sk.rotation = Vector3.ZERO

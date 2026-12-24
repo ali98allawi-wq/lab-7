@@ -38,11 +38,20 @@ static var tops: Dictionary = {}
 var npc: bool = false
 
 
+# مواصفات سيارة اللاعب: نظافة وتعديلات
+var spec: Dictionary = {}
+var lamp: float = 0.0
+# نسبة القوة: 1 سليمة، والتعبانة أضعف
+var tired: float = 1.0
+
+
 func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) -> void:
 	kind = k
 	marks = mk
 	var d: Dictionary = Cars.DATA[k]
 	var c: Dictionary = {"k": k, "c": hex, "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	for q in spec:
+		c[q] = spec[q]
 	model = cars.make_player(c, look, 1)
 	add_child(model)
 	for n in model.get_children():
@@ -191,7 +200,7 @@ func _physics_process(dt: float) -> void:
 	var sag: float = 9.8 / 82.0
 	var travel: float = 0.18
 	var tot: float = 0.0
-	var g: float = gas if on else 0.0
+	var g: float = gas * tired if on else 0.0
 	var br: float = brake if on else (0.35 if absf(v) < 1.0 else 0.15)
 	# بريك وأنت راجع أو غاز وأنت بالعكس
 	var want: float = 0.0
@@ -356,7 +365,7 @@ func _process(dt: float) -> void:
 		for i in 2:
 			var s: float = 0.16 if i == 0 else -0.16
 			man.grips[i] = c + Vector3(cos(a) * s, -sin(a) * s, 0)
-	Cars.lights(model, 0.0, 1.0 if on and (brake > 0.05 and v > -0.5 or hand) else 0.0)
+	Cars.lights(model, lamp, 1.0 if on and (brake > 0.05 and v > -0.5 or hand) else 0.0)
 	Cars.door_step(model, dt)
 	if sh != null:
 		var f: Vector3 = global_transform.basis.z

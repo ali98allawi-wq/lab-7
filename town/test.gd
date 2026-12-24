@@ -1,0 +1,358 @@
+extends SceneTree
+# فحص اللعبة كاملة: يلعب وحده وياخذ صور
+
+var g: Node = null
+var ok: int = 0
+var bad: int = 0
+
+
+func _initialize() -> void:
+	go()
+
+
+func say(n: String, c: bool, more: Variant = "") -> void:
+	if c:
+		ok += 1
+	else:
+		bad += 1
+	print("PASS " if c else "FAIL ", n, " ", more)
+
+
+func wait(s: float) -> void:
+	var n: int = maxi(1, int(s * 60.0))
+	for i in n:
+		await process_frame
+
+
+func shot(n: String) -> void:
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_jpg("res://shots/%s.jpg" % n, 0.85)
+	print("DRAW ", n, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+
+
+func press(n: String) -> bool:
+	var b: Node = g.ui.win.find_child(n, true, false) if g.ui.win != null else null
+	if b is Button and not b.disabled:
+		b.pressed.emit()
+		return true
+	return false
+
+
+func spot_i(k: String) -> int:
+	for i in g.world.J["spot"].size():
+		if g.world.J["spot"][i]["k"] == k:
+			return i
+	return -1
+
+
+# يوگف اللاعب بدائرة المحل
+func at_spot(k: String) -> Dictionary:
+	var i: int = spot_i(k)
+	var s: Dictionary = g.world.J["spot"][i]
+	g.spot_skip = -1
+	g.spot_in = -1
+	g.put_me(Vector3(s["p"][0], 0.25, s["p"][1]), float(s["yaw"]) + PI)
+	await wait(0.6)
+	return s
+
+
+func car_to(at: Vector3, yw: float) -> void:
+	g.world.stream(at, true)
+	g.car.linear_velocity = Vector3.ZERO
+	g.car.angular_velocity = Vector3.ZERO
+	g.car.global_transform = Transform3D(Basis(Vector3.UP, yw), at + Vector3(0, 0.25, 0))
+	g.car.reset_physics_interpolation()
+	g.piv = at
+
+
+func go() -> void:
+	await process_frame
+	var t0: int = Time.get_ticks_msec()
+	g = load("res://game.gd").new()
+	g.dry = true
+	root.add_child(g)
+	while not g.ready_ok:
+		await process_frame
+	print("LOAD ms ", Time.get_ticks_msec() - t0)
+	g.S["money"] = 400000
+	await wait(1.0)
+	await shot("01_title")
+	press("set")
+	await wait(0.2)
+	await shot("02_settings")
+	say("tabs", press("ctl"))
+	await shot("02_settings_ctl")
+	press("about")
+	await shot("02_settings_about")
+	g.ui.account("")
+	await wait(0.2)
+	await shot("03_account")
+	g.bot = {"stick": Vector2.ZERO}
+	say("guest", press("guest"))
+	await wait(1.6)
+	say("play", g.mode == "walk", g.mode)
+	await shot("04_welcome")
+	g.ui.close()
+	await wait(2.0)
+	await shot("05_start")
+	say("on ground", absf(g.me.global_position.y - 0.15) < 0.2, g.me.global_position)
+	say("car near", g.fleet.size() == 1 and g.fleet[0].global_position.distance_to(g.me.global_position) < 45.0, g.fleet[0].global_position)
+	# مشي وهرولة وركض
+	var p0: Vector3 = g.me.global_position
+	g.bot = {"stick": Vector2(0, -0.7)}
+	await wait(2.0)
+	say("walks", g.me.global_position.distance_to(p0) > 2.0, g.me.global_position.distance_to(p0))
+	await shot("06_jog")
+	g.bot = {"stick": Vector2.ZERO}
+	await wait(6.0)
+	print("INFO traffic ", g.life.tr.size(), " folk ", g.life.folk.size())
+	say("traffic", g.life.tr.size() >= 4 and g.life.folk.size() >= 3)
+	await shot("07_people")
+	if g.life.folk.size() > 0:
+		var q: Dictionary = g.life.folk[0]
+		g.put_me(q["n"].global_position + Vector3(1.4, 0.1, 0.6), 0.0)
+		g.cy = 0.6
+		await wait(0.7)
+		await shot("08_near_ped")
+		say("shake", g.life.shake())
+		await wait(1.6)
+		await shot("08_shake")
+		g.me.act_stop()
+	for k in ["dn_hip", "dn_samba", "dn_belly", "sit_m", "drink_m"]:
+		g.me.act(k)
+		g.cy = g.me.yaw + PI * 0.85
+		await wait(1.6)
+		await shot("09_%s" % k)
+		g.me.act_stop()
+		await wait(0.3)
+	# السيارة
+	var c: Node3D = g.fleet[0]
+	g.put_me(c.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.5)
+	await shot("10_by_car")
+	g._tap("ride")
+	for i in 16:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	say("drive", g.mode == "drive", g.mode)
+	# سياقة وحدها على خط الشارع
+	var r: Array = g.nav.curb(g.car.global_position)
+	car_to(r[0], r[1])
+	await wait(0.6)
+	var a: Vector3 = g.car.global_position
+	g.bot = {"gas": 0.6}
+	await wait(3.0)
+	await shot("11_drive")
+	say("moves", g.car.global_position.distance_to(a) > 14.0, g.car.global_position.distance_to(a))
+	g.bot = {"brake": 1.0}
+	await wait(2.5)
+	g.bot = {"gas": 0.0}
+	# عمود ينكسر
+	var pl: Dictionary = {}
+	for k in g.world.poles:
+		for p in g.world.poles[k]:
+			if p["k"] == "#a" and p["at"].origin.distance_to(g.car.global_position) < 160.0:
+				pl = p
+	if not pl.is_empty():
+		var o: Vector3 = pl["at"].origin
+		var rr: Array = g.nav.snap(o)
+		var e: Dictionary = g.nav.edges[rr[0]]
+		var d: Vector3 = (e["p"][rr[1]] - e["p"][rr[1] - 1]).normalized()
+		car_to(o - d * 22.0, atan2(d.x, d.z))
+		await wait(0.3)
+		g.car.linear_velocity = d * 17.0
+		g.bot = {"gas": 1.0}
+		for i in 14:
+			await wait(0.12)
+			if pl["free"] > 0.0:
+				break
+		say("pole falls", pl["free"] > 0.0, g.car.v)
+		await wait(0.4)
+		await shot("12_pole")
+	g.bot = {"brake": 1.0}
+	await wait(2.0)
+	# محلات السيارة
+	for k in ["gas", "fix", "wash", "tune"]:
+		var s: Dictionary = g.world.J["spot"][spot_i(k)]
+		g.spot_skip = -1
+		g.spot_in = -1
+		car_to(Vector3(s["p"][0], 0.2, s["p"][1]), float(s["yaw"]))
+		g.card()["e"] = 0.5
+		g.card()["d"] = 0.3
+		g.card()["f"] = 0.3
+		g.bot = {"gas": 0.0}
+		await wait(1.0)
+		say("spot " + k, g.ui.kind == k, g.ui.kind)
+		await shot("20_%s" % k)
+		if k == "tune":
+			g.ui.mod_c["h"] = 2
+			g.ui.mod_c["r"] = 2
+			g.ui.mod_hex = "a5121c"
+			g.ui._retune()
+			await wait(0.4)
+			await shot("20_tune2")
+			say("tune do", press("do"))
+			await wait(0.5)
+			say("in new car", g.mode == "drive" and g.car != null and str(g.card()["c"]) == "a5121c")
+			await wait(1.0)
+			await shot("20_tuned")
+		elif k in ["fix", "wash"]:
+			say(k + " do", press(k))
+		g.ui.close()
+	g.bot = {"brake": 1.0}
+	await wait(1.0)
+	g.bot = {"stick": Vector2.ZERO}
+	g.leave()
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "walk":
+			break
+	say("out", g.mode == "walk", g.mode)
+	for k in ["market", "food", "pharm", "clinic", "clothes", "hotel", "cars", "jobs"]:
+		await at_spot(k)
+		await wait(0.5)
+		var want: String = {"market": "goods", "food": "goods", "pharm": "goods", "clothes": "wear", "jobs": "work"}.get(k, k)
+		say("spot " + k, g.ui.kind == want, g.ui.kind)
+		await shot("30_%s" % k)
+		if k == "market":
+			say("buy water", press("water"))
+			say("buy tools", press("tools"))
+		if k == "clothes":
+			say("pick x10", press("x10"))
+			await wait(0.3)
+			await shot("30_clothes2")
+			say("buy look", press("buy"))
+			await wait(0.3)
+			say("wears", g.S["av"] == "x10")
+		if k == "cars":
+			for i in 7:
+				press("next")
+				await wait(0.25)
+			await shot("30_cars2")
+			var n: int = g.S["cars"].size()
+			say("buy car", press("buy") and g.S["cars"].size() == n + 1)
+			await wait(1.0)
+			await shot("30_cars3")
+		if k == "hotel":
+			say("rent", press("rent101"))
+			await wait(0.2)
+			await shot("30_hotel2")
+			say("enter room", press("in101"))
+			await wait(2.2)
+			say("in room", g.mode == "room" and g.me.global_position.y < -290.0 and g.me.global_position.y > -302.0, g.me.global_position)
+			await shot("31_room1")
+			g.cy += 1.6
+			g.bot = {"stick": Vector2(0, -0.6)}
+			await wait(1.2)
+			g.bot = {"stick": Vector2.ZERO}
+			await shot("31_room2")
+			g.room.leave()
+			await wait(2.0)
+			say("back out", g.mode == "walk" and g.me.global_position.y > -1.0, g.me.global_position)
+		if g.ui.win != null:
+			g.ui.close()
+		await wait(0.2)
+	# القوائم
+	g.ui.menu()
+	await wait(0.2)
+	await shot("40_menu")
+	g.ui.bag()
+	await shot("40_bag")
+	g.ui.garage()
+	await shot("40_garage")
+	g.ui.acts()
+	await shot("40_acts")
+	g.ui.tasks()
+	await shot("40_tasks")
+	g.ui.map()
+	await wait(0.3)
+	await shot("41_map")
+	say("map aim", press("hotel"))
+	await wait(0.3)
+	await shot("41_map2")
+	say("route", g.nav.path.size() > 3, g.nav.path.size())
+	g.ui.close()
+	await wait(1.2)
+	await shot("42_arrows")
+	# شغل كامل
+	g.jobs.start("food")
+	await wait(0.5)
+	for st in 2:
+		var jp: Vector3 = g.jobs.now["p"]
+		g.put_me(jp + Vector3(0.5, 0.2, 0), 0.0)
+		await wait(0.9)
+		await shot("43_job%d" % st)
+	say("job paid", int(g.S["jobs"]) == 1, g.S["jobs"])
+	if g.ui.win != null:
+		g.ui.close()
+	# تكسي
+	g.jobs.start("taxi")
+	await wait(0.4)
+	g.put_me(g.jobs.now["p"] + Vector3(3, 0.2, 3), 0.0)
+	await wait(1.0)
+	await shot("44_taxi")
+	g.jobs.cancel("")
+	# سباحة وبلم
+	var pr: Array = g.world.J["pier"]
+	g.put_me(Vector3(float(pr[0]) - 40.0, -1.0, float(pr[1]) + 14.0), 0.0)
+	await wait(1.5)
+	say("swims", g.swim_on, g.me.global_position)
+	g.bot = {"stick": Vector2(0, -1)}
+	await wait(2.0)
+	await shot("50_swim")
+	g.bot = {"stick": Vector2.ZERO}
+	await wait(1.0)
+	await shot("50_tread")
+	var b: Node3D = g.boats[0]
+	g.put_me(b.global_position + Vector3(1.5, 0.6, 0), 0.0)
+	await wait(0.2)
+	g._board()
+	say("boat", g.mode == "boat", g.mode)
+	g.bot = {"gas": 1.0}
+	var bp: Vector3 = b.global_position
+	await wait(4.0)
+	await shot("51_boat")
+	say("sails", b.global_position.distance_to(bp) > 6.0, b.global_position.distance_to(bp))
+	g.bot = {"stick": Vector2.ZERO}
+	g.mode = "walk"
+	g.boat = null
+	g.pad.driving = false
+	# أوقات وطقس
+	g.put_me(g.home(), 0.0)
+	for h in [18.2, 22.0]:
+		g.world.hour = h
+		await wait(1.0)
+		await shot("60_h%d" % int(h))
+	var cc: Node3D = g.fleet[0]
+	g.put_me(cc.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.4)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	var r2: Array = g.nav.curb(g.home())
+	car_to(r2[0], r2[1])
+	g.bot = {"gas": 0.5}
+	await wait(2.0)
+	await shot("61_night_drive")
+	g.world.hour = 11.0
+	g.set_weather("rain")
+	g.world.cloud = 0.95
+	g.wet_t = 0.9
+	await wait(2.0)
+	await shot("62_rain")
+	g.set_weather("clear")
+	g.world.cloud = 0.3
+	# التل
+	var tp: Array = g.world.J["top"]
+	g.bot = {"brake": 1.0}
+	car_to(Vector3(tp[0], float(tp[1]), tp[2]), 1.2)
+	await wait(1.5)
+	say("on hill", g.car.global_position.y > float(tp[1]) - 1.0, g.car.global_position)
+	await shot("63_top")
+	print("PHYS ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " proc ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+	print("STREET DONE ok ", ok, " bad ", bad)
+	quit()

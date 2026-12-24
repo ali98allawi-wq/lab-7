@@ -173,7 +173,8 @@ static func _av_mat(pk: String) -> ShaderMaterial:
 	img.generate_mipmaps()
 	var m := ShaderMaterial.new()
 	m.shader = av_sh
-	m.set_shader_parameter("tex", ImageTexture.create_from_image(img))
+	var big: String = "res://data/pp_%s.png" % pk.substr(3)
+	m.set_shader_parameter("tex", load(big) if ResourceLoader.exists(big) else ImageTexture.create_from_image(img))
 	av_mats[pk] = m
 	return m
 

@@ -360,7 +360,7 @@ func mesh(n: String) -> ArrayMesh:
 		a[Mesh.ARRAY_INDEX] = ix[0]
 		var lods: Dictionary = {}
 		for i in range(1, ix.size()):
-			if not ix[i].is_empty() and i - 1 < q["e"].size():
+			if not ix[i].is_empty() and i - 1 < q["e"].size() and ix[i].size() < ix[0].size():
 				lods[float(q["e"][i - 1])] = ix[i]
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, fl)
 		am.surface_set_material(am.get_surface_count() - 1, mat[s["a"]])
@@ -474,7 +474,9 @@ func set_hour(h: float) -> void:
 	skym.set_shader_parameter("stars", smoothstep(0.55, 1.0, night) * (1.0 - gr))
 	skym.set_shader_parameter("sunk", smoothstep(-0.12, 0.02, sd.y) * (1.0 - gr))
 	skym.set_shader_parameter("cloud", cloud)
-	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.0, 4.6, night)
+	env.ambient_light_color = Color("7d93c4").lerp(Color("b4bcc6"), 1.0 - night)
+	env.ambient_light_sky_contribution = lerpf(1.0, 0.35, maxf(night, gr * 0.6))
+	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.22, 1.5, night) * (1.0 + gr * 0.5 * (1.0 - night))
 	env.fog_light_color = c[2].lerp(c[1], 0.45)
 	env.fog_density = 0.0009 + gr * 0.0016
 	mat["g"].set_shader_parameter("wet", wet)
@@ -777,6 +779,22 @@ func _cards(n: String, full: ArrayMesh) -> ArrayMesh:
 			if full.surface_get_material(i) == mat["@" + n] or n == "dpalm":
 				am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, full.surface_get_arrays(i), [], {}, full.surface_get_format(i) & ((7 << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (7 << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)))
 				am.surface_set_material(am.get_surface_count() - 1, full.surface_get_material(i))
+		if n == "fir":
+			# ساق مبسطة للبعيد حتى ما يبين الشجر طاير
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var bm := StandardMaterial3D.new()
+			bm.albedo_color = Color("4a3d31")
+			bm.roughness = 1.0
+			st.set_material(bm)
+			for i in 3:
+				var a0: float = TAU * i / 3.0
+				var a1: float = TAU * (i + 1) / 3.0
+				st.set_normal(Vector3(cos((a0 + a1) * 0.5), 0.2, sin((a0 + a1) * 0.5)))
+				st.add_vertex(Vector3(cos(a0) * 0.17, 0, sin(a0) * 0.17))
+				st.add_vertex(Vector3(0, 12.0, 0))
+				st.add_vertex(Vector3(cos(a1) * 0.17, 0, sin(a1) * 0.17))
+			st.commit(am)
 		_cm[n] = am
 	return _cm[n]
 

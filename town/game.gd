@@ -1,0 +1,1514 @@
+extends Node3D
+# اللعبة: اللاعب والسيارة والكاميرا والوقت والفلوس والحفظ. الواجهة بـ ui.gd والزحمة بـ life.gd
+
+const World = preload("res://town.gd")
+const Car = preload("res://car.gd")
+const Man = preload("res://man.gd")
+const Pad = preload("res://hud.gd")
+const Cars = preload("res://cars.gd")
+const Sounds = preload("res://sounds.gd")
+const Ui = preload("res://ui.gd")
+const Life = preload("res://life.gd")
+const Nav = preload("res://route.gd")
+const Jobs = preload("res://work.gd")
+const Data = preload("res://goods.gd")
+const Account = preload("res://login.gd")
+const Room = preload("res://room.gd")
+const SAVE := "user://city.json"
+
+var world: World
+var cars: Cars
+var me: Man
+var fleet: Array = []
+var car: Car = null
+var pad: Pad
+var ui: Ui
+var life: Life
+var nav: Nav
+var jobs: Jobs
+var acc: Account
+var room: Room
+var cam: Camera3D
+var snd: Sounds
+var marks_mm: MultiMesh
+var mode: String = "menu"
+# الكاميرا
+var cy: float = 0.0
+var cp: float = -0.13
+var piv := Vector3.ZERO
+var piv_v := Vector3.ZERO
+var dist: float = 3.1
+var fov: float = 52.0
+var shake: float = 0.0
+var idle_look: float = 9.0
+var side: float = 0.45
+var roll: float = 0.0
+var lift: float = 0.0
+var t: float = 0.0
+var step_n: int = 0
+var bot: Dictionary = {}
+var fps_t: float = 0.0
+var low_n: int = 0
+var gpu_ms: float = 0.0
+var slow_t: float = 0.0
+var far_side: bool = false
+var shift_t: float = -1.0
+const KNOCK := 5.5
+# تقدم اللاعب
+var S: Dictionary = {}
+var ready_ok: bool = false
+var save_t: float = 30.0
+var spot_in: int = -1
+var spot_skip: int = -1
+var swim_on: bool = false
+var wet_t: float = 0.0
+var fuel_warn: float = 0.0
+var weather: String = "clear"
+var weather_t: float = 240.0
+var rain: GPUParticles3D
+var boat: Node3D = null
+var boats: Array = []
+var boat_v: float = 0.0
+var boat_h: float = 0.0
+var stage: Node3D = null
+var stage_a: float = 0.0
+var stage_k: String = ""
+var fm: int = -1
+var lamp_on: bool = true
+var cam_far: int = 0
+var ghost_t: float = 0.0
+# للفحص: بدون حفظ
+var dry: bool = false
+
+
+static func fresh() -> Dictionary:
+	return {"v": 5, "name": "", "av": "x7", "own": ["x7"], "money": 6000, "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+
+
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST or w == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if ready_ok and mode != "menu":
+			save()
+
+
+func load_state() -> void:
+	S = fresh()
+	for p in [SAVE, SAVE + ".bak"]:
+		if not dry and FileAccess.file_exists(p):
+			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+			if d is Dictionary and d.has("cars"):
+				take_state(d)
+				return
+
+
+func take_state(d: Dictionary) -> void:
+	S = fresh()
+	for k in d:
+		if k == "set" and d[k] is Dictionary:
+			for q in d[k]:
+				S["set"][q] = d[k][q]
+		elif S.has(k):
+			S[k] = d[k]
+	for k in ["money", "lvl", "xp", "cur", "day", "jobs"]:
+		S[k] = int(S[k])
+	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
+
+
+func save() -> void:
+	if dry or not S.get("made", false):
+		return
+	if mode in ["walk", "drive"] and not swim_on:
+		var p: Vector3 = car.global_position if mode == "drive" else me.global_position
+		if p.y > -1.5:
+			S["at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1), snappedf(me.yaw, 0.01)]
+	S["hour"] = snappedf(world.hour, 0.01)
+	_keep_cars()
+	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(S))
+	f.close()
+	if FileAccess.file_exists(SAVE):
+		DirAccess.rename_absolute(SAVE, SAVE + ".bak")
+	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+
+
+# مكان السيارة وحالتها تنكتب ببطاقتها
+func _keep_cars() -> void:
+	for c in fleet:
+		if c.has_meta("card"):
+			var q: Dictionary = c.get_meta("card")
+			var p: Vector3 = c.global_position
+			var f: Vector3 = c.global_transform.basis.z
+			if p.y > -1.0:
+				q["at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.01), snappedf(p.z, 0.1), snappedf(atan2(f.x, f.z), 0.01)]
+
+
+func _ready() -> void:
+	randomize()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+	load_state()
+	Engine.max_fps = int(S["set"]["fps"])
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	snd = Sounds.new()
+	add_child(snd)
+	snd.setup()
+	var cl := CanvasLayer.new()
+	cl.layer = 2
+	add_child(cl)
+	pad = Pad.new()
+	pad.game = self
+	pad.visible = false
+	cl.add_child(pad)
+	pad.tap.connect(_tap)
+	ui = Ui.new()
+	ui.game = self
+	cl.add_child(ui)
+	acc = Account.new()
+	acc.game = self
+	add_child(acc)
+	acc.setup()
+	ui.loading(0.05)
+	await _tick()
+	world = World.new()
+	add_child(world)
+	world.hour = float(S["hour"])
+	var t0: int = Time.get_ticks_msec()
+	world.build()
+	print("INFO world ms ", Time.get_ticks_msec() - t0)
+	ui.loading(0.55)
+	await _tick()
+	_marks_up()
+	_smoke_up()
+	var vm := StandardMaterial3D.new()
+	vm.vertex_color_use_as_albedo = true
+	vm.vertex_color_is_srgb = true
+	vm.roughness = 0.8
+	cars = Cars.new(vm)
+	cars.sky(Color("2f66a8"), Color("b9c9d6"))
+	cam = Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	cam.near = 0.08
+	cam.far = 1500.0
+	add_child(cam)
+	cam.make_current()
+	nav = Nav.new()
+	nav.game = self
+	add_child(nav)
+	nav.setup(world.J["nav"])
+	life = Life.new()
+	life.game = self
+	add_child(life)
+	jobs = Jobs.new()
+	jobs.game = self
+	add_child(jobs)
+	jobs.setup()
+	room = Room.new()
+	room.game = self
+	add_child(room)
+	_rain_up()
+	ui.loading(0.75)
+	await _tick()
+	_make_me()
+	ui.loading(0.9)
+	await _tick()
+	life.setup()
+	_boats_up()
+	apply_settings()
+	ui.loading(1.0)
+	await _tick()
+	ready_ok = true
+	ui.title()
+
+
+func _tick() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+func look() -> Dictionary:
+	return {"g": "f" if str(S["av"]) in Data.GIRLS else "m", "av": S["av"], "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}
+
+
+func _make_me(av: String = "") -> void:
+	var at: Vector3 = me.global_position if me != null else home()
+	var yw: float = me.yaw if me != null else 0.0
+	if me != null:
+		me.queue_free()
+	if av != "":
+		S["av"] = av
+	me = Man.new()
+	me.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(me)
+	me.setup(look(), 0)
+	me.ready_up()
+	me.foot_sh.scale = Vector3.ONE * 0.6
+	me.global_position = at
+	me.yaw = yw
+	me.rotation.y = yw
+	me.leap.connect(func() -> void: snd.hit("jump", 1.0))
+	me.landing.connect(func(v: float) -> void:
+		shake = maxf(shake, clampf(v * 0.03, 0.0, 0.35))
+		if v > 9.5:
+			hurt((v - 9.0) * 6.0)
+		snd.hit("land", 1.0))
+	# سيارات الأسطول بيها نسخة السايق: تنبني من جديد بشكله
+	for c in fleet:
+		c.set_meta("old", true)
+
+
+func home() -> Vector3:
+	var n: Array = world.J["nav"]["n"][24]
+	return Vector3(float(n[0]) + 13.0, 0.2, float(n[2]) + 13.0)
+
+
+# نبدي اللعب: اللاعب بمكانه الأخير وسيارته قريبة
+func begin() -> void:
+	var at: Vector3 = home()
+	var yw: float = 0.0
+	if S["at"] is Array and S["at"].size() == 4:
+		at = Vector3(S["at"][0], float(S["at"][1]) + 0.1, S["at"][2])
+		yw = float(S["at"][3])
+	world.stream(at, true)
+	me.reset()
+	me.visible = true
+	me.global_position = at
+	me.yaw = yw
+	cy = yw
+	piv = at + Vector3(0, 1.5, 0)
+	mode = "walk"
+	pad.visible = true
+	pad.driving = false
+	call_deferred("_first_car")
+	snd.level("menu", 0.0, 1.0)
+	if not S["made"]:
+		S["made"] = true
+		save()
+		ui.welcome()
+
+
+func _first_car() -> void:
+	if fleet.is_empty() and not S["cars"].is_empty():
+		var q: Dictionary = S["cars"][S["cur"]]
+		if q.has("at") and Vector2(float(q["at"][0]) - me.global_position.x, float(q["at"][2]) - me.global_position.z).length() < 170.0:
+			spawn_car(q, Vector3(q["at"][0], float(q["at"][1]) + 0.12, q["at"][2]), float(q["at"][3]))
+		else:
+			call_car(S["cur"], true)
+
+
+func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
+	for c in fleet.duplicate():
+		if c.has_meta("card") and c != car:
+			_keep_cars()
+			fleet.erase(c)
+			c.queue_free()
+	var c: Car = Car.new()
+	add_child(c)
+	c.spec = {"p": q["p"], "d": q["d"], "e": q["e"], "b": q["b"], "f": q["f"], "m": q["m"]}
+	c.setup(cars, q["k"], q["c"], look(), marks_mm)
+	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6
+	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0}.get(q["k"], 165000.0)
+	c.puffs = _puff
+	c.set_meta("card", q)
+	c.global_transform = Transform3D(Basis(Vector3.UP, yw), at)
+	c.reset_physics_interpolation()
+	fleet.append(c)
+	return c
+
+
+# يستدعي سيارته لأقرب موقف أو لأقرب شارع
+func call_car(i: int, free: bool = false) -> bool:
+	var q: Dictionary = S["cars"][i]
+	if not free and not pay(50, "استدعاء سيارة"):
+		return false
+	S["cur"] = i
+	var r: Array = nav.curb(me.global_position)
+	spawn_car(q, r[0] + Vector3(0, 0.15, 0), r[1])
+	return true
+
+
+func card() -> Dictionary:
+	return car.get_meta("card") if car != null and car.has_meta("card") else {}
+
+
+func pay(k: int, _why: String = "") -> bool:
+	if int(S["money"]) < k:
+		ui.toast("فلوسك ما تكفي. تحتاج %s" % Data.cash(k), true)
+		return false
+	S["money"] = int(S["money"]) - k
+	snd.hit("cash", 1.0)
+	pad.queue_redraw()
+	return true
+
+
+func earn(k: int, xp: int, why: String) -> void:
+	S["money"] = int(S["money"]) + k
+	snd.hit("cash", 1.0)
+	ui.toast("%s   +%s" % [why, Data.cash(k)])
+	add_xp(xp)
+	pad.queue_redraw()
+
+
+func need_xp() -> int:
+	return 80 + int(S["lvl"]) * 45
+
+
+func add_xp(x: int) -> void:
+	S["xp"] = int(S["xp"]) + x
+	while int(S["xp"]) >= need_xp():
+		S["xp"] = int(S["xp"]) - need_xp()
+		S["lvl"] = int(S["lvl"]) + 1
+		S["money"] = int(S["money"]) + 250
+		snd.hit("level", 1.0)
+		ui.big("مستوى %d" % int(S["lvl"]), "هدية: %s" % Data.cash(250))
+
+
+func hurt(h: float) -> void:
+	S["hp"] = clampf(float(S["hp"]) - h, 0.0, 100.0)
+	pad.flash = 1.0
+	if float(S["hp"]) <= 0.0:
+		_faint()
+
+
+func heal(h: float) -> void:
+	S["hp"] = clampf(float(S["hp"]) + h, 0.0, 100.0)
+
+
+# دمه خلص: يغمى عليه ويصحى يم أقرب عيادة
+func _faint() -> void:
+	if mode == "faint":
+		return
+	if mode == "drive":
+		car.on = false
+		pad.driving = false
+	mode = "faint"
+	jobs.cancel("")
+	ui.dark("أغمي عليك", func() -> void:
+		var b: Dictionary = nearest_spot("clinic", me.global_position)
+		var fee: int = mini(int(S["money"]), 60)
+		S["money"] = int(S["money"]) - fee
+		S["hp"] = 70.0
+		put_me(Vector3(b["p"][0], 0.2, b["p"][1]), float(b["yaw"]))
+		mode = "walk"
+		car = null
+		spot_skip = world.J["spot"].find(b)
+		ui.toast("صحيت بالعيادة. دفعت %s علاج" % Data.cash(fee)))
+
+
+func put_me(p: Vector3, yw: float) -> void:
+	world.stream(p, true)
+	me.reset()
+	me.visible = true
+	me.global_position = p
+	me.yaw = yw
+	me.rotation.y = yw
+	cy = yw
+	swim_on = false
+	piv = p + Vector3(0, 1.5, 0)
+	piv_v = Vector3.ZERO
+
+
+func nearest_spot(k: String, at: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var bd: float = INF
+	for s in world.J["spot"]:
+		if s["k"] == k:
+			var d: float = Vector2(float(s["p"][0]) - at.x, float(s["p"][1]) - at.z).length()
+			if d < bd:
+				bd = d
+				best = s
+	return best
+
+
+func here() -> Vector3:
+	if mode == "boat" and boat != null:
+		return boat.global_position
+	return car.global_position if car != null and mode in ["drive", "leave"] else me.global_position
+
+
+func facing() -> float:
+	if mode == "boat":
+		return boat_h
+	if car != null and mode == "drive":
+		var f: Vector3 = car.global_transform.basis.z
+		return atan2(f.x, f.z)
+	return me.yaw
+
+
+func apply_settings() -> void:
+	var s: Dictionary = S["set"]
+	Engine.max_fps = int(s["fps"])
+	world.set_quality(int(s["q"]))
+	world.sun.shadow_enabled = bool(s["shadow"])
+	var hpx: float = float(DisplayServer.window_get_size().y)
+	var goal: float = [640.0, 800.0, 1000.0][int(s["q"])]
+	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0)
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if int(s["q"]) == 0 else Viewport.MSAA_2X
+	low_n = 0
+	for k in s["vol"]:
+		snd.vol[k] = float(s["vol"][k])
+	snd.apply()
+	pad.big = float(s["size"])
+	pad.queue_redraw()
+
+
+func _marks_up() -> void:
+	marks_mm = MultiMesh.new()
+	marks_mm.transform_format = MultiMesh.TRANSFORM_3D
+	marks_mm.use_colors = true
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1, 1)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_texture = load("res://tex/skid.png")
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.vertex_color_use_as_albedo = true
+	sm.roughness = 0.9
+	sm.uv1_scale = Vector3(1, 0.5, 1)
+	pm.material = sm
+	marks_mm.mesh = pm
+	marks_mm.instance_count = Car.MARKS
+	for i in Car.MARKS:
+		marks_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), Vector3(0, -5, 0)))
+	marks_mm.custom_aabb = AABB(Vector3(-1000, -10, -1100), Vector3(2000, 160, 2000))
+	var mm := MultiMeshInstance3D.new()
+	mm.multimesh = marks_mm
+	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(mm)
+
+
+func _rain_up() -> void:
+	rain = GPUParticles3D.new()
+	rain.amount = 700
+	rain.lifetime = 0.7
+	rain.emitting = false
+	rain.local_coords = false
+	rain.visibility_aabb = AABB(Vector3(-20, -14, -20), Vector3(40, 28, 40))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(13, 0.5, 13)
+	pm.direction = Vector3(0.06, -1, 0)
+	pm.spread = 1.0
+	pm.initial_velocity_min = 17.0
+	pm.initial_velocity_max = 20.0
+	pm.gravity = Vector3.ZERO
+	rain.process_material = pm
+	var q := QuadMesh.new()
+	q.size = Vector2(0.012, 0.55)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.75, 0.82, 0.92, 0.30)
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+	q.material = m
+	rain.draw_pass_1 = q
+	rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain)
+
+
+func set_weather(w: String) -> void:
+	weather = w
+	weather_t = randf_range(260.0, 520.0) if w != "rain" else randf_range(120.0, 220.0)
+
+
+func _sky(dt: float) -> void:
+	# ساعة اللعبة = ست دقايق حقيقية
+	var h: float = world.hour + dt / 360.0
+	if h >= 24.0:
+		h -= 24.0
+		S["day"] = int(S["day"]) + 1
+		_new_day()
+	weather_t -= dt
+	if weather_t <= 0.0:
+		set_weather(["clear", "clear", "clear", "cloud", "cloud", "rain"].pick_random())
+	var goal: float = {"clear": 0.32, "cloud": 0.66, "rain": 0.96}[weather]
+	world.cloud = move_toward(world.cloud, goal, dt * 0.02)
+	rain.emitting = weather == "rain" and world.cloud > 0.85 and mode != "room"
+	wet_t = move_toward(wet_t, 1.0 if rain.emitting else 0.0, dt * (0.08 if rain.emitting else 0.02))
+	world.wet = wet_t
+	snd.level("rain", 0.5 if rain.emitting else 0.0, 1.0)
+	rain.global_position = cam.global_position + Vector3(0, 7, 0)
+	_sky_t -= dt
+	world.hour = h
+	if _sky_t <= 0.0:
+		_sky_t = 0.5
+		world.set_hour(h)
+		cars.sky(Color("2f66a8").lerp(Color("060a16"), world.night), Color("b9c9d6").lerp(Color("141d30"), world.night))
+
+
+var _sky_t: float = 0.0
+
+
+# يوم جديد: إيجار الغرف يخلص بوقته
+func _new_day() -> void:
+	for r in S["rooms"].duplicate():
+		if r["how"] == "rent" and int(r["till"]) < int(S["day"]):
+			S["rooms"].erase(r)
+			ui.toast("خلصت مدة إيجار غرفة %d" % int(r["n"]))
+	S["tasks"] = {}
+
+
+func _tap(k: String) -> void:
+	idle_look = 9.0 if k in ["gas"] else idle_look
+	match k:
+		"jump":
+			if swim_on:
+				_swim_out()
+			elif mode == "walk" and me.mode == "walk" and not me.fly:
+				if me.act_on != "":
+					me.act_stop()
+				if not me.try_climb():
+					me.jump()
+		"run":
+			pad.run_lock = not pad.run_lock
+		"ride":
+			if pad.can_ride:
+				enter()
+			elif pad.can_boat:
+				_board()
+		"exit":
+			if mode == "boat":
+				_unboard()
+			else:
+				leave()
+		"horn":
+			snd.hit("horn", 1.0)
+			life.honk()
+		"lamp":
+			lamp_on = not lamp_on
+			snd.hit("switch", 1.0)
+		"radio":
+			next_fm()
+		"flip":
+			if mode == "drive":
+				car.flip()
+		"view":
+			cam_far = (cam_far + 1) % 3
+		"act":
+			ui.acts()
+		"menu":
+			ui.menu()
+		"map":
+			ui.map()
+		"bag":
+			ui.bag()
+		"task":
+			ui.tasks()
+		"spot":
+			open_spot()
+		"door":
+			room.leave()
+
+
+func next_fm() -> void:
+	fm += 1
+	if fm >= Sounds.FM.size():
+		fm = -1
+	var p: AudioStreamPlayer = snd.loops["radio"]
+	if fm < 0:
+		p.stop()
+		snd.level("radio", 0.0, 1.0)
+		ui.toast("الراديو طافي")
+		return
+	var s: AudioStream = snd.song(Sounds.FM[fm][0])
+	p.stream = s
+	p.play(snd.fm_at(s))
+	snd.level("radio", 0.6, 1.0)
+	ui.toast("إذاعة %s" % Sounds.FM[fm][1])
+
+
+# ============ دوائر المحلات ============
+
+func _spots(dt: float) -> void:
+	if not mode in ["walk", "drive"] or ui.busy():
+		return
+	var p: Vector3 = here()
+	var now: int = -1
+	var l: Array = world.J["spot"]
+	for i in l.size():
+		var s: Dictionary = l[i]
+		var dx: float = float(s["p"][0]) - p.x
+		var dz: float = float(s["p"][1]) - p.z
+		if dx * dx + dz * dz < float(s["r"]) * float(s["r"]) * 1.1 and p.y < 2.5:
+			now = i
+			break
+	if now < 0:
+		spot_skip = -1
+		spot_in = -1
+	elif now != spot_skip and now != spot_in:
+		var k: String = l[now]["k"]
+		var needs_car: bool = k in ["fix", "tune", "wash", "gas"]
+		if needs_car and mode != "drive":
+			spot_in = now
+			ui.toast("ادخل الدائرة بسيارتك")
+		elif not needs_car and mode == "drive":
+			spot_in = now
+			ui.toast("انزل من السيارة وادخل الدائرة")
+		elif mode == "drive" and absf(car.v) > 2.2:
+			pass
+		elif mode == "walk" and (me.mode != "walk" or me.fly):
+			pass
+		else:
+			spot_in = now
+			open_spot()
+
+
+func open_spot() -> void:
+	if spot_in < 0:
+		return
+	var s: Dictionary = world.J["spot"][spot_in]
+	spot_skip = spot_in
+	pad.clear()
+	me.vel = 0.0
+	if mode == "drive":
+		car.gas = 0.0
+		car.brake = 1.0
+	snd.hit("click", 1.0)
+	ui.shop(s, spot_in)
+
+
+# ============ منصة العرض: سيارة أو شخص گدام المحل ============
+
+func stage_show(kind: String, what: Dictionary, s: Dictionary) -> void:
+	stage_clear()
+	stage_k = kind
+	stage = Node3D.new()
+	add_child(stage)
+	var yw: float = float(s["yaw"])
+	var f := Vector3(sin(yw), 0, cos(yw))
+	var at := Vector3(s["p"][0], 0.17, s["p"][1])
+	if kind == "car":
+		at += f * 4.4
+		var m: Node3D = cars.make_player({"k": what["k"], "c": what["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": what.get("m", {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0})}, look(), 1)
+		m.get_meta("driver").visible = false
+		stage.add_child(m)
+	else:
+		var l: Dictionary = look()
+		l["av"] = what["av"]
+		l["g"] = "f" if what["av"] in Data.GIRLS else "m"
+		var m := Man.new()
+		m.lite = true
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		stage.add_child(m)
+		m.setup(l, 0)
+		m.ready_up()
+		m.state("stop")
+		at += f * 0.2
+	stage.global_position = at
+	stage.rotation.y = yw
+	stage_a = yw
+	me.visible = false
+
+
+func stage_clear() -> void:
+	if stage != null:
+		stage.queue_free()
+		stage = null
+	stage_k = ""
+	if mode in ["walk", "room"]:
+		me.visible = true
+
+
+# ============ السباحة ============
+
+func _swim(dt: float) -> bool:
+	var p: Vector3 = me.global_position
+	var g: float = world.ground_y(p.x, p.z)
+	if not swim_on:
+		if p.y < World.SEA - 0.75 and g < World.SEA - 0.9 and me.mode != "climb":
+			swim_on = true
+			me.reset()
+			me.global_position = Vector3(p.x, World.SEA - 1.0, p.z)
+			me.lock = "tread_m"
+			me.clip = ""
+			me._play("tread_m", 0.25)
+			snd.hit("land", 0.8)
+			ui.toast("اسبح للساحل، أو اقفز يم الحايط حتى تصعد")
+		return swim_on
+	var s: Vector2 = bot.get("stick", pad.stick)
+	var d: Vector3 = Vector3(-s.x, 0, -s.y).rotated(Vector3.UP, cy)
+	var k: String = "swim_m" if d.length() > 0.15 else "tread_m"
+	if me.lock != k:
+		me.lock = k
+		me.clip = ""
+		me._play(k, 0.35)
+	if d.length() > 0.15:
+		me.yaw = lerp_angle(me.yaw, atan2(d.x, d.z), minf(1.0, dt * 4.0))
+		me.rotation.y = me.yaw
+		me.vel = lerpf(me.vel, 1.7 * minf(1.0, d.length()) * (1.5 if pad.run_lock else 1.0), minf(1.0, dt * 2.0))
+	else:
+		me.vel = lerpf(me.vel, 0.0, minf(1.0, dt * 2.0))
+	var to: Vector3 = p + me.fwd() * me.vel * dt
+	if me._ray(Vector3(p.x, World.SEA - 0.3, p.z), Vector3(to.x, World.SEA - 0.3, to.z) + me.fwd() * 0.45, 1).is_empty():
+		p = to
+	var deep: float = -0.62 if k == "swim_m" else -1.36
+	p.y = lerpf(p.y, World.SEA + deep + sin(t * 1.7) * 0.04, minf(1.0, dt * 4.0))
+	me.global_position = p
+	me.state("walk")
+	if world.ground_y(p.x, p.z) > World.SEA - 0.95:
+		swim_on = false
+		me.lock = ""
+		me.clip = ""
+		me.global_position.y = world.ground_y(p.x, p.z) + 0.05
+		me._play("idle_" + me.g, 0.3)
+	return swim_on
+
+
+func _swim_out() -> void:
+	# حايط النهر أو الرصيف الخشب: يطلع فوگه
+	var p: Vector3 = me.global_position
+	for a in 8:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, me.yaw + PI + a * PI / 4.0)
+		var h: Dictionary = me._ray(p + d * 1.3 + Vector3(0, 5.0, 0), p + d * 1.3 + Vector3(0, 0.4, 0), 1)
+		if not h.is_empty() and h["normal"].y > 0.7 and h["position"].y > World.SEA + 0.2:
+			swim_on = false
+			me.lock = ""
+			me.reset()
+			me.global_position = h["position"] + Vector3(0, 0.05, 0)
+			me.yaw = atan2(d.x, d.z)
+			me.act("up_f")
+			return
+	ui.toast("قرّب من الحايط أكثر")
+
+
+# ============ البلم ============
+
+func _boats_up() -> void:
+	for q in world.J["boats"]:
+		var n := Node3D.new()
+		var m := MeshInstance3D.new()
+		m.mesh = world.mesh("boat")
+		n.add_child(m)
+		m.position.y = -0.28
+		add_child(n)
+		n.global_position = Vector3(q[0], World.SEA, q[1])
+		n.rotation.y = float(q[2])
+		boats.append(n)
+
+
+func near_boat() -> Node3D:
+	for b in boats:
+		var d: Vector3 = b.global_position - me.global_position
+		if Vector2(d.x, d.z).length() < 4.2 and absf(d.y) < 3.2:
+			return b
+	return null
+
+
+func _board() -> void:
+	var b: Node3D = near_boat()
+	if b == null:
+		return
+	boat = b
+	boat_h = b.rotation.y
+	boat_v = 0.0
+	swim_on = false
+	me.reset()
+	mode = "boat"
+	pad.driving = true
+	pad.clear()
+	me.lock = ""
+	me.clip = ""
+	me.act("sit_m")
+
+
+func _unboard() -> void:
+	var p: Vector3 = boat.global_position
+	for r in [2.4, 4.0, 6.0, 9.0]:
+		for a in 16:
+			var q: Vector3 = p + Vector3(sin(a * TAU / 16.0), 0, cos(a * TAU / 16.0)) * r
+			var h: Dictionary = me._ray(q + Vector3(0, 6, 0), q - Vector3(0, 1.5, 0), 1)
+			if not h.is_empty() and h["position"].y > World.SEA - 0.4 and h["normal"].y > 0.7:
+				me.reset()
+				me.act_stop()
+				me.global_position = h["position"] + Vector3(0, 0.05, 0)
+				mode = "walk"
+				pad.driving = false
+				pad.clear()
+				boat = null
+				return
+	ui.toast("قرّب من الساحل أو الرصيف حتى تنزل")
+
+
+func _sail(dt: float) -> void:
+	var h: Dictionary = pad.held
+	var g: float = bot.get("gas", 1.0 if h.has("gas") else 0.0) - 0.6 * float(bot.get("brake", 1.0 if h.has("brake") else 0.0))
+	boat_v += (g * 5.2 - boat_v * 0.42) * dt
+	var st: float = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
+	boat_h -= st * dt * 0.75 * clampf(boat_v / 4.0, -1.0, 1.0)
+	var f := Vector3(sin(boat_h), 0, cos(boat_h))
+	var p: Vector3 = boat.global_position
+	var q: Vector3 = p + f * boat_v * dt
+	var nose: Vector3 = q + f * 2.6 * signf(boat_v)
+	if world.ground_y(nose.x, nose.z) > World.SEA - 0.55 or not me._ray(p + Vector3(0, 0.4, 0), nose + Vector3(0, 0.4, 0), 1).is_empty():
+		if absf(boat_v) > 2.0:
+			snd.hit("bump", 1.0)
+			shake = maxf(shake, 0.4)
+		boat_v *= -0.25
+	else:
+		p = q
+	p.y = World.SEA + sin(t * 1.4) * 0.05
+	boat.global_position = p
+	boat.basis = Basis(Vector3.UP, boat_h) * Basis(Vector3.RIGHT, -clampf(boat_v * 0.016, -0.05, 0.13) + sin(t * 1.1) * 0.014) * Basis(Vector3.BACK, -st * clampf(boat_v * 0.02, -0.1, 0.16) + sin(t * 0.9) * 0.018)
+	me.global_transform = boat.global_transform * Transform3D(Basis(), Vector3(0, -0.06, -0.62))
+	me.yaw = boat_h
+	pad.speed = int(absf(boat_v) * 3.6)
+	pad.queue_redraw()
+	if absf(boat_v) > 1.0 and Engine.get_process_frames() % 3 == 0:
+		_puff(p - f * 2.2 + Vector3(0, 0.05, 0), -f * 3.0, 6.0)
+
+const PUFFS := 90
+var sm_mm: MultiMesh
+var sm_p: Array = []
+var sm_i: int = 0
+var sm_t: float = 0.0
+var sk_off: float = 9.0
+var sk_v: float = 0.0
+var _hs: float = -9.0
+var cam_low: float = 0.0
+var _pc: bool = false
+
+
+func _smoke_up() -> void:
+	sm_mm = MultiMesh.new()
+	sm_mm.transform_format = MultiMesh.TRANSFORM_3D
+	sm_mm.use_colors = true
+	var qm := QuadMesh.new()
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(0.62, 0.62, 0.63); ALPHA = texture(tex, UV).a * COLOR.a; }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", load("res://tex/puff.png"))
+	qm.material = m
+	sm_mm.mesh = qm
+	sm_mm.instance_count = PUFFS
+	sm_mm.custom_aabb = AABB(Vector3(-1000, -10, -1100), Vector3(2000, 160, 2000))
+	for i in PUFFS:
+		sm_p.append([Vector3(0, -9, 0), Vector3.ZERO, 9.0, 1.0, randf()])
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
+		sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = sm_mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(n)
+
+
+func _puff(at: Vector3, v: Vector3, slip: float) -> void:
+	if t - sm_t < 0.022:
+		return
+	sm_t = t
+	sm_p[sm_i] = [at + Vector3(randf_range(-0.1, 0.1), 0.10, randf_range(-0.1, 0.1)), v * 0.10 + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 0.8), randf_range(-0.4, 0.4)), 0.0, clampf(slip / 14.0, 0.3, 1.0), randf()]
+	sm_i = (sm_i + 1) % PUFFS
+
+
+func _smoke(dt: float) -> void:
+	for i in PUFFS:
+		var q: Array = sm_p[i]
+		if q[2] > 1.5:
+			continue
+		q[2] += dt
+		q[0] += q[1] * dt
+		q[1] *= 1.0 - dt * 1.4
+		var k: float = q[2] / 1.5
+		if k >= 1.0:
+			sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
+			sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
+			continue
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.5 + 1.9 * sqrt(k))), q[0]))
+		sm_mm.set_instance_color(i, Color(q[4], 0, 0, 0.42 * q[3] * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4)))
+
+
+func near_car() -> Car:
+	var best: Car = null
+	var bd: float = 3.6
+	for c in fleet:
+		var d: float = c.global_position.distance_to(me.global_position)
+		if d < bd and c.linear_velocity.length() < 1.0:
+			bd = d
+			best = c
+	return best
+
+
+func enter() -> void:
+	var c: Car = near_car()
+	if c == null or mode != "walk" or me.mode != "walk" or me.fly or me.jp >= 0.0:
+		return
+	car = c
+	mode = "enter"
+	# من جهة الراكب: يصعد من بابه وبعدها يتحول لمكان السايق
+	var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
+	far_side = lp.x < 0.0 and _door_n(true) != ""
+	shift_t = -1.0
+	me.stop_t = -1.0
+	me.land_t = -1.0
+	me.lock = ""
+	c.wake()
+	pad.clear()
+
+
+func leave() -> void:
+	if mode != "drive" or absf(car.v) > 2.5:
+		return
+	mode = "leave"
+	far_side = false
+	car.on = false
+	pad.clear()
+	me.visible = true
+	me.ride_start("exit_m")
+	_seat(0.0)
+
+
+func _gy(p: Vector3) -> float:
+	var h: Dictionary = me._ray(p + Vector3(0, 1.0, 0), p - Vector3(0, 3, 0), 1)
+	return h["position"].y if not h.is_empty() else 0.0
+
+
+func _door_n(right: bool) -> String:
+	var ds: Dictionary = car.model.get_meta("doors", {})
+	for k in (["Door_FR", "Door_R"] if right else ["Door_FL", "Door_L"]):
+		if ds.has(k):
+			return k
+	return ""
+
+
+# مكان حوض السايق وهو كاعد
+func _hip(right: bool = false) -> Vector3:
+	var drv: Node3D = car.model.get_meta("driver")
+	var at: Vector3 = drv.get_parent().global_transform * (drv.position - me.Human_seat() * drv.scale.x)
+	if right:
+		at = car.global_transform * ((car.global_transform.affine_inverse() * at) * Vector3(-1, 1, 1))
+	return at
+
+
+func _door(k: float) -> void:
+	var n: String = _door_n(far_side)
+	var ds: Dictionary = car.model.get_meta("doors")
+	if not ds.has(n):
+		return
+	var d: Array = ds[n]
+	if k > 0.02 and d[2] <= 0.02:
+		snd.hit("door_open")
+	elif k <= 0.02 and d[2] > 0.02:
+		snd.hit("door_close")
+	d[2] = k
+	d[3] = k
+	d[0].quaternion = Quaternion(d[4], d[1] * k) * d[5]
+
+
+# يمشي لحد الباب، ويلف حوالين السيارة إذا جاي من الجهة الثانية
+func _approach(dt: float) -> bool:
+	var d: Dictionary = Cars.DATA[car.kind]
+	var iv: Transform3D = car.global_transform.affine_inverse()
+	var p: Vector3 = iv * me.global_position
+	var seat: Vector3 = iv * _hip()
+	var w: float = float(d["w"]) + 0.45
+	var l: float = float(d["l"]) + 0.65
+	if far_side:
+		# نفس الحساب بس معكوس
+		p.x = -p.x
+	var go := Vector3(seat.x + 1.70, 0, seat.z + 0.12)
+	var last: bool = true
+	if p.x < w - 0.05:
+		last = false
+		var sz: float = 1.0 if p.z > float(d.get("off", 0.0)) else -1.0
+		if absf(p.z) < l - 0.1:
+			go = Vector3(minf(p.x, -w) if p.x < 0.0 else w + 0.2, 0, sz * l)
+			if p.x > 0.0:
+				go.z = p.z
+		else:
+			go = Vector3(w + 0.5, 0, sz * l)
+	if far_side:
+		go.x = -go.x
+	var to: Vector3 = (car.global_transform * go - me.global_position) * Vector3(1, 0, 1)
+	if last and to.length() < 0.75:
+		return true
+	me.vel = lerpf(me.vel, 2.9, minf(1.0, dt * 6.0))
+	me.yaw = lerp_angle(me.yaw, atan2(to.x, to.z), minf(1.0, dt * 11.0))
+	me.rotation.y = me.yaw
+	me.global_position += to.normalized() * minf(to.length(), me.vel * dt)
+	me.global_position.y = lerpf(me.global_position.y, _gy(me.global_position), minf(1.0, dt * 14.0))
+	me.state("walk")
+	return false
+
+
+func _seat(dt: float) -> void:
+	if mode == "enter" and me.ride_on == "":
+		if not _approach(dt):
+			return
+		me.ride_start("enterr_m" if far_side else "enter_m")
+	var drv: Node3D = car.model.get_meta("driver")
+	var f: Vector3 = car.global_transform.basis.z
+	if shift_t >= 0.0:
+		_shift(dt, drv, atan2(f.x, f.z))
+		return
+	var hp: Vector3 = _hip(far_side)
+	var gy: float = _gy(car.global_transform * Vector3((float(Cars.DATA[car.kind]["side"]) + 0.2) * (-1.0 if far_side else 1.0), 0.3, float(Cars.DATA[car.kind]["seat"][2])))
+	var k: float = me.ride_step(dt, hp, atan2(f.x, f.z), drv.scale.x, gy)
+	_door(me.ride_door())
+	var dn: String = _door_n(far_side)
+	var ds: Dictionary = car.model.get_meta("doors")
+	if ds.has(dn):
+		me.hand_at = ds[dn][0].global_transform * Vector3(ds[dn][6])
+		me.hand_w = me.ride_hand()
+		var pw: float = me.ride_pull()
+		if pw > me.hand_w:
+			me.hand_w = pw
+			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.30 if far_side else -0.30, -0.08, -0.05))
+		me.walls = [_wall(far_side, me.ride_in())]
+	if k < 1.0:
+		return
+	var into: bool = mode == "enter"
+	if into and far_side:
+		_door(0.0)
+		shift_t = 0.0
+		me.hand_w = 0.0
+		me.lock = ""
+		_shift(0.0, drv, atan2(f.x, f.z))
+		return
+	me.ride_end()
+	_door(0.0)
+	if into:
+		_drive_on()
+	else:
+		me.rotation = Vector3(0, me.yaw, 0)
+		me.global_position.y = _gy(me.global_position)
+		mode = "walk"
+		pad.driving = false
+		car = null
+	pad.queue_redraw()
+
+
+# من كرسي الراكب لكرسي السايق: يرفع نفسه، يعبر فوگ الكونسول، ويگعد
+func _wall(right: bool, w: float) -> Array:
+	var d: Array = car.model.get_meta("doors")[_door_n(right)]
+	return [d[0].global_transform, Vector3(d[6]).x + (0.13 if right else -0.13), 1.0 if right else -1.0, w]
+
+
+func _shift(dt: float, drv: Node3D, h: float) -> void:
+	shift_t = minf(1.0, shift_t + dt / 1.05)
+	var k: float = smoothstep(0.08, 0.92, shift_t)
+	var up: float = sin(PI * k)
+	var hp: Vector3 = _hip(true).lerp(_hip(), k) + Vector3(0, 0.07 * up, 0)
+	var b := Basis(Vector3.UP, h - 0.30 * up) * Basis(Vector3.BACK, -0.24 * up) * Basis(Vector3.RIGHT, 0.16 * up)
+	me.scale = Vector3.ONE
+	me.global_transform = Transform3D(b.scaled(Vector3.ONE * drv.scale.x), hp + b * me.Human_seat() * drv.scale.x)
+	me.state("ride")
+	me.hold_at = hp
+	me.hold_w = 1.0 - smoothstep(0.75, 1.0, shift_t)
+	me.bow = 0.34 * up
+	me.walls = [_wall(true, 1.0)]
+	if _door_n(false) != "":
+		me.walls.append(_wall(false, 1.0))
+	if shift_t >= 1.0:
+		shift_t = -1.0
+		far_side = false
+		me.ride_end()
+		_drive_on()
+		pad.queue_redraw()
+
+
+func _drive_on() -> void:
+	me.visible = false
+	mode = "drive"
+	car.on = float(card().get("f", 1.0)) > 0.0
+	S["cur"] = maxi(0, S["cars"].find(card()))
+	car.wake()
+	pad.driving = true
+	snd.hit("start1")
+
+
+func _physics_process(dt: float) -> void:
+	life.physics(dt)
+	if car == null or not car.on:
+		return
+	# عمود أو حنفية بطريق السيارة: ينكسر قبل ما يوگفها
+	for c in fleet:
+		if c != car and c.freeze and c.global_position.distance_to(car.global_position) < 6.5 + car.linear_velocity.length() * 0.12:
+			c.wake()
+	var v: Vector3 = car.linear_velocity
+	if v.length() < 6.5:
+		return
+	var iv: Transform3D = car.global_transform.affine_inverse()
+	var d: Dictionary = Cars.DATA[car.kind]
+	for p in world.near_poles(car.global_position):
+		if p["free"] > 0.0:
+			continue
+		var l: Vector3 = iv * Vector3(p["at"].origin)
+		var lv: Vector3 = iv.basis * v
+		var reach: float = 0.12 + absf(lv.z) / 60.0
+		if absf(l.x) < float(d["w"]) + p["r"] + 0.05 + absf(lv.x) / 60.0 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + p["r"] + reach and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
+			world.strike(p, v, car.global_transform * Vector3(clampf(l.x, -0.8, 0.8), 0.75, l.z))
+			var k: float = clampf(float(p["kg"]) / car.mass * 1.0, 0.02, 0.14)
+			car.apply_central_impulse(-v * car.mass * k)
+			car.apply_torque_impulse(Vector3(0, -l.x * signf(lv.z) * car.mass * v.length() * 0.02, 0))
+			car.hit = maxf(car.hit, 1.0 + v.length() * k * 1.6)
+
+
+func _keys_pc() -> void:
+	if OS.has_feature("mobile") or not bot.is_empty():
+		return
+	var s := Vector2(float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A)), float(Input.is_key_pressed(KEY_S)) - float(Input.is_key_pressed(KEY_W)))
+	if s != Vector2.ZERO or _pc:
+		_pc = s != Vector2.ZERO
+		pad.stick = s.limit_length(1.0)
+		for q in [["gas", s.y < 0.0], ["brake", s.y > 0.0], ["left", s.x < 0.0], ["right", s.x > 0.0]]:
+			if q[1]:
+				pad.held[q[0]] = true
+			else:
+				pad.held.erase(q[0])
+
+
+func _audio() -> void:
+	var run: bool = mode == "drive"
+	var rpm: float = 0.0
+	if run:
+		# گيرات: الصوت يصعد وينزل ويه كل غيار
+		var sp: float = absf(car.v)
+		var gear: float = 7.5
+		while sp > gear and gear < 60.0:
+			gear *= 1.55
+		var lo: float = gear / 1.55 if gear > 7.6 else 0.0
+		rpm = lerpf(0.45, 1.0, (sp - lo) / (gear - lo))
+		if car.wheelspin > 1.0:
+			rpm = 1.05
+	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
+	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
+	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
+	var sl: float = clampf((car.skid - 3.6) / 9.0, 0.0, 1.0) * smoothstep(6.0, 13.0, absf(car.v)) if run else 0.0
+	var sq: AudioStreamPlayer = snd.shots["skid1"]
+	if sl > 0.04:
+		if sk_off > 0.5:
+			sq.pitch_scale = randf_range(0.86, 0.95)
+			sq.volume_db = -60.0
+			sq.play()
+		sk_off = 0.0
+	else:
+		sk_off += get_process_delta_time()
+	sk_v = lerpf(sk_v, sl * 0.30, 0.16)
+	sq.volume_db = linear_to_db(maxf(sk_v, 0.0005))
+	if sk_v < 0.004 and sk_off > 0.3 and sq.playing:
+		sq.stop()
+	if car != null and car.hit > 0.0:
+		var h: float = car.hit
+		car.hit = 0.0
+		if h > 0.7:
+			shake = maxf(shake, clampf(h * 0.16, 0.12, 1.0))
+			if t - _hs > 0.18:
+				_hs = t
+				snd.hit("crash" if h > 3.2 else "bump", randf_range(0.92, 1.05))
+
+
+func _camera(dt: float) -> void:
+	var at: Vector3
+	var want_d: float
+	var want_f: float
+	var want_side: float = 0.0
+	var h: float
+	var tilt: float = 0.0
+	if mode in ["walk", "room", "faint"] or mode == "enter" and me.ride_on == "":
+		# من يوگع الكاميرا تنزل وياه
+		var dn: float = 0.0
+		if me.mode == "rag":
+			dn = 0.75
+		elif me.mode == "fall":
+			dn = 0.75 * (1.0 - smoothstep(0.55, 0.95, me.fk))
+		cam_low = lerpf(cam_low, dn, 1.0 - exp(-dt * 3.0))
+		h = 1.46 - cam_low
+		at = me.global_position + Vector3(0, h, 0)
+		var r: float = smoothstep(3.5, 6.0, me.vel)
+		want_d = (3.0 + 0.45 * r) * [1.0, 1.35, 0.72][cam_far]
+		if swim_on:
+			h = 1.9
+			at = Vector3(me.global_position.x, World.SEA + 0.7, me.global_position.z)
+			want_d = 4.0
+		want_f = 52.0 + 7.0 * r
+		want_side = 0.42
+		# ورا الشخص شوية شوية وهو يمشي
+		if idle_look > 1.0 and me.vel > 0.6 and me.mode == "walk":
+			var da: float = angle_difference(cy, me.yaw)
+			cy += clampf(da * 1.5, -1.6, 1.6) * dt * smoothstep(3.05, 2.2, absf(da)) * minf(1.0, me.vel / 3.0)
+			cp = lerpf(cp, -0.13, dt * 0.8)
+	elif mode == "boat":
+		h = 1.6
+		at = boat.global_position + Vector3(0, h, 0)
+		want_d = 6.6
+		want_f = 60.0
+		if idle_look > 1.2:
+			cy += angle_difference(cy, boat_h) * (1.0 - exp(-dt * 1.6))
+			cp = lerpf(cp, -0.16, dt * 1.5)
+	else:
+		var d: Dictionary = Cars.DATA[car.kind]
+		var ct: Transform3D = car.get_global_transform_interpolated()
+		h = float(d["top"]) * 0.78
+		at = ct.origin + Vector3(0, h, 0)
+		var k: float = smoothstep(4.0, 34.0, absf(car.v))
+		want_d = (float(d["l"]) + 3.3 + 0.7 * k) * [1.0, 1.25, 0.82][cam_far]
+		want_f = 56.0 + 14.0 * k
+		if mode != "drive":
+			var fs: Vector3 = ct.basis.z
+			cy = lerp_angle(cy, atan2(fs.x, fs.z) - 0.75, 1.0 - exp(-dt * 3.2))
+			want_d -= 0.9
+		elif idle_look > 1.2:
+			# تتأخر ورا اللفة فتشوف جنب السيارة
+			var vel: Vector3 = car.linear_velocity * Vector3(1, 0, 1)
+			var f: Vector3 = ct.basis.z
+			var goal: float = atan2(f.x, f.z)
+			if car.v > 5.0:
+				goal = lerp_angle(goal, atan2(vel.x, vel.z), 0.45)
+			elif car.v < -2.5:
+				goal = goal + PI if car.v < -5.0 else goal
+			var da2: float = angle_difference(cy, goal)
+			cy += da2 * (1.0 - exp(-dt * lerpf(1.6, 3.6, smoothstep(1.0, 14.0, absf(car.v)))))
+			cp = lerpf(cp, -0.155, dt * 2.0)
+		tilt = clampf(-car.steer * absf(car.v) * 0.006, -0.03, 0.03)
+	# نابض يلحگ الهدف: يتأخر بالانطلاق ويسبق بالبريك
+	var w: float = 13.0 if mode != "drive" else 15.0
+	if piv.distance_to(at) > 12.0:
+		piv = at
+		piv_v = Vector3.ZERO
+	var tv: Vector3 = Vector3(sin(boat_h), 0, cos(boat_h)) * boat_v if mode == "boat" else car.linear_velocity if mode == "drive" else (me.fwd() * me.vel if me.mode == "walk" else Vector3.ZERO)
+	var acc: Vector3 = (at - piv) * w * w + (tv * 0.80 - piv_v) * 2.0 * w
+	piv_v += acc * dt
+	piv += piv_v * dt
+	dist = lerpf(dist, want_d, 1.0 - exp(-dt * 3.5))
+	fov = lerpf(fov, want_f, 1.0 - exp(-dt * 3.5))
+	side = lerpf(side, want_side, 1.0 - exp(-dt * 4.0))
+	roll = lerpf(roll, tilt, 1.0 - exp(-dt * 4.0))
+	shake = maxf(0.0, shake - dt * (1.1 + shake * 1.8))
+	var b := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - lift, -1.25))
+	var o: Vector3 = piv + b.x * side
+	var e: Vector3 = o + b.z * dist
+	# ما تدخل بالحايط
+	var hit: Dictionary = me._ray(piv, e + b.z * 0.25, 1) if mode != "boat" else {}
+	var want_l: float = 0.0
+	if not hit.is_empty() and not (hit["collider"] is RigidBody3D):
+		var hd: float = piv.distance_to(hit["position"])
+		# الحايط لازگ وراه: ندور أقرب زاوية من فوگ ما بيها شي يسد
+		if hd < 2.2:
+			want_l = 1.0
+			for q in [0.3, 0.55, 0.8, 1.0]:
+				var b2 := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - q, -1.25))
+				if me._ray(piv, piv + b2.x * side + b2.z * (dist + 0.25), 1).is_empty():
+					want_l = q
+					break
+		e = piv.lerp(e, clampf((hd - 0.22) / piv.distance_to(e), 0.10, 1.0))
+	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
+	e.y = maxf(e.y, World.SEA + 0.35)
+	var s2: float = shake * shake
+	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
+	if mode == "drive":
+		# رجفة خفيفة جداً بالسرعة
+		var r2: float = smoothstep(14.0, 45.0, absf(car.v)) * 0.010
+		j += Vector3(sin(t * 23.0), sin(t * 29.0 + 1.0), 0) * r2
+	cam.global_transform = Transform3D(b * Basis(Vector3.FORWARD, roll + j.x * 0.07) * Basis(Vector3.RIGHT, j.y * 0.035), e + b * (j * 0.16))
+	cam.fov = fov
+
+
+# سيارة تمشي وضربت الشخص. على كيفها تدفعه بس، والسريعة توگعه
+func _struck(dt: float) -> void:
+	if me.mode != "walk" or swim_on:
+		return
+	for c in fleet:
+		var v: Vector3 = c.linear_velocity
+		if c.freeze or v.length() < KNOCK:
+			continue
+		var iv: Transform3D = c.global_transform.affine_inverse()
+		var l: Vector3 = iv * me.global_position
+		var lv: Vector3 = iv.basis * v
+		var d: Dictionary = Cars.DATA[c.kind]
+		if absf(l.y) < 0.6 and absf(l.x) < float(d["w"]) + 0.30 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + 0.32 + absf(lv.z) * dt and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
+			me.knock(v * 0.85)
+			hurt(v.length() * 1.6)
+			snd.hit("bump", 0.9)
+			return
+
+
+func _process(dt: float) -> void:
+	dt = minf(dt, 0.05)
+	t += dt
+	if not ready_ok:
+		return
+	if mode == "menu":
+		ui.menu_cam(dt)
+		_sky(dt * 0.2)
+		life.step(dt)
+		return
+	world.step(dt, here())
+	world.stream(here())
+	_sky(dt)
+	idle_look += dt
+	if pad.look != Vector2.ZERO:
+		var se: float = float(S["set"]["sens"])
+		cy -= pad.look.x * 0.0052 * se
+		cp = clampf(cp - pad.look.y * 0.0040 * se, -1.0, 0.55)
+		pad.look = Vector2.ZERO
+		idle_look = 0.0
+	_keys_pc()
+	var ok: bool = not ui.busy()
+	if mode == "walk" or mode == "room":
+		var s: Vector2 = bot.get("stick", pad.stick) if ok else Vector2.ZERO
+		var d: Vector3 = Vector3(-s.x, 0, -s.y).rotated(Vector3.UP, cy)
+		var fast: bool = bot.get("fast", pad.run_lock)
+		if mode == "walk":
+			_struck(dt)
+		if mode == "room" or not _swim(dt):
+			me.act_step(s.length() > 0.15)
+			if me.act_on == "":
+				me.move(d if mode == "walk" else d * 0.5, fast and mode == "walk", dt)
+			else:
+				me.state("walk")
+			if me.global_position.y < -14.0:
+				put_me(home(), 0.0)
+		if s.length() < 0.1:
+			pad.run_lock = false
+		if me.fly or me.jp >= 0.0 or me.mode != "walk" or swim_on:
+			step_n = me.steps
+		elif me.steps != step_n:
+			step_n = me.steps
+			snd.hit("%s%d" % ["run" if me.vel > 4.5 else "walk", randi() % 6], randf_range(0.93, 1.07))
+		var c: Car = near_car() if mode == "walk" else null
+		pad.can_ride = c != null and not swim_on
+		pad.can_boat = c == null and mode == "walk" and near_boat() != null
+	elif mode == "drive":
+		_drive(dt, ok)
+	elif mode == "boat":
+		_sail(dt)
+	elif mode in ["enter", "leave"]:
+		_seat(dt)
+	_smoke(dt)
+	_audio()
+	if stage != null:
+		_stage_cam(dt)
+	else:
+		_camera(dt)
+	_spots(dt)
+	life.step(dt)
+	nav.step(dt)
+	jobs.step(dt)
+	room.step(dt)
+	# الدم يرجع شوية شوية إذا هو فوگ النص
+	if float(S["hp"]) > 50.0 and float(S["hp"]) < 100.0:
+		S["hp"] = minf(100.0, float(S["hp"]) + dt * 0.12)
+	save_t -= dt
+	if save_t <= 0.0:
+		save_t = 30.0
+		save()
+	_watch_fps(dt)
+
+
+func _drive(dt: float, ok: bool) -> void:
+	var h: Dictionary = pad.held if ok else {}
+	var q: Dictionary = card()
+	car.gas = bot.get("gas", 1.0 if h.has("gas") else 0.0)
+	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0) if ok else 1.0
+	car.hand = bot.get("hand", h.has("hand"))
+	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
+	car.lamp = 1.0 if lamp_on and world.night > 0.25 else 0.0
+	_beams(lamp_on and world.night > 0.25)
+	if not q.is_empty():
+		var km: float = absf(car.v) * dt / 1000.0
+		S["km"] = float(S["km"]) + km
+		# التانكي يكفي 75 كم بعداد اللعبة، والعداد أسرع من الحقيقي 5 مرات
+		if car.on:
+			q["f"] = maxf(0.0, float(q["f"]) - km * 5.0 / 75.0 - dt * 0.00002)
+		q["d"] = maxf(0.0, float(q["d"]) - km * 0.03 * (3.0 if wet_t > 0.4 else 1.0))
+		car.tired = 0.42 if float(q["e"]) < 0.12 else 1.0
+		fuel_warn -= dt
+		if float(q["f"]) <= 0.0 and car.on:
+			car.on = false
+			ui.toast("خلص البانزين. استعمل الدبة من الجنطة أو استدعي سطحة", true)
+		elif float(q["f"]) > 0.0 and not car.on:
+			car.on = true
+		elif float(q["f"]) < 0.12 and fuel_warn <= 0.0:
+			fuel_warn = 60.0
+			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
+	if car.hit > 1.6 and not q.is_empty():
+		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010)
+		if car.hit > 7.0:
+			hurt((car.hit - 6.0) * 2.2)
+	if car.global_position.y < World.SEA - 0.35:
+		_sunk()
+	if car.kmh() != pad.speed:
+		pad.speed = car.kmh()
+		pad.queue_redraw()
+
+
+# السيارة بالمي: تطلع لأقرب شارع
+func _sunk() -> void:
+	if ghost_t > t:
+		return
+	ghost_t = t + 4.0
+	ui.dark("السيارة وگعت بالمي", func() -> void:
+		var r: Array = nav.curb(car.global_position)
+		world.stream(r[0], true)
+		car.linear_velocity = Vector3.ZERO
+		car.angular_velocity = Vector3.ZERO
+		car.global_transform = Transform3D(Basis(Vector3.UP, r[1]), r[0] + Vector3(0, 0.3, 0))
+		car.reset_physics_interpolation()
+		var q: Dictionary = card()
+		if not q.is_empty():
+			q["e"] = maxf(0.05, float(q["e"]) - 0.25)
+		ui.toast("طلعنا سيارتك من المي"))
+
+
+var beams: Array = []
+func _beams(on: bool) -> void:
+	if beams.is_empty():
+		for i in 2:
+			var l := SpotLight3D.new()
+			l.light_color = Color("fff0d8")
+			l.spot_range = 34.0
+			l.spot_angle = 30.0
+			l.spot_attenuation = 0.9
+			l.light_energy = 5.0
+			l.shadow_enabled = false
+			l.visible = false
+			add_child(l)
+			beams.append(l)
+	for i in 2:
+		beams[i].visible = on and mode == "drive"
+		if beams[i].visible:
+			var d: Dictionary = Cars.DATA[car.kind]
+			var ct: Transform3D = car.get_global_transform_interpolated()
+			beams[i].global_transform = ct * Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.10), Vector3((0.6 if i == 0 else -0.6), 0.68, float(d["l"]) - 0.1))
+
+
+func _stage_cam(dt: float) -> void:
+	stage_a += dt * 0.35
+	stage.rotation.y = stage_a
+	var big: bool = stage_k == "car"
+	var s: Dictionary = world.J["spot"][maxi(spot_in, 0)]
+	var yw: float = float(s["yaw"])
+	var f := Vector3(sin(yw), 0, cos(yw))
+	var r: Vector3 = f.cross(Vector3.UP)
+	var at: Vector3 = stage.global_position + Vector3(0, 0.75 if big else 0.95, 0)
+	var e: Vector3 = at + f * (6.6 if big else 3.1) + r * (1.6 if big else 0.3) + Vector3(0, 1.0 if big else 0.25, 0)
+	cam.fov = 50.0
+	# القائمة على اليمين، فنزيح المعروض لليسار
+	cam.look_at_from_position(e, at)
+	cam.global_position += cam.global_transform.basis.x * (1.75 if big else 0.72)
+
+
+func _watch_fps(dt: float) -> void:
+	fps_t += dt
+	if fps_t > 0.5:
+		fps_t = 0.0
+		var vr: RID = get_viewport().get_viewport_rid()
+		gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(vr)
+		pad.info = "FPS %d  |  C %.0f  P %.0f  R %.0f  G %.0f  |  %d%%  |  D %d" % [int(Engine.get_frames_per_second()), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu(), gpu_ms, int(get_viewport().scaling_3d_scale * 100.0), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)] if bool(S["set"]["info"]) else ""
+		pad.queue_redraw()
+	if bot.is_empty() and t > 12.0:
+		var goal: float = minf(46.0, float(S["set"]["fps"]) * 0.78)
+		slow_t = slow_t + dt if Engine.get_frames_per_second() < goal and gpu_ms > 15.0 else maxf(0.0, slow_t - dt)
+		if slow_t > 3.0 and low_n < 3:
+			low_n += 1
+			slow_t = 0.0
+			get_viewport().scaling_3d_scale *= 0.87
+
+
+func _confirm(a: String, b: String, yes: String, cb: Callable, no: Callable = Callable()) -> void:
+	ui.ask(a, b, yes, cb, no)
+
+
+func toast(s: String) -> void:
+	ui.toast(s)
