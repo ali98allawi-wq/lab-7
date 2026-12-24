@@ -21,9 +21,9 @@ def load(n,want=None,center=False):
             A=p['attributes']; M=J['materials'][p['material']]; pb=M.get('pbrMetallicRoughness',{}); im=lambda t:None if t is None else J['images'][J['textures'][t['index']]['source']]['uri']
             out.append(dict(p=(acc(A['POSITION'])*np.array(q.get('scale',[1,1,1]))@R.T+T).astype(np.float32),n=(acc(A['NORMAL'])@R.T).astype(np.float32),u=acc(A['TEXCOORD_0']).astype(np.float32),t=acc(p['indices']).reshape(-1,3).astype(np.int32),m=M['name'],d=im(pb.get('baseColorTexture')),r=im(pb.get('metallicRoughnessTexture')),nm=im(M.get('normalTexture')),src=n))
     return out
-def dec(q,target,bw=30.):
+def dec(q,target,bw=30.,weld=False):
     if len(q['t'])<=target: return q
-    k=np.concatenate([np.round(q['p']*2e4),np.round(q['u']*4096)],1).astype(np.int64); _,a,b=np.unique(k,axis=0,return_index=True,return_inverse=True); b=b.reshape(-1)
+    k=np.concatenate([np.round(q['p']*2e4),np.round(q['u']*4096)*(0 if weld else 1)],1).astype(np.int64); _,a,b=np.unique(k,axis=0,return_index=True,return_inverse=True); b=b.reshape(-1)
     V=q['p'][a].astype(np.float64).copy(); F=b[q['t']].astype(np.int32).copy(); m=np.zeros(len(F),np.int32); Q.simplify(V,len(V),F,len(F),m,1e3,target,bw,1); F=F[m>=0]
     us,F2=np.unique(F,return_inverse=True); r=dict(q); r.update(p=V[us].astype(np.float32),n=q['n'][a][us],u=q['u'][a][us],t=F2.reshape(-1,3).astype(np.int32)); return r
 def big(q,keep):
@@ -82,7 +82,7 @@ def tree(name,src,K,scale,trunk,ntr,branch,nbr,gain,seed=1,bloom=False):
                 us,ix=np.unique(tr,return_inverse=True); p=q['p'][us]-C[k]; P=np.stack([(p@x2/h*.5+.5)*S,(.5-p@y/h*.5)*S,p@z],1).astype(np.float32); RA.rast(np.ascontiguousarray(P),np.ascontiguousarray(q['u'][us]),np.ascontiguousarray(ix.reshape(-1,3).astype(np.int32)),len(tr),t,t.shape[1],t.shape[0],gain,60 if q is lv else 0,img,zb,S)
             # لون بدون حافة سودة
             m=img[...,3:]/255.; rgb=img[...,:3].astype(np.float32); sm=cv2.resize(rgb*m,(256,256),interpolation=3); al=cv2.resize(img[...,3].astype(np.float32),(256,256),interpolation=3); mean=(rgb*m).sum((0,1))/max(m.sum(),1); c=np.where(al[...,None]>8,sm/np.maximum(al[...,None]/255,.03),mean)
-            if bloom and k%4: L=c.mean(-1,keepdims=True)*1.35; gm=((c[...,1:2]>c[...,2:3]*1.02)).astype(np.float32); c=c*(1-gm)+np.clip(L*np.array([1.02,.66,1.42])+np.array([18,6,30]),0,255)*gm
+            if bloom and k%4: L=c.mean(-1,keepdims=True)*1.35; gm=((c[...,1:2]>c[...,2:3]*1.02)).astype(np.float32); c=c*(1-gm)+np.clip(L*np.array([1.0,.80,1.22])+np.array([30,20,40]),0,255)*gm
             r0,c0=ti//n*256,ti%n*256; atlas[r0:r0+256,c0:c0+256,:3]=np.clip(c,0,255); atlas[r0:r0+256,c0:c0+256,3]=np.clip(al*1.5,0,255); e=1.5/2048
             i=len(out['p']); q4=[C[k]-x2*h-y*h,C[k]+x2*h-y*h,C[k]+x2*h+y*h,C[k]-x2*h+y*h]; uv=[(c0/2048+e,(r0+256)/2048-e),((c0+256)/2048-e,(r0+256)/2048-e),((c0+256)/2048-e,r0/2048+e),(c0/2048+e,r0/2048+e)]
             nn=o+np.array([0,.35,0]); nn/=np.linalg.norm(nn); R=np.linalg.norm(C[k]-mid)/np.linalg.norm(C-mid,axis=1).max(); li=.62+.38*R*(.6+.4*(o[1]*.5+.5))
@@ -92,9 +92,9 @@ def tree(name,src,K,scale,trunk,ntr,branch,nbr,gain,seed=1,bloom=False):
     r=[q]
     for z in l:
         if z is lv: continue
-        w=dec(big(z,trunk if 'trunk' in z['m'] else branch),ntr if 'trunk' in z['m'] else nbr); w['p']=w['p']*np.float32(scale); tex(w); r.append(w)
+        w=dec(big(z,trunk if 'trunk' in z['m'] else branch),ntr if 'trunk' in z['m'] else nbr,1.,True); w['p']=w['p']*np.float32(scale); tex(w); r.append(w)
     b=r[-1]['p'][:,1].min(); put(name,r)
-tree('oak','tree_small_02',32,1.35,6,500,60,800,1.25); tree('jaca','jacaranda_tree',32,.55,6,600,50,800,1.5,bloom=True)
+tree('oak','tree_small_02',32,1.35,6,900,60,900,1.25); tree('jaca','jacaranda_tree',32,.55,6,1500,50,1000,1.4,bloom=True)
 # ---- الحشيش: كل باقة صورة
 l=load('grass_medium_01'); at=np.zeros((1024,1024,4),np.uint8); T=cv2.imread(f"{SRC}/grass_medium_01/{l[0]['d']}")[...,::-1].copy(); l=sorted(l,key=lambda q:-len(q['t'])); hs=[]
 for i in range(4):

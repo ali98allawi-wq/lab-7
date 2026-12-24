@@ -69,7 +69,7 @@ func _go() -> void:
 	# لقطات ثابتة للشارع
 	var fc := Camera3D.new()
 	root.add_child(fc)
-	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0], ["09_inlot", Vector3(13, 2.0, 92), Vector3(20, 0.8, 104), 62.0], ["09_shop", Vector3(3, 1.8, 46), Vector3(18, 2.4, 53), 62.0], ["09_tree", Vector3(-3, 1.7, 60), Vector3(-14, 4, 78), 60.0]]:
+	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0], ["09_inlot", Vector3(13, 2.0, 92), Vector3(20, 0.8, 104), 62.0], ["09_shop", Vector3(3, 1.8, 46), Vector3(18, 2.4, 53), 62.0], ["09_man", Vector3(9.2, 1.75, 12.6), Vector3(9.8, 1.35, 14.0), 45.0], ["09_man_b", Vector3(10.6, 1.6, 12.2), Vector3(9.8, 1.0, 14.0), 60.0], ["09_tree", Vector3(-3, 1.7, 60), Vector3(-14, 4, 78), 60.0]]:
 		fc.fov = q[3]
 		fc.look_at_from_position(q[1], q[2])
 		fc.make_current()
@@ -96,8 +96,13 @@ func _go() -> void:
 	st.bot = {"stick": Vector2(1, 0), "fast": true}
 	await wait(0.25)
 	await shot("13_turn")
+	st.bot = {"stick": Vector2(0, -1), "fast": true}
+	await wait(1.0)
 	st.bot = {"stick": Vector2.ZERO}
-	await wait(0.9)
+	for k in 4:
+		await wait(0.24)
+		await shot("13_stop_%d" % k)
+	await wait(0.4)
 	say("stop", me.vel < 0.05, "v %.2f" % me.vel)
 	# قدم على الرصيف وقدم بالشارع
 	me.global_position = Vector3(8.02, 0.1, 60.0)

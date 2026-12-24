@@ -30,7 +30,78 @@ var keys: Array = []
 var from := Vector3.ZERO
 
 
+const HQ := "
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D xt : filter_linear_mipmap_anisotropic;
+void fragment() {
+	vec4 c = texture(tex, UV);
+	vec4 x = texture(xt, UV);
+	// ماكو مماسات بالمجسم، فنحسبها من الشاشة
+	vec3 n = normalize(NORMAL);
+	if (!FRONT_FACING) { n = -n; }
+	vec3 px = dFdx(VERTEX); vec3 py = dFdy(VERTEX);
+	vec2 ux = dFdx(UV); vec2 uy = dFdy(UV);
+	vec3 a = cross(py, n); vec3 b = cross(n, px);
+	vec3 t = a * ux.x + b * uy.x;
+	vec3 bt = a * ux.y + b * uy.y;
+	float k = inversesqrt(max(max(dot(t, t), dot(bt, bt)), 1e-12));
+	vec3 m = vec3(x.rg * 2.0 - 1.0, 0.0);
+	m.z = sqrt(max(0.05, 1.0 - dot(m.xy, m.xy)));
+	NORMAL = normalize(t * k * m.x * 1.25 - bt * k * m.y * 1.25 + n * m.z);
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	float s = clamp(x.b * 5.0, 0.0, 1.0);
+	ROUGHNESS = mix(0.88, 0.45, s);
+	SPECULAR = mix(0.22, 0.5, s);
+}
+"
+# وگفة الركض المسجلة: وقتها وسرعة الجسم بيها
+var stop_t: float = -1.0
+var stop_v: Array = []
+var stop_l: float = 1.0
+
+
+func _extra() -> void:
+	var h: Dictionary = M3d.head("anim2")
+	var b: PackedByteArray = M3d.blob("anim2")
+	var bn: Array = M3d.head("hum_m")["bones"]
+	var ba := Vector3(bn[0][2], bn[0][3], bn[0][4])
+	b = M3d.blob("anim2")
+	var q: Dictionary = h["stop_m"]
+	var n: int = int(q["n"])
+	var rot: PackedVector4Array = b.slice(0, n * bn.size() * 16).to_vector4_array()
+	var pos: PackedVector3Array = b.slice(n * bn.size() * 16, n * bn.size() * 16 + n * 12).to_vector3_array()
+	stop_l = q["len"]
+	stop_v = q["vz"]
+	if not lib.has_animation("stop_m"):
+		var an := Animation.new()
+		an.length = stop_l
+		for i in bn.size():
+			var t: int = an.add_track(Animation.TYPE_ROTATION_3D)
+			an.track_set_path(t, NodePath("Sk:" + str(bn[i][0])))
+			for f in n:
+				var v: Vector4 = rot[f * bn.size() + i]
+				an.rotation_track_insert_key(t, stop_l * f / (n - 1), Quaternion(v.x, v.y, v.z, v.w).normalized())
+		var pt: int = an.add_track(Animation.TYPE_POSITION_3D)
+		an.track_set_path(pt, NodePath("Sk:pelvis"))
+		for f in n:
+			an.position_track_insert_key(pt, stop_l * f / (n - 1), ba + pos[f] * 0.885)
+		lib.add_animation("stop_m", an)
+	if av == "av_m5":
+		var sh := Shader.new()
+		sh.code = HQ
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("tex", load("res://tex/hq_m5.png"))
+		m.set_shader_parameter("xt", load("res://tex/hq_m5_x.png"))
+		mi.material_override = m
+
+
 func ready_up() -> void:
+	_extra()
 	cap = CapsuleShape3D.new()
 	cap.radius = 0.27
 	cap.height = 1.25
@@ -56,7 +127,7 @@ static func _loco(c: String) -> bool:
 
 
 func _play(c: String, blend: float = 0.22) -> void:
-	if clip == c:
+	if clip == c or (stop_t >= 0.0 and c != "stop_m"):
 		return
 	var o: String = clip
 	var p: float = -1.0
@@ -98,9 +169,24 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	# لفة قوية وهو راكض: يخفف أول وبعدها يلف
 	var sharp: float = smoothstep(1.2, 2.6, absf(da)) * smoothstep(2.0, 5.0, vel)
 	want_v *= 1.0 - 0.75 * sharp
+	# وگفة من الركض: الحركة المسجلة هي الي تقرر السرعة، وإذا حرّك العصا يكمل
+	if stop_t >= 0.0:
+		stop_t += dt
+		if m > 0.08 or stop_t >= stop_l - 0.12 or fly:
+			stop_t = -1.0
+		else:
+			want_v = 0.0
+	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly:
+		stop_t = 0.0
+		while stop_t < stop_l * 0.6 and float(stop_v[int(stop_t / stop_l * (stop_v.size() - 1))]) > vel:
+			stop_t += 0.01
+		_play("stop_m", 0.12)
+		ap.seek(stop_t, false)
 	var was: float = vel
 	var up: float = 7.5 if vel < 2.0 else 5.2
 	vel = move_toward(vel, want_v, (up if want_v > vel else (9.0 if want_v < 0.1 else 7.5)) * dt)
+	if stop_t >= 0.0:
+		vel = lerpf(was, float(stop_v[clampi(int(stop_t / stop_l * (stop_v.size() - 1)), 0, stop_v.size() - 1)]), minf(1.0, dt * 14.0))
 	acc_f = lerpf(acc_f, (vel - was) / maxf(dt, 0.001), minf(1.0, dt * 9.0))
 	var top: float = lerpf(11.0, 4.6, smoothstep(1.0, 6.0, vel))
 	var goal: float = clampf(da * 8.0, -top, top)
@@ -136,7 +222,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
 	ground = gy
 	global_position = p
-	state("walk")
+	state("walk" if stop_t < 0.0 else "stop")
 
 
 signal landing(v: float)
@@ -213,6 +299,7 @@ func try_climb() -> bool:
 	from = o
 	ck = 0.0
 	mode = "climb"
+	stop_t = -1.0
 	vel = 0.0
 	_make_keys()
 	return true
@@ -301,7 +388,7 @@ func _climb_pose() -> void:
 		_climb_ik()
 		sk.rotation = Vector3.ZERO
 		return
-	if want != "walk":
+	if want != "walk" and want != "stop":
 		sk.rotation = Vector3.ZERO
 		return
 	# ميلان الجسم ويه اللفة والانطلاق والوگفة

@@ -685,12 +685,12 @@ func _shop(s: float, z: float) -> void:
 	var i: int = 0
 	for o in [-6.6, -3.3, 0.0, 3.3, 6.6]:
 		if i == 2:
-			still("sh_door", face + g * o + f * 0.02 + Vector3(0, 0.02, 0), yaw)
+			still("sh_door", face + g * o + f * 0.15 + Vector3(0, 0.02, 0), yaw)
 		else:
-			still("sh_wind_g" if i == 1 or i == 4 else "sh_wind", face + g * o + f * 0.02 + Vector3(0, 0.95, 0), yaw)
+			still("sh_wind_g" if i == 1 or i == 4 else "sh_wind", face + g * o + f * 0.095 + Vector3(0, 0.95, 0), yaw)
 		_window(face + g * o + Vector3(0, 4.35, 0), f, g, 1.5, 1.7, trim, false)
 		i += 1
-	still("sh_door_g", c + g * w / 2.0 + Vector3(-s * 2.0, 0.02, 0.02), 0.0)
+	still("sh_door_g", c + g * w / 2.0 + Vector3(-s * 2.0, 0.02, 0.15), 0.0)
 	# مظلة فوگ الواجهة
 	for k in 9:
 		var a: Vector3 = face + g * (-w / 2.0 + 0.4 + k * 1.8) + Vector3(0, 3.35, 0)
@@ -698,7 +698,7 @@ func _shop(s: float, z: float) -> void:
 		quad("flat", a - Vector3(0, 0.02, 0), a + g * 1.8 - Vector3(0, 0.02, 0), a + g * 1.8 + f * 1.25 - Vector3(0, 0.57, 0), a + f * 1.25 - Vector3(0, 0.57, 0), 1.0, Color(0.16, 0.05, 0.05), Vector3.DOWN)
 	for q in [["box", 1.2, -7.4, 0.2, 3.0, 0.0], ["box", 1.2, -6.7, 0.9, 3.0, 0.0], ["box", 1.2, -7.1, 0.5, 3.0, 0.345], ["crate", 0.8, 4.8, 0.1, 2.0, 0.0], ["crate", 0.8, 4.8, 0.3, 2.0, 0.26], ["gas", 0.7, 7.2, 0.0, 9.0, 0.0], ["truck", 0.9, 1.7, 2.6, 12.0, 0.0]]:
 		thing(q[0], face + f * q[1] + g * q[2] + Vector3(0, 0.02 + q[5], 0), q[3], q[4])
-	still("table", face + f * 2.9 + g * -2.6, 0.0, true)
+	still("table", c - g * (w / 2.0 + 2.4) + f * 3.0, PI / 2.0, true)
 	still("gnome", face + f * 0.5 + g * 1.05, yaw)
 
 
@@ -1170,6 +1170,7 @@ func _tf(p: Vector3, k: float) -> Transform3D:
 func _plants() -> void:
 	var a: Array = [[], []]
 	var pa: Array = [[], []]
+	var nt: int = 0
 	for s in [-1.0, 1.0]:
 		var z: float = -LEN + 20.0
 		var i: int = 0
@@ -1179,25 +1180,26 @@ func _plants() -> void:
 				if i % 3 == 1:
 					pa[i % 2].append(_tf(at, rng.randf_range(0.9, 1.15)))
 				else:
-					a[i % 2].append(_tf(at, rng.randf_range(0.8, 1.15)))
+					a[1 if nt % 4 == 1 else 0].append(_tf(at, rng.randf_range(0.8, 1.15)))
+					nt += 1
 				_post(at)
 			i += 1
 			z += rng.randf_range(12.0, 19.0)
 		for k in 26:
 			var q := Vector3(s * rng.randf_range(40, 74), KERB, rng.randf_range(-LEN, LEN))
 			if absf(q.z) > 14.0:
-				(pa if k % 3 == 0 else a)[k % 2].append(_tf(q, rng.randf_range(0.8, 1.5)))
-	for k in 150:
+				(pa[k % 2] if k % 3 == 0 else a[1 if k % 9 == 1 else 0]).append(_tf(q, rng.randf_range(0.8, 1.5)))
+	for k in 90:
 		var hp := Vector2(rng.randf_range(-300, 300), rng.randf_range(-420, 420))
 		if hill(hp) > 1.0:
-			a[k % 2].append(_tf(Vector3(hp.x, hill(hp) - 0.2, hp.y), rng.randf_range(0.7, 1.7)))
+			a[0].append(_tf(Vector3(hp.x, hill(hp) - 0.2, hp.y), rng.randf_range(0.7, 1.7)))
 	for i in 2:
 		for q in [0, 1]:
 			var near: Array = []
 			for t in a[i]:
 				if (absf(t.origin.x) < 38.0) == (q == 0):
 					near.append(t)
-			_many(props.mesh(["oak", "jaca"][i]) if q == 0 else props.mesh(["oak", "jaca"][i], 1), near)
+			_many(props.mesh(["oak", "jaca"][i]) if q == 0 else props.mesh(["oak", "jaca"][i], 1), near, 0.0, q == 0)
 	_many(_palm(2, 8.5), pa[0])
 	_many(_palm(4, 10.5), pa[1])
 	# شجيرات يم البيوت

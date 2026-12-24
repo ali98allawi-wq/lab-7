@@ -32,6 +32,7 @@ var shake: float = 0.0
 var idle_look: float = 9.0
 var side: float = 0.45
 var roll: float = 0.0
+var lift: float = 0.0
 var t: float = 0.0
 var step_n: int = 0
 # الفحص يسوق من هنا
@@ -45,7 +46,9 @@ func _ready() -> void:
 	randomize()
 	world = World.new()
 	add_child(world)
+	var t0: int = Time.get_ticks_msec()
 	world.build()
+	print("INFO world ms ", Time.get_ticks_msec() - t0)
 	var mk := MultiMesh.new()
 	mk.transform_format = MultiMesh.TRANSFORM_3D
 	mk.use_colors = true
@@ -470,13 +473,17 @@ func _camera(dt: float) -> void:
 	side = lerpf(side, want_side, 1.0 - exp(-dt * 4.0))
 	roll = lerpf(roll, tilt, 1.0 - exp(-dt * 4.0))
 	shake = maxf(0.0, shake - dt * (1.1 + shake * 1.8))
-	var b := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, cp)
+	var b := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - lift, -1.2))
 	var o: Vector3 = piv + b.x * side
 	var e: Vector3 = o + b.z * dist
 	# ما تدخل بالحايط
+	var tight: bool = false
 	var hit: Dictionary = me._ray(piv, e + b.z * 0.25, 1)
 	if not hit.is_empty() and not (hit["collider"] is RigidBody3D):
+		tight = piv.distance_to(hit["position"]) < 2.3
 		e = piv.lerp(e, clampf((piv.distance_to(hit["position"]) - 0.25) / piv.distance_to(e), 0.12, 1.0))
+	# الحايط لازگ وراه: الكاميرا تصعد وتباوع من فوگ بدل ما تدخل بظهره
+	lift = lerpf(lift, 0.75 if tight else 0.0, 1.0 - exp(-dt * (5.0 if tight else 1.2)))
 	e.y = maxf(e.y, _low(e) + 0.25)
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2

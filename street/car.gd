@@ -43,8 +43,17 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	model = cars.make_player(c, look, 0 if k == "royal" else 1)
 	add_child(model)
 	for n in model.get_children():
-		if n is MeshInstance3D:
+		if n is MeshInstance3D and n.mesh is PlaneMesh:
 			sh = n
+	# ظل السيارة من مجسم خفيف، نفس الشكل بربع الشغل
+	for n in model.find_children("*", "GeometryInstance3D", true, false):
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fm: Node3D = cars.make(k, hex)
+	var fi: MeshInstance3D = fm.get_meta("far")
+	fm.remove_child(fi)
+	fm.free()
+	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	model.add_child(fi)
 	if sh != null:
 		# الظل الناعم يصير ظل تلامس بس، لأن الشمس عندها ظل حقيقي
 		sh.top_level = true

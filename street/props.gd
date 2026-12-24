@@ -31,6 +31,8 @@ func _mat(n: String) -> Material:
 	else:
 		var m := StandardMaterial3D.new()
 		var p: String = "res://tex/p_" + n
+		if n.ends_with("trunk") or n.ends_with("branches"):
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if n.ends_with("glass"):
 			m.albedo_color = Color(0.75, 0.80, 0.82)
 			m.roughness = 0.15
