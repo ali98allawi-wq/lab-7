@@ -17,8 +17,17 @@ const SR := 78.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fit()
+	get_viewport().size_changed.connect(_fit)
+
+
+# حجم الشاشة الحقيقي: بدونه الأزرار تروح برّه الشاشة
+func _fit() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport().get_visible_rect().size
+	position = Vector2.ZERO
+	queue_redraw()
 
 
 func spots() -> Dictionary:

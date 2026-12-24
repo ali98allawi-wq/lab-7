@@ -53,6 +53,14 @@ func drive(c: Node3D) -> void:
 	st.pad.driving = true
 
 
+func touch(i: int, p: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.pressed = on
+	e.position = p
+	Input.parse_input_event(e)
+
+
 func _go() -> void:
 	var t0: int = Time.get_ticks_msec()
 	st = load("res://st.tscn").instantiate()
@@ -60,6 +68,41 @@ func _go() -> void:
 	st.bot = {"on": true}
 	await wait(1.6)
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
+	# الأزرار: كلها داخل الشاشة، واللمس عليها يشتغل
+	var pad: Control = st.pad
+	var vs: Vector2 = root.get_visible_rect().size
+	say("pad size", pad.size.distance_to(vs) < 2.0, str(pad.size))
+	for dr in [false, true]:
+		pad.driving = dr
+		pad.can_ride = true
+		var inside: bool = true
+		var sp: Dictionary = pad.spots()
+		for k in sp:
+			inside = inside and Rect2(Vector2.ZERO, vs).encloses(Rect2(sp[k][0] - Vector2.ONE * sp[k][1], Vector2.ONE * sp[k][1] * 2.0))
+		say("buttons inside", inside, str(sp.size()))
+		pad.queue_redraw()
+		await shot("00_pad_%s" % ("car" if dr else "walk"))
+	touch(1, pad.spots()["gas"][0], true)
+	touch(2, pad.spots()["left"][0], true)
+	await process_frame
+	await process_frame
+	say("two fingers", pad.held.has("gas") and pad.held.has("left"), str(pad.held))
+	touch(1, Vector2.ZERO, false)
+	touch(2, Vector2.ZERO, false)
+	pad.driving = false
+	pad.can_ride = false
+	await process_frame
+	touch(1, pad.base() + Vector2(0, -70), true)
+	await process_frame
+	await process_frame
+	say("stick", pad.stick.y < -0.8, str(pad.stick))
+	touch(1, Vector2.ZERO, false)
+	var y0: float = st.me.global_position.y
+	touch(1, pad.spots()["jump"][0], true)
+	await wait(0.15)
+	touch(1, Vector2.ZERO, false)
+	say("jump button", st.me.global_position.y > y0 + 0.2, "%.2f" % (st.me.global_position.y - y0))
+	await wait(1.2)
 	var quick: bool = OS.get_cmdline_user_args().has("quick")
 	await shot("01_start")
 	print("DRAW calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
