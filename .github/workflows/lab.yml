@@ -50,6 +50,7 @@ jobs:
           G="$HOME/gd/godot --path . --audio-driver Dummy --rendering-driver opengl3"
           case "${{ matrix.k }}" in
             studio) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/studio.gd > studio.log 2>&1 || true;;
+            moves) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/moves.gd > moves.log 2>&1 || true;;
             look) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/look.gd > look.log 2>&1 || true;;
             feast) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/feast.gd > feast.log 2>&1 || true;;
             map) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/map.gd > map.log 2>&1 || true;;

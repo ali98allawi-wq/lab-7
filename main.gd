@@ -3,6 +3,9 @@ extends Node3D
 
 const City = preload("res://city.gd")
 const Rides = preload("res://rides.gd")
+const Posts = preload("res://posts.gd")
+const Ships = preload("res://ships.gd")
+const Spots = preload("res://spots.gd")
 const Scene = preload("res://scene.gd")
 const Cars = preload("res://cars.gd")
 const Nav = preload("res://nav.gd")
@@ -292,6 +295,8 @@ var peds: Array = []
 var map_tex: ImageTexture
 # رموز اخفاها اللاعب من الخريطة
 var map_hide: Array = []
+# القسم المفتوح بلوحة الخريطة
+var map_open: int = 0
 var near_place: Dictionary = {}
 var cur_far: float = 400.0
 var cur_tint: Color = Color.WHITE
@@ -333,6 +338,9 @@ var run_lock: bool = false
 var lock_near: bool = false
 var b_lock: IconPad
 var rides: Rides
+var ships: Ships
+var spots: Spots
+var posts: Posts
 var scene: Scene
 var b_skip: IconPad
 var b_tow: IconPad
@@ -353,7 +361,7 @@ var b_copy: IconPad
 var dance_with: int = 0
 const DANCES := [["هوسة", "hosa"], ["هز الچتف", "shake"], ["نزول للگاع", "bow"], ["چوبي", "chobi"], ["يدخن مهموم", "cig"], ["گعدة حزينة", "sad"]]
 # أيقونة زر المكان حسب الي نسويه
-const ACT_ICON := {"fuel": "pump", "hint": "getout", "hotel": "bed", "hotel_bed": "bed", "hotel_up": "up", "hotel_down": "down", "hotel_phone": "phone", "hotel_wake": "stand", "lot": "tag", "skip": "skip", "stand": "stand", "tow_call": "truck", "wash_go": "hose", "wash_tide": "hose", "wash_water": "hose", "garage": "car", "auction": "gavel", "show": "car", "fix": "wrench", "paint": "paint", "tune": "tune", "food": "food", "market": "bag", "clothes": "shirt", "deal_see": "car", "deal_on": "tag", "deal_off": "cross", "clinic_heal": "band", "clinic_new": "face", "boat": "boat", "boat_with": "boat", "cab_in": "taxi", "dj": "dj", "ride_skip": "skip", "ride_out": "skip", "ride_go": "boat"}
+const ACT_ICON := {"fuel": "pump", "hint": "getout", "hotel": "bed", "hotel_bed": "bed", "hotel_up": "up", "hotel_down": "down", "hotel_phone": "phone", "hotel_wake": "stand", "lot": "tag", "skip": "skip", "stand": "stand", "tow_call": "truck", "wash_go": "hose", "wash_tide": "hose", "wash_water": "hose", "garage": "car", "auction": "gavel", "show": "car", "fix": "wrench", "paint": "paint", "tune": "tune", "food": "food", "market": "bag", "clothes": "shirt", "deal_see": "car", "deal_on": "tag", "deal_off": "cross", "clinic_heal": "band", "clinic_new": "face", "job_taxi": "taxi", "job_food": "pack", "boat": "boat", "boat_with": "boat", "cab_in": "taxi", "dj": "dj", "ride_skip": "skip", "ride_out": "skip", "ride_go": "boat"}
 const TURN := 2.1
 var bubbles: Bubble
 var me_v: float = 0.0
@@ -577,6 +585,19 @@ func _build() -> void:
 	rides.game = self
 	add_child(rides)
 	rides.setup()
+	ships = Ships.new()
+	ships.game = self
+	ships.name = "Ships"
+	add_child(ships)
+	ships.setup()
+	spots = Spots.new()
+	spots.game = self
+	add_child(spots)
+	spots.setup()
+	posts = Posts.new()
+	posts.game = self
+	add_child(posts)
+	posts.setup()
 	scene = Scene.new()
 	scene.game = self
 	add_child(scene)
@@ -1612,60 +1633,112 @@ func _open(title: String, side: bool = false, closer: Callable = Callable(), foc
 
 func open_map() -> void:
 	var box: VBoxContainer = _open("الخريطة")
-	var row := HBoxContainer.new()
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
+	box.visible = false
+	var pg: Panel = box.get_parent()
+	pg.position = Vector2.ZERO
+	pg.size = ui.size
+	pg.add_theme_stylebox_override("panel", _style(MapView.SEA, 0))
 	var m: MapView = MapView.new()
 	m.full = true
 	m.game = self
-	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	m.clip_contents = true
-	row.add_child(m)
-	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(296, 0)
-	side.add_theme_constant_override("separation", 6)
-	row.add_child(side)
-	_label(side, "مفتاح الرموز", 20, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var list: VBoxContainer = _scroll(side)
-	list.add_theme_constant_override("separation", 3)
-	for q in MapView.KEYS:
-		var g: String = q[0]
-		var r := HBoxContainer.new()
-		r.custom_minimum_size = Vector2(0, 44)
-		r.add_theme_constant_override("separation", 6)
-		r.mouse_filter = Control.MOUSE_FILTER_PASS
-		list.add_child(r)
-		var ic: IconPad = IconPad.new()
-		ic.kind = q[1]
-		ic.bare = true
-		ic.fit = true
-		ic.col = Color(q[2])
-		ic.ink = Color("0c0f12")
-		ic.tone = Color("0c0f12")
-		ic.custom_minimum_size = Vector2(36, 36)
-		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		r.add_child(ic)
-		var l: Label = _label(r, q[3], 17, TXT if not map_hide.has(g) else Color(SUB, 0.5))
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.clip_text = true
-		var eye: Button = _mini(r, "eyeoff" if map_hide.has(g) else "eye", "eye_" + g)
-		eye.pressed.connect(func() -> void:
-			if map_hide.has(g):
-				map_hide.erase(g)
-			else:
-				map_hide.append(g)
-			var ek: IconPad = eye.get_child(0)
-			ek.set_kind("eyeoff" if map_hide.has(g) else "eye")
-			l.add_theme_color_override("font_color", TXT if not map_hide.has(g) else Color(SUB, 0.5))
-			m.refresh())
-		var pin: Button = _mini(r, "pin", "pin_" + g)
-		pin.pressed.connect(func() -> void:
-			m.go_near(g))
-	_button(side, "اطلب تكسي", TEAL, rides.open).custom_minimum_size.y = 48
+	pg.add_child(m)
+	m.position = Vector2.ZERO
+	m.size = ui.size
+	# سهم الرجوع والعنوان فوگ يسار
+	var bk: Button = _mini(pg, "left", "map_back")
+	bk.position = Vector2(18, 16)
+	bk.size = Vector2(50, 50)
+	bk.get_child(0).size = Vector2(36, 36)
+	bk.get_child(0).position = Vector2(7, 7)
+	bk.pressed.connect(func() -> void:
+		dlg_close.call())
+	var tl: Label = _label(pg, "الخريطة", 26, Color.WHITE)
+	tl.position = Vector2(82, 16)
+	tl.size = Vector2(160, 50)
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tl.add_theme_constant_override("outline_size", 8)
+	tl.add_theme_color_override("font_outline_color", Color(0.02, 0.05, 0.07, 0.8))
+	# اللوحة على اليمين: أقسام تنفتح وتنسد
+	var side := Panel.new()
+	var ps: StyleBoxFlat = _style(Color(0.06, 0.10, 0.12, 0.90), 14)
+	side.add_theme_stylebox_override("panel", ps)
+	pg.add_child(side)
+	side.size = Vector2(ui.size.x * 0.26, ui.size.y * 0.81)
+	side.position = Vector2(ui.size.x - side.size.x - 16.0, 16.0)
+	var col := VBoxContainer.new()
+	col.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	side.add_child(col)
+	var list: VBoxContainer = _scroll(col)
+	list.add_theme_constant_override("separation", 5)
+	for pt in MapView.PARTS:
+		var nm: String = pt[0]
+		var h: Button = _button(list, "", Color("1c3a44"), func() -> void:
+			pass)
+		h.name = "sec_" + str(pt[1])
+		h.custom_minimum_size.y = 46
+		var hl: Label = _label(h, nm, 20, GOLD)
+		hl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ar: IconPad = IconPad.new()
+		ar.kind = "up" if map_open == pt[1] else "down"
+		ar.bare = true
+		ar.fit = true
+		ar.size = Vector2(22, 22)
+		ar.position = Vector2(12, 12)
+		ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(ar)
+		var sec := VBoxContainer.new()
+		sec.add_theme_constant_override("separation", 3)
+		sec.visible = map_open == pt[1]
+		list.add_child(sec)
+		h.pressed.connect(func() -> void:
+			sec.visible = not sec.visible
+			map_open = pt[1] if sec.visible else -1
+			ar.set_kind("up" if sec.visible else "down"))
+		for i in range(pt[1], pt[2]):
+			_map_row(sec, m, MapView.KEYS[i])
+	_button(col, "اطلب تكسي", TEAL, rides.open).custom_minimum_size.y = 46
+
+
+func _map_row(sec: Node, m: MapView, q: Array) -> void:
+	var g: String = q[0]
+	var r := HBoxContainer.new()
+	r.custom_minimum_size = Vector2(0, 42)
+	r.add_theme_constant_override("separation", 6)
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	sec.add_child(r)
+	var ic: IconPad = IconPad.new()
+	ic.kind = q[1]
+	ic.bare = true
+	ic.fit = true
+	MapView.dress(ic, q)
+	ic.custom_minimum_size = Vector2(34, 34)
+	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(ic)
+	var l: Label = _label(r, str(q[3]) + ("  (قريباً)" if MapView.SOON.has(g) else ""), 16, TXT if not map_hide.has(g) else Color(SUB, 0.5))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	var eye: Button = _mini(r, "eyeoff" if map_hide.has(g) else "eye", "eye_" + g)
+	eye.pressed.connect(func() -> void:
+		if map_hide.has(g):
+			map_hide.erase(g)
+		else:
+			map_hide.append(g)
+		var ek: IconPad = eye.get_child(0)
+		ek.set_kind("eyeoff" if map_hide.has(g) else "eye")
+		l.add_theme_color_override("font_color", TXT if not map_hide.has(g) else Color(SUB, 0.5))
+		m.refresh())
+	var pin: Button = _mini(r, "pin", "pin_" + g)
+	m.pins[g] = [pin, pin.get_child(0)]
+	pin.pressed.connect(func() -> void:
+		m.go_near(g))
 
 
 # زر صغير بأيقونة
@@ -2619,7 +2692,10 @@ func _answer(t: String) -> void:
 func ground_y(p: Vector2, y: float = INF) -> float:
 	if p.x > City.WX + 200.0:
 		return 0.03
-	return city.floor_y(p.x, p.y, y)
+	var b: float = city.floor_y(p.x, p.y, y)
+	if posts != null and not posts.down.is_empty():
+		b += posts.lift(p.x, p.y)
+	return maxf(b, ships.floor_y(p.x, p.y, y)) if ships != null and y != INF else b
 
 
 # ميلان السيارة على الأرض: صعود ونزول وجنب
@@ -2628,8 +2704,8 @@ func lean(x: float, z: float, y: float, h: float, l: float) -> Vector3:
 		return Vector3(0, h, 0)
 	var s: float = sin(h)
 	var c: float = cos(h)
-	var a: float = city.floor_y(x + s * l * 0.6, z + c * l * 0.6, y + 0.9)
-	var b: float = city.floor_y(x - s * l * 0.6, z - c * l * 0.6, y + 0.9)
+	var a: float = ground_y(Vector2(x + s * l * 0.6, z + c * l * 0.6), y + 0.9)
+	var b: float = ground_y(Vector2(x - s * l * 0.6, z - c * l * 0.6), y + 0.9)
 	var e: float = city.floor_y(x + c * 0.8, z - s * 0.8, y + 0.9)
 	var f: float = city.floor_y(x - c * 0.8, z + s * 0.8, y + 0.9)
 	return Vector3(clampf(-atan2(a - b, l * 1.2), -0.75, 0.75), h, clampf(atan2(e - f, 1.6), -0.6, 0.6))
@@ -2971,6 +3047,11 @@ func _hit(x: float, z: float, r: float, who: int = 0, y: float = NAN) -> Vector3
 		y = 0.0
 	elif is_nan(y):
 		y = me_abs() if who == 1 else car_gy if who == 2 and absf(x - car_x) + absf(z - car_z) < 9.0 else city.floor_y(x, z)
+	if ships != null and who != 2:
+		var sp: Vector3 = ships.push(px, pz, r, y, who == 0)
+		px += sp.x
+		pz += sp.y
+		h = sp.z
 	var ci: int = floori(x / C)
 	var cj: int = floori(z / C)
 	for a in range(ci - 1, ci + 2):
@@ -3066,7 +3147,7 @@ func _hit(x: float, z: float, r: float, who: int = 0, y: float = NAN) -> Vector3
 						h = 1.0
 	if px > City.WX + 200.0:
 		return Vector3(px - x, pz - z, h)
-	if px < -10.0 or px > City.WX + 10.0 or pz < City.NORTH or pz > City.WZ + 10.0:
+	if (px < -10.0 or px > City.WX + 10.0 or pz < City.NORTH or pz > City.WZ + 10.0) and (ships == null or ships.on < 0):
 		h = 1.0
 		px = clampf(px, -10.0, City.WX + 10.0)
 		pz = clampf(pz, City.NORTH, City.WZ + 10.0)
@@ -3101,6 +3182,7 @@ func _process(delta: float) -> void:
 			day_due = false
 			trade.new_day(trade.lot_seed + 1)
 			net.new_day(trade.lot_seed)
+		ships.update(dt)
 		_steering(dt)
 		_follow_dance(dt)
 		if scene.on:
@@ -3431,6 +3513,14 @@ func _drive(dt: float) -> void:
 	for o in spots:
 		var q: Vector3 = _hit(car_x + fx * o, car_z + fz * o, hw + 0.05, 2)
 		if q.z > 0.0:
+			var way := Vector2(fx, fz) * signf(v)
+			if absf(v) > 1.5 and posts.strike(car_x + fx * o + way.x * hw, car_z + fz * o + way.y * hw, way, absf(v)):
+				# العمود وگع: السيارة تكمل وتخسر من سرعتها
+				c["b"] = maxf(0.05, c["b"] - absf(v) * 0.0018)
+				jobs.bump(absf(v) * 0.5)
+				v *= 0.72
+				hit_cd = 0.6
+				continue
 			car_x += q.x
 			car_z += q.y
 			var l: float = maxf(Vector2(q.x, q.y).length(), 0.0001)
@@ -4278,7 +4368,7 @@ func _sky_update(dt: float) -> void:
 	var dusk: float = clampf(1.0 - absf(up) * 3.2, 0.0, 1.0)
 	var night: float = 1.0 - day
 	var top: Color = Color("0a1230").lerp(Color("1c9fc0"), day)
-	var hor: Color = Color("1a2748").lerp(Color("f3dcb4"), day)
+	var hor: Color = Color("1a2748").lerp(Color("cfe0e8"), day)
 	hor = hor.lerp(Color("ff9a5c"), dusk * 0.75)
 	top = top.lerp(Color("5b4a8a"), dusk * 0.4)
 	var tint: Color = cur_tint * lerpf(0.16, 1.0, day)
@@ -4357,8 +4447,8 @@ func _slow() -> void:
 		near_act = shops.near
 	elif not wash.near.is_empty():
 		near_act = wash.near
-	elif not jobs.near().is_empty():
-		near_act = jobs.near()
+	elif not spots.near().is_empty():
+		near_act = spots.near()
 	elif not deal.near().is_empty():
 		near_act = deal.near()
 	elif feast != null and not feast.near().is_empty():
@@ -4489,7 +4579,7 @@ func _nav_text() -> void:
 # ============ الحفظ ============
 
 func state() -> Dictionary:
-	return {"cars": garage, "cur": cur, "cx": car_x, "cz": car_z, "ch": car_h, "x": rides.safe().x, "z": rides.safe().y, "h": me_h, "in": in_car, "hour": hour, "w": weather, "bag": bag, "seen": visited, "cash": cash, "lvl": level, "xp": xp, "blood": life.blood, "kit": kit.save(), "tasks": tasks.save(), "deal": deal.save(), "radio": radio_on, "lot": trade.lot_seed, "sold": trade.lot_sold, "jobs": jobs.stat, "days": days, "hotel": hotel.rooms, "map": City.MAP}
+	return {"cars": garage, "cur": cur, "cx": car_x, "cz": car_z, "ch": car_h, "x": _safe().x, "z": _safe().y, "h": me_h, "in": in_car, "hour": hour, "w": weather, "bag": bag, "seen": visited, "cash": cash, "lvl": level, "xp": xp, "blood": life.blood, "kit": kit.save(), "tasks": tasks.save(), "deal": deal.save(), "radio": radio_on, "lot": trade.lot_seed, "sold": trade.lot_sold, "jobs": jobs.stat, "days": days, "hotel": hotel.rooms, "map": City.MAP}
 
 
 func _save() -> void:
@@ -4524,6 +4614,10 @@ func _last_state() -> Dictionary:
 
 
 # النهر صار أعرض: الي چان بالجهة الثانية ينتقل وياها، وكل واحد ينحط على أقرب شارع
+func _safe() -> Vector2:
+	return ships.safe() if ships.on >= 0 else rides.safe()
+
+
 func _old_map() -> void:
 	# المدينة كلها جديدة: الكل يبدي من كراجه، وسيارته يمه
 	var home: Dictionary = city.places[0]

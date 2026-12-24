@@ -105,6 +105,45 @@ func _run() -> void:
 	for p in g.city.places:
 		await stand(Vector2(p["x"] + 6.0, p["rz"] - 6.5), PI, "p_" + str(p["id"]))
 	await stand(Vector2(g.city.MOSQUE.x, g.city.MOSQUE.y + 30.0), PI, "mosque")
+	# الخريطة
+	g.open_map()
+	await sec(0.8)
+	await shot("map")
+	var mv: Control = null
+	for q in g.ui.find_children("*", "Control", true, false):
+		if q.get_script() != null and q.get("full") == true:
+			mv = q
+	mv.go_near("taxi")
+	await sec(0.4)
+	await shot("map_pin")
+	mv.zoom = 0.4
+	mv.mid = Vector2(1900, 1600)
+	mv.refresh()
+	await sec(0.4)
+	await shot("map_far")
+	g.nav.clear()
+	g.close_now()
+	# السفن: وحدة بالميناء
+	for q in 2:
+		var s: Dictionary = g.ships.list[q]
+		g.days = 0
+		g.hour = [4860.0, 5420.0][q] / g.DAY_HOUR
+		await sec(0.6)
+		var at: Array = s["at"]
+		print("SHIP ", q, " ", at, " busy ", g.ships.busy_now(s))
+		var ps: Vector2 = g.ships._glob(s, Vector2(float(s["side"]) * 12.0, -6.0))
+		await stand(ps, atan2(at[0].x - ps.x, at[0].y - 14.0 - ps.y), "ship%d_quay" % q)
+		await air(g.ships._glob(s, Vector2(float(s["side"]) * 60.0, 60.0)), 32.0, at[0], "ship%d_air" % q)
+		for e in [[Vector2(float(s["side"]) * 5.6, -18.0), 4.7, 0.0, "deck"], [Vector2(0.0, -30.0), 9.9, 0.0, "bridge"], [Vector2(-1.0, 17.0), 0.8, PI, "hold"]]:
+			var w2: Vector2 = g.ships._glob(s, e[0])
+			g.me_x = w2.x
+			g.me_z = w2.y
+			g.me_g = e[1] + g.City.SEA
+			g.me_y = 0.0
+			g.me_h = at[1] + e[2]
+			g.cam_h = g.me_h
+			await sec(1.4)
+			await shot("ship%d_%s" % [q, e[3]])
 	g.hour = 21.0
 	g._sky_update(1.0)
 	await drive(hp, "night")

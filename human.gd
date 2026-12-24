@@ -1482,6 +1482,11 @@ func _hands(dt: float) -> void:
 			a = [true, true]
 			ht[0] = Vector3(0.20 + sin(tm * 5.0) * 0.06, 1.10, 0.42)
 			ht[1] = Vector3(-0.17 + sin(tm * 6.1) * 0.07, 1.16 + cos(tm * 5.0) * 0.05, 0.44)
+		"carry":
+			# شايل صندوق بإيديه الثنتين
+			a = [true, true]
+			ht[0] = Vector3(0.24, 1.10, 0.40) * s
+			ht[1] = Vector3(-0.24, 1.10, 0.40) * s
 		"hold", "holdwalk":
 			a = [true, true]
 			ht[0] = Vector3(0.05, 1.12, 0.47) * s

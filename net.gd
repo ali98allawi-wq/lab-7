@@ -336,13 +336,25 @@ func _who(d: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _pos(a: PackedFloat32Array) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
-	if a.size() != 22 or not players.has(id):
+	if a.size() != 23 or not players.has(id):
 		return
 	for x in a:
 		if not is_finite(x):
 			return
 	players[id]["s"] = a
 	players[id]["age"] = 0.0
+
+
+# عمود ضوا انضرب
+func post(i: int, h: float, sp: float) -> void:
+	if online() and not players.is_empty():
+		_post.rpc(i, h, sp)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _post(i: int, h: float, sp: float) -> void:
+	if players.has(multiplayer.get_remote_sender_id()) and is_finite(h) and is_finite(sp):
+		game.posts.hit_from_net(i, h, clampf(sp, 0.0, 90.0))
 
 
 @rpc("any_peer", "call_remote", "reliable")

@@ -277,6 +277,9 @@ func _next() -> void:
 
 
 func act(a: String) -> void:
+	if a == "job_taxi" or a == "job_food":
+		start(a.substr(4))
+		return
 	if a == "job_take" and pack.is_empty():
 		crate = randi_range(1, 9999)
 		_set_ring(Vector2.INF, true)

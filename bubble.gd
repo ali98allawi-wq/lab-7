@@ -18,6 +18,43 @@ func setup() -> void:
 	for i in MAX:
 		var p := PanelContainer.new()
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.02, 0.17, 0.21, 0.88)
+		s.set_corner_radius_all(14)
+		s.content_margin_left = 16
+		s.content_margin_right = 16
+		s.content_margin_top = 7
+		s.content_margin_bottom = 9
+		p.add_theme_stylebox_override("panel", s)
+		var l := Label.new()
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", game.font)
+		l.add_theme_font_size_override("font_size", 23)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(l)
+		p.visible = false
+		add_child(p)
+		pool.append({"p": p, "l": l, "t": "", "of": 0})
+
+
+func track(l: Label3D) -> Label3D:
+	l.layers = 0
+	src.append(l)
+	return l
+
+
+func name_tag(l: Label3D) -> Label3D:
+	l.layers = 0
+	l.set_meta("nm", true)
+	l.set_meta("lvl", 1)
+	names.append(l)
+	return l
+
+
+func _draw() -> void:
+	var f: Font = game.font
+	for q in draws:
+		var r: Rect2 = q[0]
 		# اسم صغير بدون لوحة: دائرة المستوى، وبصفها الاسم بحافة غامقة
 		var c: Vector2 = r.position + Vector2(8, r.size.y / 2.0)
 		draw_circle(c, 8.0, Color("ffc93c"))

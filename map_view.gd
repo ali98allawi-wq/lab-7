@@ -5,11 +5,16 @@ const City = preload("res://city.gd")
 const IconPad = preload("res://icon_pad.gd")
 # مفتاح الرموز: المجموعة، الأيقونة، اللون، الاسم
 const KEYS := [
-	["home", "home", "ff9b2f", "كراج حويدر"], ["auction", "gavel", "ff5a48", "مزاد السيارات"], ["show", "car", "56dcee", "معارض الحبيبية"],
-	["fuel", "pump", "56dcee", "محطات البانزين"], ["fix", "wrench", "b98bff", "الفيتر حمودي بلايس"], ["tune", "tune", "b98bff", "الحجي المحترف"],
-	["paint", "paint", "b98bff", "الصبّاغ"], ["wash", "hose", "56dcee", "غسل وتلميع"], ["food", "food", "ffd23c", "مطعم بغداد"],
-	["market", "bag", "4fd07a", "السوبرماركت"], ["clinic", "heart", "ff6f8f", "عيادة طالب الممرض"], ["clothes", "shirt", "4fd07a", "محل الملابس"],
-	["hotel", "bed", "ffd23c", "فندق باب الشرجي"], ["mosque", "mosque", "7de8a0", "الجامع"], ["boat", "boat", "56dcee", "محطات البلم"], ["park", "letter_p", "f3f5f5", "البارك"]]
+	["home", "home", "e08a12", "كراج حويدر"], ["food", "food", "e08a12", "مطعم بغداد"], ["market", "bag", "e08a12", "السوبرماركت"], ["hotel", "bed", "e08a12", "فندق باب الشرجي"], ["mosque", "mosque", "1f8a55", "الجامع"], ["boat", "boat", "0c8f92", "محطات البلم"], ["ship", "ship", "33505a", "السفن"], ["park", "letter_p", "2f5fa8", "البارك"],
+	["taxi", "taxi", "8a4fd0", "تكسي"], ["deliver", "pack", "8a4fd0", "توصيل"], ["fish", "fish", "8a4fd0", "صيد سمك"], ["wood", "axe", "8a4fd0", "حطب"], ["mine", "pick", "8a4fd0", "تعدين"], ["cash", "bills", "8a4fd0", "نقل فلوس"], ["truck", "truck", "8a4fd0", "شاحنات"], ["mech", "wrench", "8a4fd0", "ميكانيكي"], ["teach", "teach", "8a4fd0", "تعليم سياقة"],
+	["fuel", "pump", "1583c9", "بانزين"], ["charge", "plug", "1583c9", "شحن كهرباء"], ["fix", "wrench", "1583c9", "تصليح"], ["tune", "tune", "1583c9", "الحجي المحترف"], ["paint", "paint", "1583c9", "الصبّاغ"], ["wash", "hose", "1583c9", "غسل وتلميع"], ["show", "car", "1583c9", "معارض السيارات"], ["auction", "gavel", "1583c9", "المزاد"], ["p2p", "deal", "1583c9", "بيع بين اللاعبين"], ["trade", "swap", "1583c9", "تداول"],
+	["clinic", "heart", "c93030", "عيادة طالب الممرض"], ["pharm", "plus", "1f9d4d", "صيدلية"], ["clothes", "shirt", "1f9d4d", "ملابس"], ["barber", "cut", "1f9d4d", "حلاق"]]
+const PARTS := [["الأماكن", 0, 8], ["المهن", 8, 17], ["السيارات", 17, 27], ["الصحة والملابس", 27, 31]]
+# هذني بعدهن ما شغالات، حتى لو مكانهن مبين
+const SOON := ["fish", "wood", "mine", "cash", "truck", "mech", "teach", "charge", "p2p", "trade", "pharm", "barber"]
+# لون بحر الصورة نفسه، للأطراف
+const SEA := Color("0b3140")
+const AREAS := [["جبال الغرب", 322, 49], ["جبال الشرق", 851, 33], ["التلال الخضرة", 448, 121], ["البحيرة", 570, 90], ["حي التلة", 582, 229], ["وسط المدينة", 588, 318], ["حي الدلتا", 800, 325], ["حي النهر", 731, 450], ["الكورنيش", 985, 425], ["المطار", 694, 656], ["الميناء", 500, 524], ["الميناء الشمالي", 885, 175], ["المستودعات", 575, 735], ["الجزيرة", 928, 640], ["الشاطئ الغربي", 302, 345], ["الحي القديم", 440, 440]]
 
 var game: Variant = null
 var full: bool = false
@@ -23,6 +28,9 @@ var moved: float = 0.0
 var pinch: float = 0.0
 var foot: Panel
 var foot_l: Label
+# أزرار الدبابيس: المجموعة -> [الزر، أيقونته]
+var pins: Dictionary = {}
+var tick: float = 0.0
 
 
 func _ready() -> void:
@@ -58,6 +66,16 @@ func _ready() -> void:
 	refresh()
 
 
+func _process(dt: float) -> void:
+	if not full:
+		return
+	# السفن تتحرك، والدبوس ينطفي وحده إذا وصلت
+	tick -= dt
+	if tick <= 0.0:
+		tick = 0.25
+		refresh()
+
+
 # نبني الرموز مرة وحدة، وبعدها بس نحرك أماكنها
 func _make() -> void:
 	for p in game.city.places:
@@ -67,6 +85,11 @@ func _make() -> void:
 		marks.append({"g": "boat", "n": d["n"], "p": Vector2(d["x"], d["z"]), "id": ""})
 	for s in game.park.spots:
 		marks.append({"g": "park", "n": s["n"], "p": s["p"], "id": ""})
+	for s in game.spots.list:
+		var live: bool = game.spots.LIVE.has(s["g"])
+		marks.append({"g": s["g"], "n": _name(s["g"]) + ("" if live else "، قريباً"), "p": s["p"], "id": "", "soon": not live})
+	for s in game.ships.list:
+		marks.append({"g": "ship", "n": "السفينة", "p": s["at"][0], "id": "", "ship": s["i"]})
 	for m in marks:
 		for q in KEYS:
 			if q[0] != m["g"]:
@@ -75,10 +98,11 @@ func _make() -> void:
 			k.kind = q[1]
 			k.bare = true
 			k.fit = true
-			k.col = Color(q[2])
-			k.ink = Color("0c0f12")
-			k.tone = Color("0c0f12")
-			var z: float = (24.0 if m["g"] == "park" else 34.0) * (1.0 if full else 0.8)
+			dress(k, q)
+			var z: float = (24.0 if m["g"] == "park" else 34.0) * (1.0 if full else 0.76)
+			if m.get("soon", false):
+				z *= 0.86
+				k.modulate.a = 0.86
 			k.size = Vector2(z, z)
 			k.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			k.show_behind_parent = false
@@ -88,16 +112,55 @@ func _make() -> void:
 		foot.move_to_front()
 
 
+static func dress(k: IconPad, q: Array) -> void:
+	k.col = Color.WHITE
+	k.disc = Color(q[2])
+	k.tone = Color(q[2])
+
+
+func _name(g: String) -> String:
+	for q in KEYS:
+		if q[0] == g:
+			return q[3]
+	return ""
+
+
+func _ships() -> void:
+	for m in marks:
+		if m.has("ship"):
+			m["p"] = game.ships.list[m["ship"]]["at"][0]
+			if game.nav.target.get("ship", -1) == m["ship"]:
+				game.nav.target["p"] = m["p"]
+
+
+# الدبوس المفعّل يغمق وعليه إطار أصفر
+func _pins() -> void:
+	for g in pins:
+		var on: bool = game.nav.target.get("pin", "") == g
+		var b: Button = pins[g][0]
+		if b.get_meta("on", false) == on:
+			continue
+		b.set_meta("on", on)
+		for st in ["normal", "hover", "pressed"]:
+			var s: StyleBoxFlat = game._style(Color("0b2229") if on else Color("245563"), 12, 3 if on else 0)
+			s.border_color = Color("ffc93c")
+			b.add_theme_stylebox_override(st, s)
+		pins[g][1].col = Color("ffc93c") if on else Color.TRANSPARENT
+		pins[g][1].queue_redraw()
+
+
 func refresh() -> void:
 	if game == null or game.park == null or game.park.spots.is_empty():
 		return
 	if marks.is_empty():
 		_make()
+	_ships()
 	if full:
+		_pins()
 		_clamp()
 		_place()
 		foot.visible = not game.nav.target.is_empty()
-		foot.position = Vector2(12, size.y - 68.0)
+		foot.position = Vector2(16, size.y - 72.0)
 		if foot.visible:
 			foot_l.text = game.nav.target["n"]
 	queue_redraw()
@@ -130,23 +193,30 @@ func to_world(p: Vector2) -> Vector2:
 
 func _place() -> void:
 	# من بعيد الرموز أصغر حتى ما تتزاحم، والبارك يبين بس لما نقرب
-	var s: float = clampf(0.62 + zoom * 0.55, 0.7, 1.15)
+	var s: float = clampf(0.55 + zoom * 0.6, 0.66, 1.2)
 	for m in marks:
 		var k: IconPad = m["i"]
-		k.visible = not game.map_hide.has(m["g"]) and (m["g"] != "park" or zoom > 0.42)
+		k.visible = not game.map_hide.has(m["g"]) and (m["g"] != "park" or zoom > 0.55)
 		k.scale = Vector2(s, s)
 		k.position = to_screen(m["p"]) - k.size * s / 2.0
 
 
 # أقرب مكان من هذي المجموعة يصير الوجهة
 func go_near(g: String) -> void:
+	# ضغطة ثانية على نفس الدبوس تلغيه
+	if game.nav.target.get("pin", "") == g:
+		game.nav.clear()
+		refresh()
+		return
 	var me: Vector2 = game.map_pos(game.pos2())
 	var best: Dictionary = {}
 	for m in marks:
-		if m["g"] == g and (best.is_empty() or me.distance_to(m["p"]) < me.distance_to(best["p"])):
+		# الشغال قبل الي بعده «قريباً»
+		if m["g"] == g and not (m.get("soon", false) and not SOON.has(g)) and (best.is_empty() or me.distance_to(m["p"]) < me.distance_to(best["p"])):
 			best = m
 	if not best.is_empty():
 		_aim(best)
+		game.nav.target["pin"] = g
 		mid = best["p"]
 		zoom = maxf(zoom, 0.6)
 		refresh()
@@ -158,6 +228,8 @@ func _aim(m: Dictionary) -> void:
 	else:
 		game.nav.set_point(m["p"].x, m["p"].y)
 		game.nav.target["n"] = m["n"]
+		if m.has("ship"):
+			game.nav.target["ship"] = m["ship"]
 		game.nav.update(game.pos2())
 
 
@@ -235,7 +307,7 @@ func _my_car(p: Vector2, s: float) -> void:
 
 
 func _draw_mini() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("d8bd8a"))
+	draw_rect(Rect2(Vector2.ZERO, size), SEA)
 	var me: Vector2 = game.map_pos(game.pos2())
 	var c := Vector2(size.x * 0.5, size.y * 0.6)
 	var rot: float = game.cam_h - PI
@@ -270,12 +342,38 @@ func _draw_mini() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.07, 0.85), false, 4.0)
 
 
+# شبكة خفيفة: كل مربع 500 متر، حروف فوگ وأرقام يسار
+func _grid() -> void:
+	var o: Vector2 = to_screen(Vector2.ZERO)
+	var st: float = 500.0 * zoom
+	var c := Color(1, 1, 1, 0.13)
+	for i in range(0, 9):
+		var x: float = o.x + i * st
+		draw_line(Vector2(x, maxf(0.0, o.y)), Vector2(x, minf(size.y, o.y + 6.5 * st)), c, 1.0)
+		if i < 8:
+			draw_string(game.font, Vector2(x + st / 2.0 - 6, maxf(18.0, o.y + 18.0)), "ABCDEFGH"[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
+	for i in range(0, 8):
+		var y: float = o.y + i * st
+		draw_line(Vector2(maxf(0.0, o.x), y), Vector2(minf(size.x, o.x + 8.0 * st), y), c, 1.0)
+		if i < 7:
+			draw_string(game.font, Vector2(maxf(5.0, o.x + 5.0), y + st / 2.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.45))
+
+
 func _draw_full() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("d8bd8a"))
+	draw_rect(Rect2(Vector2.ZERO, size), SEA)
 	draw_set_transform(size / 2.0 - mid * zoom, 0.0, Vector2(zoom, zoom))
 	draw_texture_rect(game.map_tex, Rect2(Vector2.ZERO, Vector2(City.WX, City.WZ)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_grid()
+	draw_set_transform(size / 2.0 - mid * zoom, 0.0, Vector2(zoom, zoom))
 	_route(5.0 / zoom)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	for q in AREAS:
+		var p: Vector2 = to_screen(Vector2((q[1] - 125.0) * 4.07, q[2] * 4.07))
+		var fs: int = 15 if zoom < 0.5 else 18
+		var w: float = game.font.get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		draw_string_outline(game.font, p - Vector2(w / 2.0, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(0.02, 0.05, 0.07, 0.8))
+		draw_string(game.font, p - Vector2(w / 2.0, 0), q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.92))
 	if not game.nav.target.is_empty() and game.nav.target["id"] == "":
 		_my_car(to_screen(game.nav.target["p"]), 7.0)
 	if not game.in_car:

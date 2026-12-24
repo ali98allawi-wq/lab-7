@@ -1,0 +1,198 @@
+extends SceneTree
+# حركات 4.0: التسلق، الوگعة والگومة، الأعمدة، صناديق التوصيل، البحر
+
+var g: Node
+var n: int = 0
+
+
+func _initialize() -> void:
+	change_scene_to_file("res://main.tscn")
+	_run()
+
+
+func sec(t: float) -> void:
+	await create_timer(t).timeout
+
+
+func shot(t: String) -> void:
+	await process_frame
+	n += 1
+	root.get_texture().get_image().save_jpg("shots/m%02d_%s.jpg" % [n, t], 0.86)
+
+
+func check(ok: bool, t: String) -> void:
+	print(("PASS " if ok else "SCRIPT ERROR FAIL ") + t)
+
+
+func put(p: Vector2, h: float, y: float = NAN) -> void:
+	g.in_car = false
+	g.me_x = p.x
+	g.me_z = p.y
+	g.me_g = g.city.floor_y(p.x, p.y) if is_nan(y) else y
+	g.me_y = 0.0
+	g.me_vy = 0.0
+	g.me_top = g.me_g
+	g.me_h = h
+	g.cam_h = h
+	g.me_v = 0.0
+
+
+# سيارة على شارع بعيدة عن الحافات
+func road(p: Vector2) -> Array:
+	var e: Dictionary = g.nav.snap_road(p.x, p.y)
+	return [Vector2(e["p"]), Vector2(e["f"])]
+
+
+func _run() -> void:
+	await sec(0.2)
+	g = current_scene
+	var w: int = 0
+	while not g.ready_ok:
+		await process_frame
+		w += 1
+		if w > 4000:
+			print("SCRIPT ERROR FAIL never ready")
+			quit()
+			return
+	g.made = true
+	g._begin()
+	g.scene.mute = true
+	g.auto_q = false
+	g.set_quality(1)
+	g.hour = 11.0
+	for q in g.hud:
+		q.modulate.a = 0.0
+	await sec(0.5)
+	# حايط ينمسك: ندوّر على صندوق ارتفاعه 2 إلى 3.2
+	var c: Variant = g.city
+	var got: Dictionary = {}
+	for k in range(0, c.obb.size(), 8):
+		var y0: float = c.floor_y(c.obb[k], c.obb[k + 1] + c.obb[k + 3] + 3.0)
+		var hh: float = c.obb[k + 7] - y0
+		if hh > 2.4 and hh < 3.6 and c.obb[k + 2] > 1.0 and c.obb[k + 3] > 1.0 and absf(y0) < 0.4:
+			var f := Vector2(c.obb[k + 5], c.obb[k + 4])
+			var s := Vector2(c.obb[k], c.obb[k + 1]) + f * (c.obb[k + 3] + 0.62)
+			if g._hit(s.x, s.y, 0.4, 1, y0).z == 0.0 and not c.ledge(s.x, s.y, atan2(-f.x, -f.y), y0).is_empty():
+				got = {"p": s, "h": atan2(-f.x, -f.y), "t": c.obb[k + 7], "y": y0}
+				break
+	check(not got.is_empty(), "found a wall to climb %s" % [got])
+	if not got.is_empty():
+		put(got["p"], got["h"])
+		g.yaw = 0.9
+		await sec(0.4)
+		g.me_v = 2.0
+		check(g._grab_edge(), "grabs the edge")
+		for i in 9:
+			await sec(0.12)
+			await shot("climb%d" % i)
+		await sec(0.8)
+		check(absf(g.me_abs() - float(got["t"])) < 0.3, "stands on top %.2f / %.2f" % [g.me_abs(), got["t"]])
+		await shot("climb_top")
+	# نزلة من ارتفاعات
+	var r: Array = road(Vector2(2279, 1404))
+	var side: Vector2 = r[0] + Vector2(-r[1].y, r[1].x) * 2.0
+	for e in [[2.6, "low"], [6.5, "mid"], [14.0, "high"]]:
+		g.life.blood = 100.0
+		g.life.down = 0.0
+		put(side, atan2(r[1].x, r[1].y))
+		g.yaw = 1.2
+		g.me_y = e[0]
+		g.me_top = e[0] + g.me_g
+		await sec(0.25)
+		await shot("fall_%s_a" % e[1])
+		await sec(0.5 + sqrt(e[0]) * 0.3)
+		await shot("fall_%s_b" % e[1])
+		if e[1] == "low":
+			check(g.life.blood == 100.0, "low fall keeps blood %.0f" % g.life.blood)
+			for i in 14:
+				await sec(0.33)
+				await shot("up%02d" % i)
+		elif e[1] == "mid":
+			check(g.life.blood < 95.0 and g.life.blood > 20.0, "mid fall hurts %.0f" % g.life.blood)
+			await sec(5.0)
+		else:
+			check(g.life.out > 0.0, "high fall faints")
+			await sec(9.0)
+			check(g.life.out <= 0.0 and g.pos2().distance_to(side) > 50.0, "wakes at the clinic")
+	# عمود ضوا
+	var li: int = -1
+	for i in c.lamp_at.size():
+		if g.posts.of.has(i) and absf(c.lamps[i * 4 + 1]) < 0.4 and Vector2(c.lamps[i * 4], c.lamps[i * 4 + 2]).distance_to(side) < 500.0:
+			li = i
+			break
+	if li >= 0:
+		var b: Vector3 = g.posts._base(li)
+		var rr: Array = road(Vector2(b.x, b.z))
+		var o: Vector2 = Vector2(b.x, b.z) - rr[1] * 14.0
+		put(o - rr[1] * 6.0, atan2(rr[1].x, rr[1].y))
+		g.in_car = true
+		g.car_x = o.x
+		g.car_z = o.y
+		g.car_gy = b.y
+		g.car_h = atan2(rr[1].x, rr[1].y)
+		g.cam_h = g.car_h
+		g.yaw = 0.5
+		await sec(0.4)
+		await shot("post_before")
+		g.v = 16.0
+		for i in 8:
+			await sec(0.22)
+			await shot("post%d" % i)
+		check(g.posts.down.has(li), "post falls")
+		await sec(1.0)
+		await shot("post_down")
+		await sec(20.0)
+		check(not g.posts.down.has(li), "post comes back")
+	g.v = 0.0
+	# توصيل: الصندوق ينفتح
+	for k in ["sedan", "suv", "chopper"]:
+		g.garage[g.cur]["k"] = k
+		g.car_x = r[0].x + 1.5
+		g.car_z = r[0].y
+		g.car_h = atan2(r[1].x, r[1].y)
+		g.car_gy = 0.0
+		g.cam_h = g.car_h + 0.5
+		g.yaw = 0.0
+		g.in_car = true
+		g.jobs.start("food")
+		await sec(0.3)
+		g.jobs.act("job_take")
+		await sec(1.2)
+		await shot("box_%s_open" % k)
+		await sec(1.5)
+		await shot("box_%s_full" % k)
+		await sec(2.6)
+		check(g.jobs.st == "carry", "%s loaded" % k)
+		await shot("box_%s_shut" % k)
+		g.jobs.npc["x"] = g.car_x + 3.0
+		g.jobs.npc["z"] = g.car_z - 1.0
+		g.jobs.act("job_give")
+		await sec(4.8)
+		await shot("box_%s_given" % k)
+		g.jobs.stop()
+		g.jobs.start("taxi")
+		await sec(0.5)
+		if k != "chopper":
+			g.cam_h = g.car_h + PI - 0.5
+			await sec(0.4)
+			await shot("taxi_%s" % k)
+		g.jobs.stop()
+	# السيارة تطب بالبحر
+	g.garage[g.cur]["k"] = "sedan"
+	g._make_car()
+	var d: Dictionary = c.docks[1]
+	g.car_x = d["e"].x + d["o"].x * 40.0
+	g.car_z = d["e"].y + d["o"].y * 40.0
+	g.car_gy = -3.0
+	g.in_car = true
+	await sec(0.8)
+	await shot("sea_car")
+	await sec(3.0)
+	check(not c.in_sea(g.car_x, g.car_z, g.car_gy), "car back on land")
+	await shot("sea_after")
+	g.life.blood = 100.0
+	put(Vector2(d["e"]) + Vector2(d["o"]) * 30.0, 0.0, -2.2)
+	await sec(0.6)
+	check(g.life.out > 0.0, "drowning goes to clinic")
+	print("MOVES DONE ", n)
+	quit()

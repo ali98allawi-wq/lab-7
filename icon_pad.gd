@@ -1,7 +1,7 @@
 extends Control
 # أزرار مرسومة: دواسات، ترس، راديو، هورن، باب
 
-const BIG := ["gas", "brake", "side", "horn", "left", "right", "door", "jump", "radio", "louder", "quieter", "hand", "chat", "cam3", "smile", "park", "car_seat", "lift", "run", "getin", "getout", "ride", "cross", "tie", "untie", "bed", "phone", "up", "down", "bag", "wrench", "cut", "food", "shirt", "gavel", "pump", "hose", "truck", "skip", "stand", "car", "tag", "paint", "tune", "boat", "taxi", "hosa", "shake", "bow", "chobi", "cig", "sad", "copy", "burger", "pack", "bell", "list", "book", "dots", "cam", "can", "face", "deal", "flag", "map", "dice", "water", "cola", "snack", "band", "wheelic", "arrows", "stickic", "mv_phone", "mv_watch", "mv_hip", "mv_arms", "mv_stretch", "mv_fix", "mv_call", "mv_look", "key", "lamp", "heart", "mosque", "bed", "home", "fm_oud", "fm_drum", "fm_car", "fm_moon", "fm_drop", "fm_arch", "fm_palm", "eye", "eyeoff", "pin", "bin", "letter_p", "runner", "dj"]
+const BIG := ["gas", "brake", "side", "horn", "left", "right", "door", "jump", "radio", "louder", "quieter", "hand", "chat", "cam3", "smile", "park", "car_seat", "lift", "run", "getin", "getout", "ride", "cross", "tie", "untie", "bed", "phone", "up", "down", "bag", "wrench", "cut", "food", "shirt", "gavel", "pump", "hose", "truck", "skip", "stand", "car", "tag", "paint", "tune", "boat", "taxi", "hosa", "shake", "bow", "chobi", "cig", "sad", "copy", "burger", "pack", "bell", "list", "book", "dots", "cam", "can", "face", "deal", "flag", "map", "dice", "water", "cola", "snack", "band", "wheelic", "arrows", "stickic", "mv_phone", "mv_watch", "mv_hip", "mv_arms", "mv_stretch", "mv_fix", "mv_call", "mv_look", "key", "lamp", "heart", "mosque", "bed", "home", "fm_oud", "fm_drum", "fm_car", "fm_moon", "fm_drop", "fm_arch", "fm_palm", "eye", "eyeoff", "pin", "bin", "letter_p", "runner", "dj", "fish", "axe", "pick", "bills", "plug", "plus", "teach", "ship", "swap"]
 
 var kind: String = "gas"
 var down: bool = false
@@ -21,6 +21,8 @@ var bare: bool = false
 var fit: bool = false
 var col := Color.TRANSPARENT
 var ink := Color.TRANSPARENT
+# قرص ملون بإطار أبيض ورا الأيقونة (رموز الخريطة)
+var disc := Color.TRANSPARENT
 var _off := Vector2.ZERO
 var _over := Color.TRANSPARENT
 # رقم أخضر بالزاوية
@@ -112,6 +114,11 @@ func _box(r: Rect2, c: Color, rad: int, border: Color = Color.TRANSPARENT, bw: i
 
 
 func _draw() -> void:
+	if disc.a > 0.0:
+		var dr: float = minf(size.x, size.y) / 2.0
+		draw_circle(size / 2.0, dr, Color("0c0f12"))
+		draw_circle(size / 2.0, dr * 0.94, Color.WHITE)
+		draw_circle(size / 2.0, dr * 0.82, disc)
 	if ink.a > 0.0:
 		_over = ink
 		var th: float = maxf(1.6, size.x * 0.055)
@@ -156,7 +163,7 @@ func _shape() -> void:
 	# الأيقونات الكبيرة ترسم بنفس الشكل بس أكبر
 	var big: float = maxf(1.0, minf(size.x, size.y) / 68.0) if BIG.has(kind) else 1.0
 	if fit:
-		big = minf(size.x, size.y) / 62.0
+		big = minf(size.x, size.y) / (62.0 if disc.a <= 0.0 else 96.0)
 	if big != 1.0 or _off != Vector2.ZERO:
 		draw_set_transform(c + _off, 0.0, Vector2(big, big))
 		c = Vector2.ZERO
@@ -599,6 +606,38 @@ func _kind(c: Vector2, w: Color) -> void:
 			draw_arc(c + Vector2(-1, -9), 10.5, -PI / 2.0, PI / 2.0, 16, w, 11.0, true)
 			draw_line(c + Vector2(-9, -19.5), c + Vector2(0, -19.5), w, 11.0)
 			draw_line(c + Vector2(-9, 1.5), c + Vector2(0, 1.5), w, 11.0)
+		"fish":
+			_poly(c, w, [Vector2(-20, 0), Vector2(-8, -11), Vector2(6, -9), Vector2(14, 0), Vector2(6, 9), Vector2(-8, 11)])
+			_poly(c, w, [Vector2(10, 0), Vector2(23, -12), Vector2(19, 0), Vector2(23, 12)])
+			draw_circle(c + Vector2(-10, -2), 2.6, tone)
+		"axe":
+			draw_line(c + Vector2(-14, 20), c + Vector2(8, -16), w, 5.5, true)
+			_poly(c, w, [Vector2(2, -20), Vector2(14, -23), Vector2(23, -8), Vector2(10, -3), Vector2(6, -9)])
+		"pick":
+			draw_line(c + Vector2(-13, 20), c + Vector2(6, -11), w, 5.5, true)
+			draw_arc(c + Vector2(-4, 8), 25.0, -1.95, -0.25, 18, w, 6.5, true)
+		"bills":
+			_box(Rect2(c + Vector2(-23, -14), Vector2(46, 28)), w, 4)
+			draw_circle(c, 8.0, tone)
+			for q in [-1.0, 1.0]:
+				draw_circle(c + Vector2(16 * q, 0), 2.6, tone)
+		"plug":
+			_poly(c, w, [Vector2(5, -23), Vector2(-14, 4), Vector2(-2, 4), Vector2(-6, 23), Vector2(14, -5), Vector2(2, -5)])
+		"plus":
+			_box(Rect2(c + Vector2(-7, -21), Vector2(14, 42)), w, 3)
+			_box(Rect2(c + Vector2(-21, -7), Vector2(42, 14)), w, 3)
+		"teach":
+			draw_arc(c, 19.0, 0, TAU, 32, w, 5.5, true)
+			draw_circle(c, 5.5, w)
+			for q in [0.0, PI, PI / 2.0]:
+				draw_line(c, c + Vector2.from_angle(q) * 18.0, w, 5.0, true)
+		"ship":
+			_poly(c, w, [Vector2(-23, 5), Vector2(23, 5), Vector2(16, 19), Vector2(-15, 19)])
+			_box(Rect2(c + Vector2(-13, -7), Vector2(26, 11)), w, 2)
+			_box(Rect2(c + Vector2(-5, -20), Vector2(9, 13)), w, 2)
+		"swap":
+			_arrow(c + Vector2(-20, -8), c + Vector2(17, -8), w, 5.0)
+			_arrow(c + Vector2(20, 9), c + Vector2(-17, 9), w, 5.0)
 		"runner":
 			_man(c, w, Vector2(9, -18), [Vector2(5, -10), Vector2(-2, 3)], [[Vector2(5, -9), Vector2(-7, -9), Vector2(-12, 0)], [Vector2(5, -8), Vector2(10, 0), Vector2(19, -2)], [Vector2(-2, 3), Vector2(8, 9), Vector2(6, 21)], [Vector2(-2, 3), Vector2(-6, 13), Vector2(-19, 13)]])
 		"dj":

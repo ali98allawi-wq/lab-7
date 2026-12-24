@@ -547,7 +547,7 @@ func lot_cars() -> Array:
 			var q: Array = []
 			for k in 4:
 				q.append(snappedf(rg.randf_range(0.3, 1.0), 0.01))
-			var c: Dictionary = new_car(Cars.KINDS[rg.randi() % 6], 0.5, 0.6)
+			var c: Dictionary = new_car(Cars.KINDS[rg.randi() % Cars.KINDS.size()], 0.5, 0.6)
 			c["c"] = PAINTS[rg.randi() % PAINTS.size()]
 			c["e"] = q[0]
 			c["b"] = q[1]

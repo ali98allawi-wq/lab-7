@@ -104,6 +104,8 @@ var far_nodes: Array = []
 var land_near: Array = []
 var land_far: Array = []
 var line_nodes: Array = []
+var pool_nodes: Array = []
+var pool_mat: ShaderMaterial
 var tun: Array = []
 
 
@@ -688,7 +690,7 @@ void fragment() {
 	c = mix(c, c * (fc / max(0.12, dot(fc, vec3(0.33)))) * 0.95, smoothstep(250.0, 1100.0, d) * 0.45);
 	vec3 trail = texture(surf, vec3(w.xz / 5.0, 13.0)).rgb * vec3(0.62, 0.45, 0.28) * (0.7 + 0.4 * big);
 	c = mix(trail, c, smoothstep(-0.5 - px, 0.7 + px, dirt + (big - 0.6) * 1.5));
-	vec3 asp = texture(surf, vec3(w.xz / 6.0, 7.0)).rgb * vec3(0.150, 0.158, 0.168) * (0.80 + 0.30 * big) * (1.0 - 0.35 * wet);
+	vec3 asp = texture(surf, vec3(w.xz / 6.0, 7.0)).rgb * vec3(0.205, 0.212, 0.222) * (0.80 + 0.30 * big) * (1.0 - 0.35 * wet);
 	c = mix(asp, c, smoothstep(-px * 0.5, px * 0.5, road));
 	ALBEDO = c;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nn), 0.0)).xyz);
@@ -865,6 +867,10 @@ func _mats() -> void:
 
 # الليل والسما للبنايات والماي
 func light(night: float, sky: Color, wet: float) -> void:
+	if pool_mat != null:
+		pool_mat.set_shader_parameter("night", night)
+		for n in pool_nodes:
+			n.visible = night > 0.05
 	for m in [solid, tinted]:
 		m.set_shader_parameter("night", night)
 		m.set_shader_parameter("sky_c", sky)
@@ -1059,6 +1065,29 @@ func _lamps() -> void:
 		w[key] = [a, b]
 	for q in lamp_at:
 		q[0] = w[q[0]]
+	_pools(g)
+
+
+# ضوا العمود عالگاع بالليل
+func _pools(g: Dictionary) -> void:
+	var s := Shader.new()
+	s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\nuniform float night = 0.0;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) * night * smoothstep(150.0, 90.0, length(VERTEX)); ALBEDO = vec3(1.0, 0.74, 0.42) * a * 0.42; }"
+	pool_mat = ShaderMaterial.new()
+	pool_mat.shader = s
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(17.0, 17.0)
+	pm.material = pool_mat
+	for key in g:
+		var b := PackedFloat32Array()
+		var o: PackedFloat32Array = g[key]
+		for i in o.size() / 12:
+			# الراس مال العمود فوگ الشارع
+			var x: float = o[i * 12 + 3] + o[i * 12 + 2] * 1.6
+			var z: float = o[i * 12 + 11] + o[i * 12] * 1.6
+			_row(b, x, land_y(x, z) + 0.24, z, 0.0, 1.0)
+		var m: MultiMeshInstance3D = _multi_list(pm, b, b.size() / 12, false)
+		m.visible = false
+		pool_nodes.append(m)
 
 
 # مكان يد الأسلاك على العمود
@@ -1117,6 +1146,8 @@ func ranges(far: float, det: float) -> void:
 		n.visibility_range_end = far * 1.35 + 160.0
 	for n in cell_nodes:
 		n.visibility_range_end = far * 1.5 + 200.0
+	for n in pool_nodes:
+		n.visibility_range_end = 330.0
 	for n in line_nodes:
 		n.visibility_range_end = det * 0.5 + 210.0
 

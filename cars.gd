@@ -5,7 +5,7 @@ const Buf = preload("res://meshbuf.gd")
 const M3d = preload("res://m3d.gd")
 const Human = preload("res://human.gd")
 const COLORS := ["8e1220", "0e2742", "d9a21a", "17432f", "c9ced2", "f1efe8", "15181b", "6a4a2c", "31566e"]
-const KINDS := ["sedan", "pickup", "roadster", "classic", "royal", "sport"]
+const KINDS := ["sedan", "pickup", "roadster", "classic", "royal", "sport", "suv"]
 # art ملف المجسم، seat مكان حوض السايق، pas مكان الراكب، l نص الطول و w نص العرض، top السقف، deck مكان السبويلر
 const DATA := {
 	"sedan": {"n": "الرافد", "t": "صالون", "v": 12, "mx": 175.0, "acc": 5.2, "art": "sedan", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "deck": [1.02, -2.1], "side": 1.75},
@@ -14,6 +14,7 @@ const DATA := {
 	"classic": {"n": "تحفة", "t": "كلاسيك ستينات", "v": 38, "mx": 195.0, "acc": 6.0, "art": "gt", "floor": 0.22, "rec": -0.25, "seat": [0.31, 0.53, -0.45], "back": [-0.31, 0.53, -0.45], "l": 2.35, "w": 0.87, "top": 0.95, "deck": [0.80, -2.05], "side": 1.6, "open": true},
 	"royal": {"n": "الملكية", "t": "صالون فخم", "v": 62, "mx": 215.0, "acc": 6.4, "art": "saloon", "floor": 0.27, "rec": -0.14, "seat": [0.40, 0.72, 0.08], "back": [-0.44, 0.72, -1.30], "l": 2.75, "w": 1.08, "top": 1.64, "deck": [1.16, -2.5], "side": 1.9, "off": -0.14},
 	"sport": {"n": "شهاب", "t": "سوبر سبورت", "v": 95, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
+	"suv": {"n": "الحصان", "t": "جيب عالي", "v": 48, "mx": 185.0, "acc": 5.6, "art": "suv", "floor": 0.48, "rec": -0.1, "seat": [0.42, 0.88, -0.20], "back": [-0.42, 0.88, -0.95], "l": 2.56, "w": 1.08, "top": 1.86, "side": 1.85, "off": -0.16},
 	"bike": {"n": "بايسكل", "t": "بلا بانزين", "v": 0.35, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
 	"scooter": {"n": "زاجل", "t": "سكوتر", "v": 2.5, "mx": 95.0, "acc": 3.6, "art": "scooter", "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
 	"chopper": {"n": "الصقر", "t": "چوپر", "v": 8, "mx": 165.0, "acc": 6.0, "art": "chopper", "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
@@ -25,7 +26,7 @@ const DATA := {
 }
 const TWO := ["bike", "scooter", "chopper", "tour", "race"]
 # الزحمة: نوع ولون لكل سيارة، وبالترتيب حتى الجودة الخفيفة تاخذ الأول
-const TRAFFIC := [["taxi", ""], ["sedan", "c9ced2"], ["pickup", "8a7b5e"], ["sedan", "15181b"], ["taxi", ""], ["royal", "0e2742"], ["tipper", ""], ["sedan", "8e1220"], ["pickup", "f1efe8"], ["classic", "17432f"], ["taxi", ""], ["semi", ""], ["sedan", "f1efe8"], ["roadster", "15181b"]]
+const TRAFFIC := [["taxi", ""], ["sedan", "c9ced2"], ["pickup", "8a7b5e"], ["sedan", "15181b"], ["taxi", ""], ["royal", "0e2742"], ["tipper", ""], ["sedan", "8e1220"], ["suv", "15181b"], ["pickup", "f1efe8"], ["classic", "17432f"], ["taxi", ""], ["semi", ""], ["sedan", "f1efe8"], ["roadster", "15181b"]]
 
 const CAR_SHADER := "
 shader_type spatial;
@@ -668,9 +669,9 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 # غطا الصندوق الي ورا: [بداية الغطا z، ارتفاعه، نص العرض، نهاية السيارة]
 const LID := {"sedan": [-1.52, 1.12, 0.70, -2.5], "taxi": [-1.52, 1.12, 0.70, -2.5], "roadster": [-1.25, 0.79, 0.56, -2.2], "classic": [-1.3, 0.79, 0.56, -2.34], "royal": [-1.95, 1.17, 0.74, -2.9], "sport": [-1.3, 0.97, 0.62, -2.25]}
 # سيارة مكشوفة من ورا: الصناديق تنحط على الگاع مالتها [z، ارتفاع، نص العرض، نص الطول]
-const BED := {"pickup": [-2.35, 0.99, 0.62, 0.62], "tipper": [-1.2, 1.5, 0.8, 1.4], "semi": [-2.75, 1.12, 0.5, 0.6]}
+const BED := {"suv": [-0.55, 1.92, 0.48, 0.5], "pickup": [-2.72, 0.47, 0.66, 0.42], "tipper": [-1.2, 1.5, 0.8, 1.4], "semi": [-2.75, 1.12, 0.5, 0.6]}
 # لمبة شغل التكسي على البنيد: [ارتفاع، z]
-const HOOD := {"sedan": [0.93, 1.55], "taxi": [0.93, 1.55], "pickup": [1.17, 1.6], "roadster": [0.79, 1.4], "classic": [0.78, 1.45], "royal": [1.12, 1.75], "sport": [0.70, 1.45], "tipper": [3.04, 3.4], "semi": [1.73, 3.0]}
+const HOOD := {"suv": [1.07, 1.6], "sedan": [0.93, 1.55], "taxi": [0.93, 1.55], "pickup": [1.17, 1.6], "roadster": [0.79, 1.4], "classic": [0.78, 1.45], "royal": [1.12, 1.75], "sport": [0.70, 1.45], "tipper": [3.04, 3.4], "semi": [1.73, 3.0]}
 const BOXC := ["c98d4f", "2b6c8f", "e0b070", "b5402f", "3f7f57", "a8743c", "8a4fd0", "e9d3a4", "d08a35"]
 
 
