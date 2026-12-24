@@ -11,7 +11,13 @@ func _initialize() -> void:
 
 
 func sec(t: float) -> void:
-	await create_timer(t).timeout
+	if g == null or not g.ready_ok:
+		await create_timer(t).timeout
+		return
+	# وقت اللعبة نفسه: الفحص بطيء واللعبة تمشي على كيفها
+	var to: float = g.tm + t
+	while g.tm < to:
+		await process_frame
 
 
 func shot(t: String) -> void:
@@ -123,7 +129,7 @@ func _run() -> void:
 	if li >= 0:
 		var b: Vector3 = g.posts._base(li)
 		var rr: Array = road(Vector2(b.x, b.z))
-		var o: Vector2 = Vector2(b.x, b.z) - rr[1] * 14.0
+		var o: Vector2 = Vector2(b.x, b.z) - rr[1] * 8.0
 		put(o - rr[1] * 6.0, atan2(rr[1].x, rr[1].y))
 		g.in_car = true
 		g.car_x = o.x

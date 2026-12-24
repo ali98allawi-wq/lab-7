@@ -3,7 +3,7 @@ from scipy import ndimage as nd
 import plan
 from plan import P as PP
 from net import S,PX0
-g=pickle.load(open('g.pkl','rb'));w1=pickle.load(open('w1.pkl','rb'));kit=pickle.load(open('kit.pkl','rb'));z=np.load('sd.npz')
+g=pickle.load(open("g0.pkl",'rb'));w1=pickle.load(open('w1.pkl','rb'));kit=pickle.load(open('kit.pkl','rb'));z=np.load('sd.npz')
 E,G,D,GX0,GZ0=g['E'],g['G'],g['D'],g['X0'],g['Z0'];ox,oz,R=float(z['ox']),float(z['oz']),float(z['R'])
 def gy(x,zz):return float(nd.map_coordinates(G,[[(zz-GZ0)/D],[(x-GX0)/D]],order=1,mode='nearest')[0])
 def SD(n,x,zz):return float(nd.map_coordinates(z[n],[[(zz-oz)/R-.5],[(x-ox)/R-.5]],order=1,mode='nearest')[0])
@@ -68,7 +68,7 @@ for e in order:
                 c_,s_=math.cos(an),math.sin(an);ys=[gy(c0[0]+u*c_+v*s_,c0[1]-u*s_+v*c_) for u in(-K['w']/2,0,K['w']/2) for v in(0,-K['back']/2,-K['back'])]
                 if max(ys)-min(ys)>7 or min(ys)<-1:continue
                 y0=ys[3];base=y0 if max(ys)-min(ys)>.3 else 0.;base=max(base,0.)
-                INST.append(dict(k=k,x=c0[0],z=c0[1],a=an,y=base,ti=rng.randrange(len(K['tints'])),v=rng.randrange(4),lo=min(ys)));mark(*c0,an,K['w'],K['back']);ntow+=k=='a3';last[(id(e),side)]=k
+                INST.append(dict(k=k,x=c0[0],z=c0[1],a=an,y=base,sl=max(ys)-min(ys)>.3,ti=rng.randrange(len(K['tints'])),v=rng.randrange(4),lo=min(ys)));mark(*c0,an,K['w'],K['back']);ntow+=k=='a3';last[(id(e),side)]=k
                 gap=.25 if zn in('core','old') else rng.uniform(.6,2.6) if K['cls']=='house' else rng.uniform(.3,1.6)
                 if zn=='hills':gap=rng.uniform(4,16)
                 if zn=='depot':gap=rng.uniform(5,14)
@@ -76,6 +76,24 @@ for e in order:
             if not done:t+=3
 import collections
 print(len(INST),collections.Counter(i['k'] for i in INST))
+# ---- أرضية مستوية جوّه كل بيت بالجبل، حتى الجبل ما يغطيه
+BD=np.full(G.shape,1e9);BY=np.zeros(G.shape)
+for q in INST:
+    K=kit[q['k']];w,b=K['w']/2+1.5,K['back']+2.;c_,s_=math.cos(q['a']),math.sin(q['a'])
+    if q['y']==0. and q['lo']>-.3 and not q.get('sl'):continue
+    i0,i1=int((q['x']-34-GX0)//D),int((q['x']+34-GX0)//D)+1;j0,j1=int((q['z']-34-GZ0)//D),int((q['z']+34-GZ0)//D)+1
+    I_,J_=np.meshgrid(np.arange(i0,i1+1),np.arange(j0,j1+1));X=GX0+I_*D-q['x'];Zq=GZ0+J_*D-q['z'];u=X*c_-Zq*s_;v=X*s_+Zq*c_
+    du=np.maximum(np.abs(u)-w,0);dv=np.maximum(np.maximum(-b-v,v+.5),0);d_=np.hypot(du,dv)
+    d_=np.where(v>1.2,1e9,d_)
+    B_=BD[j0:j1+1,i0:i1+1];Y_=BY[j0:j1+1,i0:i1+1];m=d_<B_;B_[m]=d_[m];Y_[m]=q['y']-.06
+# الشوارع نفسها ما تتغير
+vv=np.stack(np.meshgrid(GX0+np.arange(G.shape[1])*D,GZ0+np.arange(G.shape[0])*D),2);nr=np.vectorize(lambda x,z:sm('sd',x,z))(vv[...,0],vv[...,1])
+t_=np.clip((BD-5.)/9.,0,1);t_=t_*t_*(3-2*t_);t_=np.where((nr<3.2)&(BD<1e8),1.,t_);ch=(t_<1);print('قطع أرض تعدلت',int(ch.sum()));G[:]=np.where(ch,BY*(1-t_)+G*t_,G)
+g['G']=G;pickle.dump(g,open('g.pkl','wb'))
+bad=0
+for q in INST:
+    K=kit[q['k']];c_,s_=math.cos(q['a']),math.sin(q['a']);ys=[gy(q['x']+u*c_+v*s_,q['z']-u*s_+v*c_) for u in(-K['w']/2,0,K['w']/2) for v in(-K['back']/2,-K['back'])];q['bad']=max(ys)>q['y']+1.;bad+=q['bad']
+INST=[q for q in INST if not q['bad']];print('بيوت مدفونة انشالت',bad)
 # ---- أعمدة، نخل، شجر
 LAMP=[];PALM=[];TREE=[];PINE=[]
 lines=[]

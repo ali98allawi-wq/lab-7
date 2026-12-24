@@ -399,8 +399,9 @@ func pier_at(p: Vector2) -> int:
 
 # مسطبة خشب عايمة ودرج إلها من الرصيف
 func _docks() -> void:
-	var o := Buf.new()
 	for q in docks:
+		# مجسم لكل محطة: مدى الرؤية ينقاس من نصه
+		var o := Buf.new()
 		var e: Vector2 = q["e"]
 		var f: Vector2 = q["o"]
 		var s: Vector2 = q["s"]
@@ -458,10 +459,10 @@ func _docks() -> void:
 			t.rotation.y = atan2(f.x * m, f.y * m)
 			t.visibility_range_end = 70.0
 			root.add_child(t)
-	var mi := MeshInstance3D.new()
-	mi.mesh = o.mesh(mat)
-	root.add_child(mi)
-	cell_nodes.append(mi)
+		var mi := MeshInstance3D.new()
+		mi.mesh = o.mesh(mat)
+		root.add_child(mi)
+		cell_nodes.append(mi)
 
 
 # حافة تنمسك گدام هالنقطة: ارتفاعها ومكان الوگوف فوگها
@@ -1071,7 +1072,7 @@ func _lamps() -> void:
 # ضوا العمود عالگاع بالليل
 func _pools(g: Dictionary) -> void:
 	var s := Shader.new()
-	s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\nuniform float night = 0.0;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) * night * smoothstep(150.0, 90.0, length(VERTEX)); ALBEDO = vec3(1.0, 0.74, 0.42) * a * 0.42; }"
+	s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\nuniform float night = 0.0;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) * night * smoothstep(150.0, 90.0, length(VERTEX)); ALBEDO = vec3(1.0, 0.76, 0.46) * a * 0.62; }"
 	pool_mat = ShaderMaterial.new()
 	pool_mat.shader = s
 	var pm := PlaneMesh.new()

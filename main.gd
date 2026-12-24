@@ -381,6 +381,7 @@ var sea_t: float = 0.0
 # التسلق: فاضي = ما يتسلق
 var climb: Dictionary = {}
 var cam_side: float = 0.0
+var low_k: float = 0.0
 var sea_k: float = 0.0
 var sea_cd: float = 0.0
 var me_vy: float = 0.0
@@ -1679,9 +1680,10 @@ func open_map() -> void:
 			pass)
 		h.name = "sec_" + str(pt[1])
 		h.custom_minimum_size.y = 46
+		h.layout_direction = Control.LAYOUT_DIRECTION_LTR
 		var hl: Label = _label(h, nm, 20, GOLD)
 		hl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
-		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		hl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		hl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		hl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var ar: IconPad = IconPad.new()
@@ -4301,6 +4303,9 @@ func _view(dt: float) -> void:
 	var want: float = 6.8 if bt else 3.3 + cl * 1.12 + absf(rv) * 0.04 if ride else 2.45 + clampf(me_v - 2.0, 0.0, 4.0) * 0.12
 	if by != null:
 		want = 6.4 if cl > 3.0 else 4.2
+	# طايح عالگاع: الكاميرا تبعد وتنزل حتى يبين كامل
+	low_k = lerpf(low_k, 1.0 if life.busy() and not ride else 0.0, minf(1.0, dt * 4.0))
+	want += low_k * 1.5
 	var h: float = 3.1 if bt else 1.15 + float(Cars.DATA[rk].get("top", 1.45)) * 0.72 if ride else 1.72
 	want *= [1.0, 1.5, 0.72 if ride else 0.85, 1.0][cam_kind]
 	if ride:
@@ -4329,7 +4334,7 @@ func _view(dt: float) -> void:
 	if not bt and p.x < City.WX:
 		ey = maxf(ey, city.floor_y(q.x, q.y, cam_y + h) + 0.55)
 	cam.position = Vector3(q.x, ey, q.y)
-	cam.look_at(Vector3(p.x + rt.x + dir.x * 3.0, (1.15 if ride else 0.98) + cam_y - tilt * 0.35, p.y + rt.y + dir.y * 3.0), Vector3.UP)
+	cam.look_at(Vector3(p.x + rt.x + dir.x * 3.0, (1.15 if ride else 0.98 - 0.62 * low_k) + cam_y - tilt * 0.35, p.y + rt.y + dir.y * 3.0), Vector3.UP)
 	# إحساس السرعة
 	cam.fov = lerpf(cam.fov, 60.0 + (clampf(absf(rv) / 60.0, 0.0, 1.0) * 14.0 if ride else 0.0), minf(1.0, dt * 3.0))
 	rain.position = Vector3(p.x + dir.x * 8.0, 13.0 + cam_y, p.y + dir.y * 8.0)
@@ -4388,7 +4393,7 @@ func _sky_update(dt: float) -> void:
 	env.fog_depth_end = cur_far * 7.0
 	env.fog_depth_begin = cur_far * 0.06
 	env.ambient_light_color = Color("7f95d8").lerp(Color("eef4ff"), day)
-	env.ambient_light_energy = lerpf(0.27, 0.5, day)
+	env.ambient_light_energy = lerpf(0.40, 0.5, day)
 	var ld: Vector3 = sd if up > 0.0 else -sd
 	ld.y = maxf(ld.y, 0.25)
 	sun.look_at_from_position(ld * 10.0, Vector3.ZERO, Vector3.UP)
