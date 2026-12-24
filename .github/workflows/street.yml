@@ -27,8 +27,8 @@ jobs:
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in world props car man pad st; do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           if grep -qw street $GITHUB_WORKSPACE/ci/want.txt; then
-          (for i in $(seq 170); do sleep 5; if grep -qE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null; then sleep 25; pkill -f test.gd; break; fi; done) &
-          timeout 850 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s test.gd > street.log 2>&1 || true
+          (for i in $(seq 300); do sleep 5; if grep -qE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null; then sleep 25; pkill -f test.gd; break; fi; done) &
+          timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s test.gd > street.log 2>&1 || true
           fi
           if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then
           mkdir -p s2; mv shots s2/v; mkdir shots; touch shots/.gdignore

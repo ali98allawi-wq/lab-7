@@ -473,17 +473,24 @@ func _camera(dt: float) -> void:
 	side = lerpf(side, want_side, 1.0 - exp(-dt * 4.0))
 	roll = lerpf(roll, tilt, 1.0 - exp(-dt * 4.0))
 	shake = maxf(0.0, shake - dt * (1.1 + shake * 1.8))
-	var b := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - lift, -1.2))
+	var b := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - lift, -1.25))
 	var o: Vector3 = piv + b.x * side
 	var e: Vector3 = o + b.z * dist
 	# ما تدخل بالحايط
-	var tight: bool = false
 	var hit: Dictionary = me._ray(piv, e + b.z * 0.25, 1)
+	var want_l: float = 0.0
 	if not hit.is_empty() and not (hit["collider"] is RigidBody3D):
-		tight = piv.distance_to(hit["position"]) < 2.3
-		e = piv.lerp(e, clampf((piv.distance_to(hit["position"]) - 0.25) / piv.distance_to(e), 0.42, 1.0))
-	# الحايط لازگ وراه: الكاميرا تصعد وتباوع من فوگ بدل ما تدخل بظهره
-	lift = lerpf(lift, 0.42 if tight else 0.0, 1.0 - exp(-dt * (5.0 if tight else 1.2)))
+		var hd: float = piv.distance_to(hit["position"])
+		# الحايط لازگ وراه: ندور أقرب زاوية من فوگ ما بيها شي يسد
+		if hd < 2.2:
+			want_l = 1.0
+			for q in [0.3, 0.55, 0.8, 1.0]:
+				var b2 := Basis(Vector3.UP, cy + PI) * Basis(Vector3.RIGHT, maxf(cp - q, -1.25))
+				if me._ray(piv, piv + b2.x * side + b2.z * (dist + 0.25), 1).is_empty():
+					want_l = q
+					break
+		e = piv.lerp(e, clampf((hd - 0.22) / piv.distance_to(e), 0.10, 1.0))
+	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
 	e.y = maxf(e.y, _low(e) + 0.25)
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
