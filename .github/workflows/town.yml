@@ -27,7 +27,7 @@ jobs:
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           T=test.gd; grep -qw look $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
-          (for i in $(seq 300); do sleep 5; if grep -qE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null; then sleep 25; pkill -f '\-s (test|look).gd'; break; fi; done) &
+          (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ]; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
           timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi
           if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then

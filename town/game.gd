@@ -1118,6 +1118,8 @@ func _drive_on() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if not ready_ok:
+		return
 	life.physics(dt)
 	if car == null or not car.on:
 		return
