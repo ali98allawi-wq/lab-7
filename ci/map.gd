@@ -26,7 +26,7 @@ func _run() -> void:
 	g.set_process(false)
 	g.set_physics_process(false)
 	g.env.fog_enabled = false
-	g.env.ambient_light_energy = 0.62
+	g.env.ambient_light_energy = 0.42
 	for n in g.city.detail_nodes + g.city.cell_nodes:
 		n.visibility_range_end = 0.0
 	g.sky.visible = false
@@ -36,7 +36,8 @@ func _run() -> void:
 	g.sun.shadow_enabled = true
 	g.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	g.sun.directional_shadow_max_distance = 460.0
-	g.sun.light_energy = 0.85
+	g.sun.light_energy = 0.46
+	g.sun.light_specular = 0.0
 	g.sun.look_at_from_position(Vector3(-6, 11, -5), Vector3.ZERO, Vector3.UP)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
 	g.sv.msaa_3d = Viewport.MSAA_4X

@@ -17,6 +17,18 @@ Human base meshes and seated animation: Quaternius (quaternius.com), CC0 1.0
 Characters and motion capture animations: Microsoft Rocketbox Avatar Library
 https://github.com/microsoft/Microsoft-Rocketbox (simplified and converted)
 
+Footsteps: Fantozzi and Kenney, CC0 1.0
+
+Sounds from freesound.org, CC0 1.0, cut and mixed: unfa, Dave Welsh, Cornwallis89
+(recorded by Aaron Port), supersnd, qubodup, be_a_hero_not_a_patriot, mickyman5000,
+AlexanderChe, AndrewAlexander, cabled_mess, GiocoSound, florianreichelt, brandondelehoy,
+16GPanskasSoun_David, Defelozedd94, FreeCarSoundsGaming, NachtmahrTV, SpeedyVelcro,
+adamdavidsmith, BlondPanda, Emulius, audible-edge, Khensi, zeerat, SoundDesignForYou,
+soundofsong, kyles
+
+Two radio tracks from Pixabay (Pixabay Content License): "Middle East Ramadan" by
+BFCMusic and "Sad" by AtlasAudio. The other radio and menu music was composed for this game.
+
 MIT License
 
 Copyright (c) 2020 Microsoft

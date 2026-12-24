@@ -48,7 +48,8 @@ func _ready() -> void:
 		foot_l.size = Vector2(222, 56)
 		foot_l.clip_text = true
 		var x: Button = game._mini(foot, "bin", "map_clear")
-		x.position = Vector2(280, 8)
+		x.size = Vector2(42, 42)
+		x.position = Vector2(280, 7)
 		x.pressed.connect(func() -> void:
 			game.nav.clear()
 			refresh())
@@ -161,6 +162,9 @@ func _aim(m: Dictionary) -> void:
 
 
 func tap(p: Vector2) -> void:
+	# شريط الوجهة والسلة مو من الخريطة
+	if foot != null and foot.visible and Rect2(foot.position, foot.size).has_point(p):
+		return
 	var best: Dictionary = {}
 	var bd: float = 30.0
 	for m in marks:

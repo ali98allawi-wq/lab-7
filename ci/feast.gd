@@ -264,8 +264,8 @@ func _run() -> void:
 	g.bag = {"water": 3, "chips": 4, "band": 2, "tools": 1, "dates": 2, "cola": 1}
 	g.kit.cans = 2
 	await foot(1412.0, 849.0, PI / 2.0)
-	g.car_x = 1416.0
-	g.car_z = 848.0
+	g.car_x = 1417.0
+	g.car_z = 846.0
 	g.car_h = 0.4
 	g.life.blood = 40.0
 	g.my_car()["f"] = 0.4
@@ -293,9 +293,9 @@ func _run() -> void:
 	check(Rect2(0, 0, 836, 720).has_point(me) and Rect2(0, 0, 836, 720).has_point(cr), "both on screen %s %s" % [me, cr])
 	await finger(wp, true)
 	await drag(wp + Vector2(-60, 0), Vector2(-60, 0))
-	await drag(cr, Vector2(-60, 0))
+	await drag(cr + Vector2(-60, 0), Vector2(-60, 0))
 	await shot("bag_wrong")
-	check(dr.over(cr) == -1 or cr.distance_to(me) < 105.0, "water on the car is wrong")
+	check(dr.over(cr + Vector2(-60, 0)) == -1 or cr.distance_to(me) < 105.0, "water on the car is wrong")
 	await drag(me, Vector2(-60, 0))
 	await shot("bag_right")
 	await finger(me, false)

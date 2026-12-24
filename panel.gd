@@ -309,6 +309,7 @@ func bag() -> void:
 		var c: Label = game._label(b, str(q[3]), 19, Color.WHITE)
 		c.add_theme_color_override("font_outline_color", Color("0b2229"))
 		c.add_theme_constant_override("outline_size", 8)
+		b.layout_direction = Control.LAYOUT_DIRECTION_LTR
 		c.position = Vector2(8, 2)
 		c.size = Vector2(34, 28)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE

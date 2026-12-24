@@ -22,6 +22,8 @@ var folk: Array = []
 var todo: Array = []
 var chk: float = 0.0
 var live: bool = false
+# ضوين دافيين بالليل
+var lamps: Array = []
 var q0: int = -1
 
 
@@ -163,6 +165,26 @@ func _deco() -> void:
 	add_child(li)
 
 
+func _night() -> void:
+	var want: bool = live and game.quality > 0 and game.dark > 0.25
+	if want and lamps.is_empty():
+		for x in [-13.0, 13.0]:
+			var o := OmniLight3D.new()
+			o.position = Vector3(x, 8.5, 17.0)
+			o.omni_range = 26.0
+			o.omni_attenuation = 0.9
+			o.light_color = Color("ffd9a0")
+			o.light_specular = 0.0
+			add_child(o)
+			lamps.append(o)
+	elif not want and not lamps.is_empty():
+		for o in lamps:
+			o.queue_free()
+		lamps = []
+	for o in lamps:
+		o.light_energy = 1.5 * game.dark
+
+
 func _solid(x: float, z: float, r: float) -> void:
 	game.city.pole(o0.x + x, o0.z + z, r)
 
@@ -264,6 +286,7 @@ func _process(dt: float) -> void:
 			q0 = game.quality
 			if live:
 				_fill()
+		_night()
 	# شخص بكل إطار حتى ما تتعلگ اللعبة
 	if not todo.is_empty():
 		_spawn(todo.pop_front())

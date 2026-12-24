@@ -3580,7 +3580,7 @@ func _walk(dt: float) -> void:
 		me_lean = lerpf(me_lean, 0.0, minf(1.0, dt * 8.0))
 	if me_node.hop_t >= 0.0:
 		# بالهوا: القفزة لگدام تحافظ على سرعتها، والقفزة بالمكان ما تمشي
-		want = maxf(me_v, 5.2) if me_node.hop_run and me_node.hop_t > 0.05 else (me_v if me_node.hop_run else 0.0)
+		want = maxf(me_v, 5.2) if me_node.hop_run and me_node.hop_t > 0.05 else (me_v if me_node.hop_run else (2.4 if l > 0.3 else 0.0))
 		still = 0.0
 	me_v = move_toward(me_v, want, dt * (7.5 if want > me_v else 13.0))
 	if me_v > 0.08:
