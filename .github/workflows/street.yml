@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: w
-        run: grep -qE "street|apk" ci/want.txt && echo go=1 >> $GITHUB_OUTPUT; echo "w=$(cat ci/want.txt)" >> $GITHUB_OUTPUT
+        run: grep -qE "street" ci/want.txt && echo go=1 >> $GITHUB_OUTPUT; echo "w=$(cat ci/want.txt)" >> $GITHUB_OUTPUT
       - uses: actions/setup-java@v4
         if: contains(steps.w.outputs.w, 'apk')
         with: { distribution: temurin, java-version: 17 }
