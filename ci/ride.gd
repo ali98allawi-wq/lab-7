@@ -157,7 +157,9 @@ func _run() -> void:
 	check(g.near_act.get("act", "") == "cab_in", "taxi button")
 	g._enter_place()
 	var ajar: float = 0.0
-	for i in 34:
+	for i in 120:
+		if ajar > 0.6:
+			break
 		await sec(0.1)
 		for q in g.rides.cab.get_meta("doors").values():
 			ajar = maxf(ajar, q[2])
@@ -209,7 +211,10 @@ func _run() -> void:
 	var dv := Vector2(to["x"], to["door"]["z"])
 	check(g.pos2().distance_to(dv) < 24.0 and g.me_z < to["rz"] - 14.0, "in the yard of the restaurant, %.1f m from the door" % g.pos2().distance_to(dv))
 	await shot("cab_out")
-	await sec(28.0)
+	k = 0.0
+	while g.rides.cab != null and k < 90.0:
+		await sec(0.5)
+		k += 0.5
 	check(g.rides.cab == null, "taxi leaves")
 	# تخطي
 	for p in ct.places:

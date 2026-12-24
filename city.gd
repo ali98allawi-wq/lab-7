@@ -497,7 +497,7 @@ func fence_at(x: float, z: float, h: float, y: float) -> float:
 func ledge(x: float, z: float, h: float, y: float) -> Dictionary:
 	var dx: float = sin(h)
 	var dz: float = cos(h)
-	for far in [0.55, 0.85, 1.15]:
+	for far in [0.42, 0.52, 0.62, 0.72, 0.82, 0.92, 1.02, 1.12, 1.22]:
 		var px: float = x + dx * far
 		var pz: float = z + dz * far
 		var l: Variant = obb_h.get(floori(px / HASH) * 4096 + floori(pz / HASH))
@@ -520,7 +520,7 @@ func ledge(x: float, z: float, h: float, y: float) -> Dictionary:
 			continue
 		var ph: float = float(fence.get(best / 8, 0.0))
 		var t: float = obb[best + 7] + ph
-		if t < y + 0.75 or t > y + (4.95 if ph == 0.0 else 5.5):
+		if t < y + 0.5 or t > y + (4.95 if ph == 0.0 else 5.5):
 			return {}
 		# نواجه الوجه الأقرب من الصندوق
 		var c: float = obb[best + 4]
@@ -1322,7 +1322,9 @@ func _place(o: Buf, p: Dictionary) -> void:
 				o.box(x + q[0], 0, b + 80, 0.25, 2.2, 0.25, "dfe9ea")
 				o.box(x + q[0], 2.0, b + 80, 1.3, 0.3, 0.3, q[1])
 				o.cyl(x + q[0], 0.1, b + 79.2, 0.45, 0.45, 1.1, 10, q[1])
-			add_prop(i, j, x + 9.1, b + 78.7, x + 15.7, b + 80.5)
+			add_box(x + 10, b + 80, 0.8, 0.6, 0.0, 0.0, 2.1)
+			for q in [12.6, 15.0]:
+				add_box(x + q, b + 79.5, 0.45, 0.8, 0.0, 0.0, 1.2)
 			for q in 4:
 				o.cyl(x - 11, 0.1, b + 76 + q * 1.3, 0.4, 0.4, 0.9, 8, SHOP[q])
 				pole(x - 11, b + 76 + q * 1.3, 0.42)
@@ -1374,13 +1376,13 @@ func _place(o: Buf, p: Dictionary) -> void:
 				o.cyl(x + q, 0.1, b + 54, 0.12, 0.12, 2.6, 6, "8a5430")
 				o.cyl(x + q, 0.1, b + 54, 1.3, 1.3, 0.8, 10, "ffffff")
 				o.cyl(x + q, 2.6, b + 54, 2.4, 0, 1.0, 8, "e8432e")
-				add_prop(i, j, x + q - 1.3, b + 52.7, x + q + 1.3, b + 55.3)
+				add_box(x + q, b + 54, 1.15, 1.15, 0.0, 0.0, 0.9)
 			sg = Vector3(x, 9.6, b + 47)
 		"market":
 			_shell(o, p, 48, 26, 6.2, 5.0, "ffffff", "d6dde0", true)
 			for q in 6:
 				o.box(x + 27 + q * 1.2, 0.3, b + 49, 0.8, 0.8, 1.5, "9fb2b8")
-				add_prop(i, j, x + 26.6 + q * 1.2, b + 48.2, x + 27.4 + q * 1.2, b + 49.8)
+				add_box(x + 27 + q * 1.2, b + 49, 0.4, 0.75, 0.0, 0.0, 1.1)
 			sg = Vector3(x, 9.8, b + 47)
 		"hotel":
 			_shell(o, p, 44, 24, 6.2, 5.0, "f6ecd8", "d8c6a2", true)

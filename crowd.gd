@@ -237,6 +237,11 @@ func _walkers() -> Array:
 	var out: Array = []
 	if not game.in_car and game.mode == "play":
 		out.append(Vector2(game.me_x, game.me_z))
+		if game.me_node.rag != null:
+			# نايم بالشارع: يلفون حول راسه ورجليه هم
+			var rg: RefCounted = game.me_node.rag
+			for i in [2, 11, 14]:
+				out.append(Vector2(rg.p[i].x + rg.base.x, rg.p[i].z + rg.base.z))
 	for id in game.net.players:
 		var s: PackedFloat32Array = game.net.players[id]["s"]
 		if s.size() >= 20 and s[3] < 0.5 and s[19] < 1.0:

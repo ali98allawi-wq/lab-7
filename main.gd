@@ -383,6 +383,8 @@ var sea_t: float = 0.0
 # التسلق: فاضي = ما يتسلق
 var climb: Dictionary = {}
 var vault: bool = false
+# لحظة وگوف فوگ الجدار بعد التسلق
+var perch: float = 0.0
 var cam_side: float = 0.0
 var low_k: float = 0.0
 var sea_k: float = 0.0
@@ -665,6 +667,7 @@ func _build() -> void:
 	cam_h = heading()
 	Human.wall = _hit
 	Human.Ragdoll.ground = ground_y
+	Human.Ragdoll.folk = _folk
 	park.setup()
 	set_quality(quality)
 	M3d.let_go()
@@ -2407,7 +2410,7 @@ func _hop() -> void:
 		me_vy = sqrt(2.0 * 9.8 * (fn + 0.32))
 		me_v = maxf(me_v, 2.8)
 		vault = true
-	elif me_v > 1.2 and _grab_edge():
+	elif (me_v > 1.2 or joy.length() > 0.3) and _grab_edge():
 		sounds.hit("jump")
 		return
 	me_node.hop(me_v > 2.6)
@@ -3774,7 +3777,7 @@ func _walk(dt: float) -> void:
 		want = maxf(me_v, 5.2) if me_node.hop_run and me_node.hop_t > 0.05 else (me_v if me_node.hop_run else (2.4 if l > 0.3 else 0.0))
 		still = 0.0
 	# بالقفزة: إذا وصل لحافة يمسكها
-	if me_node.hop_t > 0.08 and l > 0.3 and me_v > 1.0 and _grab_edge():
+	if (me_node.hop_t > 0.08 or me_y > 0.3 and not vault) and l > 0.3 and _grab_edge():
 		return
 	# فوگ السيارة يمشي على كيفه حتى ما يطفر من الجهة الثانية
 	if vault:
@@ -3788,6 +3791,9 @@ func _walk(dt: float) -> void:
 		var ah: float = city.floor_y(me_x + sin(me_h) * 0.7, me_z + cos(me_h) * 0.7, me_abs()) - me_g
 		if ah > 0.1:
 			want *= clampf(1.15 - ah * 0.9, 0.35, 1.0)
+	if perch > 0.0:
+		perch -= dt
+		want = 0.0
 	me_v = move_toward(me_v, want, dt * (7.5 if want > me_v else 13.0))
 	if me_v > 0.08:
 		me_x += sin(me_h) * me_v * dt
@@ -3932,7 +3938,12 @@ func _land(h: float) -> void:
 	if h < 0.25:
 		return
 	sounds.hit("land")
-	if h < 1.9 or life.busy():
+	if h < 3.35 or life.busy():
+		if h > 0.7 and not life.busy():
+			# نزلة من جدار: يمتصها بركبه ويكمل
+			hopping = false
+			me_node.hop_run = false
+			me_node.hop_t = me_node.DIP + me_node.air_t()
 		return
 	var d := Vector3(sin(me_h), 0, cos(me_h)) * clampf(me_v * 0.8, 1.2, 4.0)
 	sounds.hit("hit", 1.35)
@@ -4008,7 +4019,8 @@ func _climb_step(dt: float) -> bool:
 		climb = {}
 		me_node.hang = 0.0
 		me_node.pull = 0.0
-		me_v = 1.2
+		me_v = 0.0
+		perch = 0.32
 	return true
 
 
@@ -4081,6 +4093,19 @@ func _people_near() -> Array:
 
 
 const BODY := 0.64
+
+
+# الناس القريبين من جسم طايح، بدون صاحب الجسم نفسه
+func _folk(at: Vector3) -> Array:
+	var out: Array = []
+	var l: Array = _people_near()
+	if not in_car and not life.busy():
+		l.append([me_x, me_z])
+	for q in l:
+		var n: float = Vector2(float(q[0]) - at.x, float(q[1]) - at.z).length()
+		if n > 0.3 and n < 3.0:
+			out.append([q[0], q[1]])
+	return out
 
 
 func _push_people() -> void:

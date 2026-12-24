@@ -177,14 +177,14 @@ func _run() -> void:
 		low = 9.0
 		for i in 160:
 			await process_frame
-			low = minf(low, Vector2(sm["x"] - g.me_x, sm["z"] + sm["oz"] - g.me_z).length())
+			low = minf(low, Vector2(sm["x"] - g.me_x, sm["z"] - g.me_z).length())
 			if i == 60:
 				await shot("walker")
 		check(low > 0.45, "walker goes around me %.2f, walked %.1f" % [low, absf(sm["x"] - x0)])
 		g.me_x = sm["x"]
-		g.me_z = sm["z"] + sm["oz"]
+		g.me_z = sm["z"]
 		await sec(0.4)
-		check(Vector2(sm["x"] - g.me_x, sm["z"] + sm["oz"] - g.me_z).length() > 0.45, "I cannot stand inside him")
+		check(Vector2(sm["x"] - g.me_x, sm["z"] - g.me_z).length() > 0.45, "I cannot stand inside him")
 	# البانزين: سيارة تمشي 4 كم تصرف العُشر
 	var c: Dictionary = g.my_car()
 	c["f"] = 1.0

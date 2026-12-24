@@ -1,4 +1,5 @@
 extends SceneTree
+const CITY = preload("res://city.gd")
 # مقارنة ثقل النسخ: عدد أوامر الرسم والمثلثات والذاكرة بنفس الأماكن وبكل جودة
 
 var g: Node
@@ -33,7 +34,7 @@ func _run() -> void:
 			show = p
 	for q in 3:
 		g.set_quality(q)
-		for s in [["street", home["x"] + 60.0, home["rz"] + 3.4, PI / 2.0, true], ["center", home["x"] - 60.0, home["rz"] - 3.4, -PI / 2.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", g.city.MOSQUE.x, g.city.MOSQUE.y + 26.0, PI, false], ["hill", 1850.0, 400.0, 0.0, false]]:
+		for s in [["street", home["x"] + 60.0, home["rz"] + 3.4, PI / 2.0, true], ["center", home["x"] - 60.0, home["rz"] - 3.4, -PI / 2.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", CITY.MOSQUE.x, CITY.MOSQUE.y + 26.0, PI, false], ["hill", 1850.0, 400.0, 0.0, false]]:
 			if g.get("feast") != null:
 				# أثقل حالة: الكل يهوس
 				g.music.on = s[0] == "mosque"

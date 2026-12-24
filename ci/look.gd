@@ -1,4 +1,5 @@
 extends SceneTree
+const CITY = preload("res://city.gd")
 # صور المدينة الجديدة: من فوگ، من الشارع، وبالحركة
 
 var g: Node
@@ -104,7 +105,7 @@ func _run() -> void:
 		await stand(Vector2(q["e"]) - Vector2(q["o"]) * 6.0, atan2(q["o"].x, q["o"].y), "dock%d" % i)
 	for p in g.city.places:
 		await stand(Vector2(p["x"] + 6.0, p["rz"] - 6.5), PI, "p_" + str(p["id"]))
-	await stand(Vector2(g.city.MOSQUE.x, g.city.MOSQUE.y + 30.0), PI, "mosque")
+	await stand(Vector2(CITY.MOSQUE.x, CITY.MOSQUE.y + 30.0), PI, "mosque")
 	# الخريطة
 	g.open_map()
 	await sec(0.8)

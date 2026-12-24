@@ -669,7 +669,8 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 # غطا الصندوق الي ورا: [بداية الغطا z، ارتفاعه، نص العرض، نهاية السيارة]
 const LID := {"sedan": [-1.52, 1.12, 0.70, -2.5], "taxi": [-1.52, 1.12, 0.70, -2.5], "roadster": [-1.25, 0.79, 0.56, -2.2], "classic": [-1.3, 0.79, 0.56, -2.34], "royal": [-1.95, 1.17, 0.74, -2.9], "sport": [-1.3, 0.97, 0.62, -2.25]}
 # سيارة مكشوفة من ورا: الصناديق تنحط على الگاع مالتها [z، ارتفاع، نص العرض، نص الطول]
-const BED := {"suv": [-0.55, 1.92, 0.48, 0.5], "pickup": [-2.72, 0.47, 0.66, 0.42], "tipper": [-1.2, 1.5, 0.8, 1.4], "semi": [-2.75, 1.12, 0.5, 0.6]}
+const HATCH := {"suv": [-2.38, 1.83, 1.10]}
+const BED := {"suv": [-2.06, 0.80, 0.62, 0.42], "pickup": [-2.72, 0.47, 0.66, 0.42], "tipper": [-1.2, 1.5, 0.8, 1.4], "semi": [-2.75, 1.12, 0.5, 0.6]}
 # لمبة شغل التكسي على البنيد: [ارتفاع، z]
 const HOOD := {"suv": [1.07, 1.6], "sedan": [0.93, 1.55], "taxi": [0.93, 1.55], "pickup": [1.17, 1.6], "roadster": [0.79, 1.4], "classic": [0.78, 1.45], "royal": [1.12, 1.75], "sport": [0.70, 1.45], "tipper": [3.04, 3.4], "semi": [1.73, 3.0]}
 const BOXC := ["c98d4f", "2b6c8f", "e0b070", "b5402f", "3f7f57", "a8743c", "8a4fd0", "e9d3a4", "d08a35"]
@@ -722,6 +723,21 @@ func _trunk(g: Node3D, kind: String, sd: int) -> void:
 		hx = e[2]
 		hz = e[3]
 		top = 0.6
+		if HATCH.has(kind):
+			_split(g, kind, HATCH[kind])
+			# المكان من جوّه لما ينفتح الباب الوراني
+			var u := Buf.new()
+			var k := Color("1b1e21")
+			var p := Vector3(-0.68, 0.79, -2.34)
+			var q := Vector3(0.68, 1.76, -1.15)
+			u.quad(Vector3(p.x, p.y, q.z), Vector3(q.x, p.y, q.z), Vector3(q.x, p.y, -2.52), Vector3(p.x, p.y, -2.52), k)
+			u.quad(Vector3(p.x, q.y, p.z), Vector3(q.x, q.y, p.z), Vector3(q.x, q.y, q.z), Vector3(p.x, q.y, q.z), k)
+			u.quad(Vector3(q.x, p.y, q.z), Vector3(p.x, p.y, q.z), Vector3(p.x, q.y, q.z), Vector3(q.x, q.y, q.z), k)
+			u.quad(Vector3(p.x, p.y, q.z), Vector3(p.x, p.y, -2.5), Vector3(p.x, q.y, p.z), Vector3(p.x, q.y, q.z), k)
+			u.quad(Vector3(q.x, p.y, -2.5), Vector3(q.x, p.y, q.z), Vector3(q.x, q.y, q.z), Vector3(q.x, q.y, p.z), k)
+			var ui := MeshInstance3D.new()
+			ui.mesh = u.mesh(mat)
+			hull.add_child(ui)
 	else:
 		var l: Array = LID[kind]
 		var hy: float = l[1]
@@ -773,17 +789,21 @@ func _split(g: Node3D, kind: String, l: Array) -> void:
 		for s in m0.get_surface_count():
 			var a: Array = m0.surface_get_arrays(s)
 			var nm: String = m0.surface_get_name(s)
-			if nm == "b":
+			if nm == "b" or HATCH.has(kind):
 				var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 				var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 				var i0 := PackedInt32Array()
 				var i1 := PackedInt32Array()
 				var zf: float = float(l[0]) - t.origin.z
 				var ylow: float = float(l[1]) - 0.17 - t.origin.y
+				var hh: bool = HATCH.has(kind)
 				for k in range(0, ix.size(), 3):
 					var p: Vector3 = v[ix[k]]
 					var up: bool = false
-					if p.z < zf + 0.3 and p.y > ylow - 0.2:
+					if hh:
+						var h3: Vector3 = (p + v[ix[k + 1]] + v[ix[k + 2]]) / 3.0
+						up = h3.z < zf + 0.08 and h3.y > float(l[2]) - t.origin.y
+					elif p.z < zf + 0.3 and p.y > ylow - 0.2:
 						var p1: Vector3 = v[ix[k + 1]]
 						var p2: Vector3 = v[ix[k + 2]]
 						var c: Vector3 = (p + p1 + p2) / 3.0
@@ -796,6 +816,7 @@ func _split(g: Node3D, kind: String, l: Array) -> void:
 					var b: Array = a.duplicate()
 					b[Mesh.ARRAY_INDEX] = i1
 					lid.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+					lid.surface_set_name(lid.get_surface_count() - 1, nm)
 				a[Mesh.ARRAY_INDEX] = i0
 			body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 			body.surface_set_name(body.get_surface_count() - 1, nm)
@@ -810,10 +831,11 @@ func _split(g: Node3D, kind: String, l: Array) -> void:
 	hull.add_child(n)
 	var li := MeshInstance3D.new()
 	li.mesh = r[1]
-	li.material_override = g.get_meta("mat")
+	for w in r[1].get_surface_count():
+		li.set_surface_override_material(w, g.get_meta("glass" if r[1].surface_get_name(w) == "g" else "mat"))
 	li.transform = Transform3D(Basis.IDENTITY, -hinge) * part.transform * mi.transform
 	n.add_child(li)
-	g.get_meta("doors")["Trunk"] = [n, deg_to_rad(66.0), 0.0, 0.0, Vector3.RIGHT, Quaternion.IDENTITY, Vector3.ZERO]
+	g.get_meta("doors")["Trunk"] = [n, deg_to_rad(84.0 if HATCH.has(kind) else 66.0), 0.0, 0.0, Vector3.RIGHT, Quaternion.IDENTITY, Vector3.ZERO]
 
 
 static func plate_of(c: Dictionary) -> String:

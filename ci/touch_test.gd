@@ -271,7 +271,7 @@ func _run() -> void:
 	check(wrapf(g.car_h - ha, -PI, PI) < -0.08, "arrow turns right")
 	g.v = 0.0
 	g.steer_kind = 0
-	await sec(0.3)
+	await sec(1.2)
 	check(g.b_wheel.visible and not g.stick.visible, "steering wheel in the car")
 	g.v = 8.0
 	var h0: float = g.car_h

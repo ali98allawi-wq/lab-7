@@ -882,7 +882,7 @@ func _fall(dt: float) -> void:
 	elif rag != null:
 		if rag.up < 0.0:
 			rag.rise()
-		rag.up += dt / 1.65
+		rag.up += dt / 2.4
 		if rag.up >= 1.0:
 			drop_rag()
 			dust = DUST

@@ -49,6 +49,112 @@ func road(p: Vector2) -> Array:
 	return [Vector2(e["p"]), Vector2(e["f"])]
 
 
+# جدار خفيف: عصا لگدام وقفز، يصعد، يوگف فوگه، ويكمل للجهة الثانية. وغرض فوگ السطح
+func thin() -> void:
+	var c: Variant = g.city
+	var done: Dictionary = {}
+	for k in range(0, c.obb.size(), 8):
+		var hx: float = c.obb[k + 2]
+		var hz: float = c.obb[k + 3]
+		if c.fence.has(k / 8) or minf(hx, hz) > 1.2 or maxf(hx, hz) < 0.4:
+			continue
+		var f: Vector2 = Vector2(c.obb[k + 5], c.obb[k + 4])
+		var d: float = hz
+		if hx < hz:
+			f = Vector2(c.obb[k + 4], -c.obb[k + 5])
+			d = hx
+		var at := Vector2(c.obb[k], c.obb[k + 1])
+		var top: float = c.obb[k + 7]
+		var a: Vector2 = at - f * (d + 1.6)
+		var b: Vector2 = at + f * (d + 1.6)
+		var y0: float = c.floor_y(a.x, a.y, maxf(top, 0.0))
+		var y1: float = c.floor_y(b.x, b.y, maxf(top, 0.0))
+		var hh: float = top - y0
+		var kind: String = "roof" if y0 > 3.0 else ("wall" if minf(hx, hz) < 0.3 else "thing")
+		if hh < (0.6 if kind == "roof" else 1.0) or hh > 3.2 or absf(y1 - y0) > 0.3 or c.obb[k + 6] > y0 + 0.5 or done.has(kind) or at.x > c.WX:
+			continue
+		if g._hit(a.x, a.y, 0.4, 1, y0).z != 0.0 or g._hit(b.x, b.y, 0.4, 1, y0).z != 0.0:
+			continue
+		done[kind] = true
+		g.life.blood = 100.0
+		g.life.down = 0.0
+		put(a, atan2(f.x, f.y), y0)
+		g.yaw = 0.8 if kind != "roof" else 0.5
+		await sec(0.5)
+		await shot("over_%s_a" % kind)
+		g.cam_h = atan2(f.x, f.y)
+		g.joy = Vector2(0, -1)
+		await sec(0.32)
+		g._hop()
+		var best: float = -9.0
+		var t: float = 0.0
+		var n1: int = 0
+		var over: bool = false
+		while t < 6.0 and not over:
+			await sec(0.1)
+			t += 0.1
+			g.cam_h = atan2(f.x, f.y)
+			best = maxf(best, g.me_abs() - y0)
+			if n1 < 5 and t > 0.25 * (n1 + 1):
+				n1 += 1
+				await shot("over_%s_b%d" % [kind, n1])
+			over = (g.pos2() - at).dot(f) > d + 0.45 and g.me_abs() < y0 + 0.4
+		g.joy = Vector2.ZERO
+		check(best > hh - 0.12, "%s %.1f m: climbs on top %.2f" % [kind, hh, best])
+		check(over and g.life.down <= 0.0, "%s: goes over and lands on the feet" % kind)
+		await shot("over_%s_z" % kind)
+		if done.size() == 3:
+			break
+	check(done.has("wall") and done.has("roof"), "walls and roof things %s" % [done])
+
+
+# الوگعة والگومة: ولا طرف يدخل بالجسم ولا بالگاع ولا بالناس
+func rise_gap() -> void:
+	var r: Array = road(Vector2(2279, 1404))
+	for m in 4:
+		g.life.blood = 100.0
+		g.life.down = 0.0
+		put(r[0] + Vector2(-r[1].y, r[1].x) * 2.0, atan2(r[1].x, r[1].y) + m * 0.7)
+		await sec(0.4)
+		var p := Vector3(sin(g.me_h), 0, cos(g.me_h))
+		g.life.fall([-p * 3.4, p * 3.4, Vector3(p.z, 0, -p.x) * 3.0, Vector3(-p.z, 0, p.x) * 3.6 + p][m])
+		var low: float = 9.0
+		var why: String = ""
+		var dirt: float = 9.0
+		var frames: int = 0
+		var t: float = 0.0
+		var nx: float = 0.0
+		while t < 5.2:
+			await process_frame
+			t += g.get_process_delta_time()
+			var rg: Variant = g.me_node.rag
+			if rg == null:
+				if t > 1.0:
+					break
+				continue
+			if t < 1.2:
+				continue
+			var q: Array = rg.gap_now(g.me_node)
+			frames += 1
+			if q[0] < low:
+				low = q[0]
+				why = "%s up %.2f" % [q[1], rg.up]
+			dirt = minf(dirt, q[2])
+			if rg.up > nx and m < 2:
+				var c3: Camera3D = Camera3D.new()
+				c3.fov = 40.0
+				g.sv.add_child(c3)
+				var mp: Vector3 = g.me_node.global_position
+				c3.look_at_from_position(mp + Vector3(1.9, 1.5, 2.6), mp + Vector3(0, 0.45, 0), Vector3.UP)
+				c3.make_current()
+				await shot("rise%d_%02d" % [m, int(rg.up * 100)])
+				g.cam.make_current()
+				c3.queue_free()
+				nx = maxf(rg.up, 0.0) + 0.11
+		check(low > -0.045 and dirt > -0.045, "fall %d: body stays clear %.3f (%s), ground %.3f, %d frames" % [m, low, why, dirt, frames])
+		await sec(0.8)
+
+
 func _run() -> void:
 	await sec(0.2)
 	g = current_scene
@@ -126,10 +232,12 @@ func _run() -> void:
 		await shot("roof_fell")
 		await sec(6.0)
 		g.life.blood = 100.0
+	await thin()
+	await rise_gap()
 	# نزلة من ارتفاعات
 	var r: Array = road(Vector2(2279, 1404))
 	var side: Vector2 = r[0] + Vector2(-r[1].y, r[1].x) * 2.0
-	for e in [[2.6, "low"], [6.5, "mid"], [14.0, "high"]]:
+	for e in [[2.8, "wall"], [3.9, "low"], [6.5, "mid"], [14.0, "high"]]:
 		g.life.blood = 100.0
 		g.life.down = 0.0
 		put(side, atan2(r[1].x, r[1].y))
@@ -140,6 +248,9 @@ func _run() -> void:
 		await shot("fall_%s_a" % e[1])
 		await sec(0.5 + sqrt(e[0]) * 0.3)
 		await shot("fall_%s_b" % e[1])
+		if e[1] == "wall":
+			check(g.life.down <= 0.0 and g.life.blood > 97.0, "a wall height lands on the feet")
+			await sec(0.6)
 		if e[1] == "low":
 			check(g.life.blood > 97.0, "low fall keeps blood %.0f" % g.life.blood)
 			g.yaw = 1.45

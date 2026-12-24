@@ -174,7 +174,7 @@ func _rider() -> void:
 		g.stop_dance()
 	else:
 		var hx := Vector2(g.me_x, g.me_z)
-		g.me_x = 2402.0
+		g.me_x = 2502.0
 		g.me_z = 1404.0 + 7.6
 		var w8: int = 0
 		for k in 60:
