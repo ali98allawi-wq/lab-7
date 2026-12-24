@@ -367,7 +367,7 @@ func _go() -> void:
 		await wait(0.18)
 		await shot("26_side_%02d" % k)
 	await wait(0.4)
-	say("roof from side", did and me.global_position.y > 1.3, "%s ch %.2f gap %.2f" % [me.global_position, me.ch, me.gap])
+	say("roof from side", did and me.global_position.y > 1.3, "%s ch %.2f gap %.2f" % [me.global_position, me.ch, me.egap])
 	me.reset()
 	# --- الصعود للسيارة
 	put(c, Vector3(5.9, 0.02, 20.0), 0.0, 0.0)

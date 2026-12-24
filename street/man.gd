@@ -24,7 +24,7 @@ var cap: CapsuleShape3D
 var cap_f: CapsuleShape3D
 # غرض خفيف صعد عليه: يثبت لحد ما ينزل منه
 var held: RigidBody3D = null
-var gap: float = 0.0
+var egap: float = 0.0
 var box_on: bool = false
 var landed: float = 0.0
 # التسلق
@@ -745,23 +745,23 @@ func try_climb() -> bool:
 		return false
 	# الحافة: أول سطح ينوگف عليه ورا الوجه. بالسيارة السگف أبعد من الباب
 	var top: Dictionary = {}
-	gap = 0.0
+	egap = 0.0
 	for d in [0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78]:
 		var a: Vector3 = w - n * d
 		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), GM)
 		if not t.is_empty() and t["normal"].y > 0.72 and (top.is_empty() or (d < 0.2 and t["position"].y > top["position"].y)):
 			top = t
-			gap = maxf(0.0, d - 0.14)
+			egap = maxf(0.0, d - 0.14)
 		if d > 0.1 and not top.is_empty():
 			# حافة ضيقة وراها جامة أو حايط: يكمل يدور على أبعد منها
 			var cy2: float = top["position"].y + 0.3
-			var e: Vector3 = w - n * gap
+			var e: Vector3 = w - n * egap
 			if _ray(Vector3(e.x, cy2, e.z) + n * 0.1, Vector3(e.x, cy2, e.z) - n * 0.5, GM).is_empty():
 				break
 			top = {}
 	if top.is_empty():
 		return false
-	w -= n * gap
+	w -= n * egap
 	var ey: float = top["position"].y
 	ch = ey - o.y
 	if ch < STEP - 0.02 or ch > 3.05:
@@ -871,7 +871,7 @@ func _clip_step(dt: float) -> void:
 	var y: float = lerpf(lerpf(pel - hip, -ch, _arr("w0")), 0.0, _arr("w1"))
 	poff = pel - hip - y
 	var z: float = _arr("pz") + (0.34 * smoothstep(0.86, 1.0, ck) if cthin else 0.12 * smoothstep(0.86, 1.0, ck))
-	z -= gap * (1.0 - _arr("up"))
+	z -= egap * (1.0 - _arr("up"))
 	var goal: Vector3 = ce - cn * z + Vector3(0, y, 0)
 	yaw = lerp_angle(yaw, atan2(-cn.x, -cn.z), minf(1.0, dt * 14.0))
 	rotation.y = yaw
@@ -976,7 +976,7 @@ func _climb_pose() -> void:
 		var hw2: float = smoothstep(0.30, 0.36, ck) * (1.0 - smoothstep(0.60, 0.68, ck))
 		_grip(ARM_L, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
 		_grip(ARM_R, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
-		if gap > 0.05 and hw2 > 0.01:
+		if egap > 0.05 and hw2 > 0.01:
 			# الحافة أبعد من الوجه: الإيد تمتد لها
 			var ig: Transform3D = global_transform.affine_inverse()
 			for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
