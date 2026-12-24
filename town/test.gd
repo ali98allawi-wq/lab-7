@@ -19,12 +19,15 @@ func say(n: String, c: bool, more: Variant = "") -> void:
 
 
 func wait(s: float) -> void:
-	var n: int = maxi(1, int(s * 60.0))
-	for i in n:
+	# بدون رسم وإحنا ننتظر: الفحص يصير أسرع هواي
+	RenderingServer.render_loop_enabled = false
+	for i in maxi(1, int(s * 60.0)):
 		await process_frame
+	RenderingServer.render_loop_enabled = true
 
 
 func shot(n: String) -> void:
+	await process_frame
 	await process_frame
 	await process_frame
 	root.get_texture().get_image().save_jpg("res://shots/%s.jpg" % n, 0.85)

@@ -4,7 +4,7 @@ extends Node3D
 const M3d = preload("res://m3d.gd")
 const DEEP := Vector3(0, -300, 0)
 var game: Node = null
-var built: bool = false
+var built: int = -1
 var n: Node3D = null
 var back: Dictionary = {}
 var env0: Environment = null
@@ -26,12 +26,15 @@ func _box(at: Vector3, z: Vector3) -> void:
 	n.add_child(b)
 
 
-func _build() -> void:
-	built = true
+# الطوابق 1 و2 غرفة كلاسيكية، و3 و4 غرفة سودة فخمة
+func _build(kind: int) -> void:
+	built = kind
+	if n != null:
+		n.queue_free()
 	n = Node3D.new()
 	n.position = DEEP
 	add_child(n)
-	if not _from_file():
+	if not _from_file(kind) and not _from_file(3 - kind):
 		_plain()
 	env1 = Environment.new()
 	env1.background_mode = Environment.BG_COLOR
@@ -45,8 +48,8 @@ func _build() -> void:
 
 
 # الغرفة الجاهزة room.bin: مجسم وخاماته بملف واحد
-func _from_file() -> bool:
-	var f := FileAccess.open("res://data/room.bin", FileAccess.READ)
+func _from_file(kind: int) -> bool:
+	var f := FileAccess.open("res://data/room%d.bin" % kind, FileAccess.READ)
 	if f == null:
 		return false
 	var hl: int = f.get_32()
@@ -90,7 +93,7 @@ func _from_file() -> bool:
 		_box(Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]))
 	spawn = Vector3(h["at"][0], h["at"][1], h["at"][2])
 	face = float(h["at"][3])
-	_lights([Vector3(0, 2.6, 0.8), Vector3(0, 2.4, -2.2)])
+	_lights([Vector3(0, 2.4, 1.2), Vector3(-0.6, 2.2, -1.4)])
 	return true
 
 
@@ -153,8 +156,9 @@ func _plain() -> void:
 func enter(s: Dictionary, no: int) -> void:
 	num = no
 	game.ui.dark("غرفة %d" % no, func() -> void:
-		if not built:
-			_build()
+		var kind: int = 1 if no < 300 else 2
+		if built != kind:
+			_build(kind)
 		n.visible = true
 		back = s
 		env0 = game.world.env
