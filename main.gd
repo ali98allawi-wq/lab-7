@@ -3582,6 +3582,9 @@ func _walk(dt: float) -> void:
 		# بالهوا: القفزة لگدام تحافظ على سرعتها، والقفزة بالمكان ما تمشي
 		want = maxf(me_v, 5.2) if me_node.hop_run and me_node.hop_t > 0.05 else (me_v if me_node.hop_run else (2.4 if l > 0.3 else 0.0))
 		still = 0.0
+	# فوگ السيارة يمشي على كيفه حتى ما يطفر من الجهة الثانية
+	if me_y > 0.3:
+		want = minf(want, 2.4)
 	me_v = move_toward(me_v, want, dt * (7.5 if want > me_v else 13.0))
 	if me_v > 0.08:
 		me_x += sin(me_h) * me_v * dt

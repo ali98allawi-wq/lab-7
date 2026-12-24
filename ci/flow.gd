@@ -233,7 +233,10 @@ func _shops() -> void:
 		await sec(1.4)
 		await shot("shop_" + q)
 	check(g.kit.room("chips") == 1 and g.kit.room("water") == 1, "no bag: one and one")
-	await tap("اشتري الجنطة")
+	g.maker.want_bag = true
+	g.maker.show()
+	await sec(0.4)
+	await tap("اشتري القطعة")
 	check(g.kit.has and g.kit.room("chips") == 20, "bag bought")
 	await sec(0.6)
 	await shot("shop_bag2")

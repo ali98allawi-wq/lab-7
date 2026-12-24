@@ -580,7 +580,7 @@ func _process(dt: float) -> void:
 		gap = maxf(gap, ease)
 		if fixed_lod < 0:
 			var k: int = 0 if d < 7.0 else (1 if d < 26.0 else 2)
-			_set_lod(clampi(k + bias, 0, 2))
+			_set_lod(clampi(k + bias + (1 if ease > 0.0 else 0), 0, 2))
 	if acc < gap:
 		return
 	step(acc)

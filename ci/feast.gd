@@ -326,7 +326,7 @@ func _run() -> void:
 	g.joy = Vector2(0, -1)
 	await sec(0.35)
 	g._hop()
-	await sec(0.75)
+	await sec(0.6)
 	g.joy = Vector2.ZERO
 	await sec(0.7)
 	check(g.me_y > 0.5, "on the car %.2f" % g.me_y)

@@ -126,6 +126,8 @@ func _run() -> void:
 		w3.save_to_wav("user://song.wav")
 		print("HOST SONG ", g.music.add_file("user://song.wav"))
 		g.music.play(0)
+		g.music.dj = true
+		g.music.tell()
 		for i in 40:
 			if i % 5 == 4:
 				g.send_chat("تعالوا يمي")
@@ -176,6 +178,8 @@ func _run() -> void:
 	var room: int = g.hotel.mine()
 	print("HOTEL ", room, " ", g.hotel.rooms.keys(), " cash=", g.cash)
 	same = same and room > 0 and g.hotel.rooms.size() == 2 and g.cash == 20000 - 150
+	if g.net.players.size() > 0:
+		heard = heard and g.music.dj_on()
 	print("MUSIC heard=", heard, " chat=", wrote, " after ", hs)
 	g.cam_h = PI
 	g.me_h = PI
