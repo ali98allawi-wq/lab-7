@@ -28,6 +28,9 @@ var up: float = -1.0
 var on_back: bool = true
 var frame0: Basis
 var knock: bool = false
+var fl := PackedFloat32Array()
+var fn: int = 0
+static var ground: Callable = Callable()
 
 
 # man: الشخص، push: سرعة الضربة بالعالم
@@ -37,6 +40,7 @@ func start(man: Node3D, push: Vector3, w: Callable) -> void:
 	base = man.global_position
 	wall = w
 	knock = push.length() > 1.0
+	fl.resize(15)
 	for b in [0, 3, 5, ARM_L, ARM_L + 1, ARM_L + 2, ARM_R, ARM_R + 1, ARM_R + 2, LEG_L, LEG_L + 1, LEG_L + 2, LEG_R, LEG_R + 1, LEG_R + 2]:
 		p.append(gt * sk.get_bone_global_pose(b).origin - base)
 	p[2] += (p[2] - p[1]).normalized() * 0.10
@@ -78,6 +82,10 @@ func step(dt: float) -> void:
 
 func _sub() -> void:
 	var g := Vector3(0, -G * H * H, 0)
+	fn += 1
+	if ground.is_valid() and fn % 9 == 1:
+		for i in p.size():
+			fl[i] = clampf(float(ground.call(Vector2(p[i].x + base.x, p[i].z + base.z), base.y + 0.6)) - base.y, -6.0, 0.5)
 	var mv: float = 0.0
 	for i in p.size():
 		var v: Vector3 = (p[i] - o[i]) * 0.997
@@ -112,10 +120,10 @@ func _sub() -> void:
 		for i in [4, 5, 7, 8, 10, 13]:
 			_out(i, 0.175 if i < 9 else 0.15)
 		for i in p.size():
-			if p[i].y < R[i]:
-				p[i].y = R[i]
+			if p[i].y < R[i] + fl[i]:
+				p[i].y = R[i] + fl[i]
 	for i in p.size():
-		if p[i].y <= R[i] + 0.004:
+		if p[i].y <= R[i] + fl[i] + 0.004:
 			# احتكاك الگاع، وبدون نطة
 			var s: Vector3 = p[i] - o[i]
 			o[i] = Vector3(p[i].x - s.x * 0.90, p[i].y - minf(0.0, s.y) * 0.0, p[i].z - s.z * 0.90)
@@ -163,13 +171,13 @@ func _basis() -> Basis:
 	return Basis(u.cross(f).normalized(), u, f)
 
 
-# وين يوگف ولوين يباوع: [مكان بالعالم، زاوية]
+# وين يوگف ولوين يباوع: [مكان بالعالم، زاوية]. دايماً ينقلب على بطنه وراسه لگدام
 func rise() -> Array:
 	up = 0.0
 	var u: Vector3 = _up()
 	var f: Vector3 = _fwd()
 	on_back = f.y > 0.0
-	var d: Vector3 = -u if on_back else u
+	var d: Vector3 = u
 	d.y = 0.0
 	if d.length() < 0.2:
 		d = Vector3(f.x, 0, f.z)
@@ -213,27 +221,23 @@ func apply(man: Node3D) -> void:
 		sk.set_bone_pose_rotation(a[0] + 2, Quaternion(Vector3.RIGHT, 0.45) if a[3] else Quaternion.IDENTITY)
 	if up < 0.0:
 		return
-	# الگومة: من النوم للقرفصاء، وبعدها للوگفة
-	var lie: Array = []
-	var lp: Vector3 = q[0]
+	# الگومة: ينقلب على بطنه، يرفع حوضه وإيديه ورجليه على الگاع، يقرفص، ويعدل جسمه
+	var ps: Array = [_snap(sk)]
+	if on_back:
+		ps.append(_pose(man, "side"))
+	ps.append(_pose(man, "prone"))
+	ps.append(_pose(man, "bear"))
+	ps.append(_pose(man, "squat"))
+	ps.append([b0, stand])
+	var ts: Array = [0.0, 0.17, 0.32, 0.56, 0.76, 1.0] if on_back else [0.0, 0.18, 0.46, 0.70, 1.0]
+	var n: int = 0
+	while n < ts.size() - 2 and up > ts[n + 1]:
+		n += 1
+	var e: float = smoothstep(0.0, 1.0, clampf((up - ts[n]) / (ts[n + 1] - ts[n]), 0.0, 1.0))
 	for i in sk.get_bone_count():
-		lie.append(sk.get_bone_pose_rotation(i))
-	var cp := Vector3(0, 0.50, -0.06)
-	sk.set_bone_pose_position(0, cp)
-	sk.set_bone_pose_rotation(0, Quaternion(Vector3.RIGHT, 0.35))
-	for i in [1, 2, 3, 4, 5]:
-		sk.set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, 0.2 if i < 4 else -0.12))
-	man._ik(LEG_L, Vector3(0.13, 0.09, 0.05), Vector3(0.45, 0.6, 1.6), 1.0, true)
-	man._ik(LEG_R, Vector3(-0.13, 0.09, -0.08), Vector3(-0.45, 0.6, 1.6), 1.0, true)
-	man._ik(ARM_L, Vector3(0.20, 0.42, 0.42), Vector3(0.9, 0.3, -0.6), 1.0, false)
-	man._ik(ARM_R, Vector3(-0.24, 0.12, 0.30), Vector3(-1.1, 0.4, -0.6), 1.0, false)
-	var a1: float = smoothstep(0.0, 0.52, up)
-	var a2: float = smoothstep(0.48, 1.0, up)
-	for i in sk.get_bone_count():
-		var c: Quaternion = sk.get_bone_pose_rotation(i)
-		sk.set_bone_pose_rotation(i, lie[i].slerp(c, a1).slerp(b0[i], a2))
-	var at: Vector3 = lp.lerp(cp, a1).lerp(stand, a2)
-	sk.set_bone_pose_position(0, at)
+		sk.set_bone_pose_rotation(i, ps[n][0][i].slerp(ps[n + 1][0][i], e))
+	sk.set_bone_pose_position(0, ps[n][1].lerp(ps[n + 1][1], e))
+	var a2: float = smoothstep(0.76, 1.0, up)
 	# ولا عظم ينزل جوّه الگاع بنص الحركة
 	var low: float = 0.0
 	for i in [0, 3, 5, ARM_L + 1, ARM_L + 2, ARM_R + 1, ARM_R + 2, LEG_L + 1, LEG_L + 2, LEG_R + 1, LEG_R + 2]:
@@ -241,11 +245,68 @@ func apply(man: Node3D) -> void:
 	sk.position.y = low * (1.0 - a2)
 
 
+func _snap(sk: Skeleton3D) -> Array:
+	var l: Array = []
+	for i in sk.get_bone_count():
+		l.append(sk.get_bone_pose_rotation(i))
+	return [l, sk.get_bone_pose_position(0)]
+
+
+# وضعيات الگومة بمكان الشخص (z لگدام)
+func _pose(man: Node3D, k: String) -> Array:
+	var sk: Skeleton3D = man.sk
+	var flat := Quaternion(Vector3.RIGHT, PI / 2.0)
+	var at := Vector3.ZERO
+	var rot := Quaternion.IDENTITY
+	var bend: float = 0.0
+	match k:
+		"side":
+			at = Vector3(0, 0.20, 0)
+			rot = Quaternion(Vector3.BACK, -PI / 2.0) * flat
+		"prone":
+			at = Vector3(0, 0.14, 0)
+			rot = flat
+		"bear":
+			at = Vector3(0, 0.62, -0.12)
+			rot = Quaternion(Vector3.RIGHT, 1.62)
+			bend = 0.10
+		"squat":
+			at = Vector3(0, 0.50, -0.06)
+			rot = Quaternion(Vector3.RIGHT, 0.55)
+			bend = 0.16
+	sk.set_bone_pose_position(0, at)
+	sk.set_bone_pose_rotation(0, rot)
+	for i in [1, 2, 3, 4, 5]:
+		sk.set_bone_pose_rotation(i, Quaternion(Vector3.RIGHT, bend if i < 4 else (-0.35 if k == "prone" or k == "bear" else -0.12)))
+	match k:
+		"side":
+			man._ik(LEG_L, Vector3(0.05, 0.12, -0.72), Vector3(1.0, 0.3, -0.2), 1.0, true)
+			man._ik(LEG_R, Vector3(0.10, 0.28, -0.66), Vector3(1.2, 0.5, -0.1), 1.0, true)
+			man._ik(ARM_L, Vector3(0.42, 0.08, 0.30), Vector3(0.6, -0.5, -0.4), 1.0, false)
+			man._ik(ARM_R, Vector3(0.45, 0.10, 0.42), Vector3(0.6, 1.0, -0.4), 1.0, false)
+		"prone":
+			man._ik(LEG_L, Vector3(0.14, 0.09, -0.84), Vector3(0.3, -0.6, -0.4), 1.0, true)
+			man._ik(LEG_R, Vector3(-0.16, 0.09, -0.82), Vector3(-0.3, -0.6, -0.4), 1.0, true)
+			man._ik(ARM_L, Vector3(0.30, 0.05, 0.42), Vector3(0.8, 0.7, -0.2), 1.0, false)
+			man._ik(ARM_R, Vector3(-0.30, 0.05, 0.42), Vector3(-0.8, 0.7, -0.2), 1.0, false)
+		"bear":
+			man._ik(LEG_L, Vector3(0.14, 0.09, -0.34), Vector3(0.3, 0.2, 1.2), 1.0, true)
+			man._ik(LEG_R, Vector3(-0.14, 0.09, -0.20), Vector3(-0.3, 0.2, 1.2), 1.0, true)
+			man._ik(ARM_L, Vector3(0.21, 0.05, 0.40), Vector3(0.9, 0.3, 0.1), 1.0, false)
+			man._ik(ARM_R, Vector3(-0.21, 0.05, 0.40), Vector3(-0.9, 0.3, 0.1), 1.0, false)
+		"squat":
+			man._ik(LEG_L, Vector3(0.13, 0.09, 0.05), Vector3(0.45, 0.6, 1.6), 1.0, true)
+			man._ik(LEG_R, Vector3(-0.13, 0.09, -0.10), Vector3(-0.45, 0.6, 1.6), 1.0, true)
+			man._ik(ARM_L, Vector3(0.18, 0.46, 0.36), Vector3(0.9, 0.3, -0.6), 1.0, false)
+			man._ik(ARM_R, Vector3(-0.22, 0.12, 0.34), Vector3(-1.1, 0.4, -0.6), 1.0, false)
+	return _snap(sk)
+
+
 # أعمق نقطة جوّه الگاع وأكبر تداخل ويه الجسم، للفحص
 func bad() -> float:
 	var w: float = 0.0
 	for i in p.size():
-		w = maxf(w, R[i] - p[i].y)
+		w = maxf(w, R[i] + fl[i] - p[i].y)
 	for l in gaps:
 		w = maxf(w, l[2] - p[l[0]].distance_to(p[l[1]]))
 	return w

@@ -153,8 +153,9 @@ func _set_ring(q: Vector2, get_in: bool) -> void:
 
 # نقطة على الشارع يم الرصيف الي عليه الزبون
 func _curb(q: Vector2) -> Vector2:
-	var rz: float = roundf(q.y / C) * C
-	return Vector2(q.x, rz + (4.4 if q.y > rz else -4.4))
+	var n: Dictionary = game.nav.snap_road(q.x, q.y)
+	var o: Vector2 = q - Vector2(n["p"])
+	return Vector2(n["p"]) + o.normalized() * maxf(1.4, float(game.city.edges[n["e"]]["w"]) * 0.5 - 1.7)
 
 
 # واگف جوّه الدائرة؟
@@ -174,21 +175,15 @@ func _fem() -> bool:
 # مكان عشوائي على الرصيف
 func _street(lo: float, hi: float) -> Vector2:
 	var p: Vector2 = game.pos2()
-	var best := Vector2(p.x, roundf(p.y / C) * C + 9.8)
-	for k in 90:
-		var i: int = randi_range(0, City.NX - 1)
-		var j: int = randi_range(1, City.NZ - 1)
-		if game.city.is_river(i):
-			continue
-		var q := Vector2(i * C + randf_range(26.0, 114.0), j * C + (9.8 if randf() < 0.5 else -9.8))
-		var d: float = p.distance_to(q)
-		if d > lo and d < hi:
-			return q
-	return best
+	for k in 5:
+		var q: Dictionary = game.city.walk_spot(p, lo, hi + k * 120.0)
+		if not q.is_empty():
+			return q["p"]
+	return Vector2(game.nav.snap_road(p.x, p.y)["p"])
 
 
 func _lane(q: Vector2) -> Vector2:
-	return Vector2(q.x, roundf(q.y / C) * C)
+	return game.nav.snap_road(q.x, q.y)["p"]
 
 
 func _drive_to(q: Vector2, nm: String) -> void:
@@ -201,8 +196,8 @@ func _drive_to(q: Vector2, nm: String) -> void:
 
 func _person(q: Vector2) -> Dictionary:
 	var fem: bool = randf() < 0.45
-	var n: Dictionary = game.shops.make_npc(People.random_look("f" if fem else "m"), (game.WOMEN if fem else game.MEN).pick_random(), q.x, q.y, 0.0 if roundf(q.y / C) * C > q.y else PI, "raise")
-	n["g"].position.y = 0.02
+	var n: Dictionary = game.shops.make_npc(People.random_look("f" if fem else "m"), (game.WOMEN if fem else game.MEN).pick_random(), q.x, q.y, atan2(_lane(q).x - q.x, _lane(q).y - q.y), "raise")
+	n["g"].position.y = game.ground_y(q)
 	n["met"] = true
 	n["role"] = "job"
 	return n

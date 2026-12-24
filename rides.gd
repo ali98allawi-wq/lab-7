@@ -11,6 +11,7 @@ const BOAT_COST := 2
 # أماكن الكعدة بالبلم: أول واحد للي استأجره
 const SEATS := [Vector2(-0.34, 0.25), Vector2(0.34, 0.25), Vector2(-0.32, 1.15), Vector2(0.32, 1.15), Vector2(-0.34, -0.65), Vector2(0.34, -0.65)]
 const DECK := 0.27
+const SIT := City.SEA + DECK
 const MEN := ["أبو علي", "حجي كاظم", "أبو سجاد", "عمو جاسم", "أبو زهراء", "حجي ستار"]
 
 var game: Variant = null
@@ -18,6 +19,10 @@ var game: Variant = null
 # ---- البلم ----
 # "" ماكو، in يركب، wait ينتظر أصحابه، go بالماي، out ينزل
 var bst: String = ""
+# الوجهة، والطريق وطوله
+var bto: int = 0
+var bway: Curve2D = null
+var blen: float = 1.0
 var bt: float = 0.0
 var dock: int = -1
 var with: int = 0
@@ -64,7 +69,7 @@ func setup() -> void:
 		var n: Node3D = _boat(MEN[parked.size() % MEN.size()], parked.size(), false)
 		var p: Vector2 = _moor(d)
 		n.position = Vector3(p.x, City.WATER, p.y)
-		n.rotation.y = PI / 2.0 * float(d["side"])
+		n.rotation.y = d["h"]
 		parked.append(n)
 
 
@@ -196,7 +201,61 @@ func _boat(nm: String, look_id: int, trail: bool) -> Node3D:
 
 # وين يوگف البلم يم المسطبة، ومقدمته للجهة الثانية
 func _moor(d: Dictionary) -> Vector2:
-	return Vector2(float(d["x"]) + float(d["side"]) * (City.PIER + 4.75), d["z"])
+	return d["m"]
+
+
+# أقرب محطة من نقطة
+func _dock_at(p: Vector2) -> int:
+	var b: int = 0
+	for i in game.city.docks.size():
+		if p.distance_to(_moor(game.city.docks[i])) < p.distance_to(_moor(game.city.docks[b])):
+			b = i
+	return b
+
+
+# طريق البلم بالماي بين محطتين، منعم
+func _sea_way(a: int, b: int) -> void:
+	var l := PackedVector2Array(game.city.boats["%d%d" % [mini(a, b), maxi(a, b)]])
+	if a > b:
+		l.reverse()
+	bway = Curve2D.new()
+	bway.bake_interval = 4.0
+	for i in l.size():
+		var t := Vector2.ZERO
+		if i > 0 and i < l.size() - 1:
+			var u: Vector2 = l[i] - l[i - 1]
+			var w: Vector2 = l[i + 1] - l[i]
+			t = (u.normalized() + w.normalized()).normalized() * minf(u.length(), w.length()) * 0.33
+		bway.add_point(l[i], -t, t)
+	blen = bway.get_baked_length()
+
+
+func _sea_len(a: int, b: int) -> float:
+	var l: PackedVector2Array = game.city.boats["%d%d" % [mini(a, b), maxi(a, b)]]
+	var s: float = 0.0
+	for i in range(1, l.size()):
+		s += l[i].distance_to(l[i - 1])
+	return s
+
+
+func boat_cost(a: int, b: int) -> int:
+	return BOAT_COST + int(_sea_len(a, b) / 1500.0)
+
+
+# وين يوديه البلم؟
+func ask_boat() -> void:
+	var i: int = game.city.pier_at(game.pos2())
+	if i < 0 or bst != "":
+		return
+	var box: VBoxContainer = game._open("وين يوديك البلم؟", true, game.close_now)
+	for k in game.city.docks.size():
+		if k == i:
+			continue
+		var c: int = boat_cost(i, k)
+		game._button(box, "%s   %s" % [game.city.docks[k]["n"], game.money(c)], Color.WHITE, func() -> void:
+			game.close_now()
+			_board(false, k))
+	game._label(box, "تفتر حول المدينة وتباوع عليها، وتگدر تضغط تخطي", 18, game.SUB)
 
 
 func _at(c: Vector2, h: float, s: Vector2) -> Vector2:
@@ -242,14 +301,16 @@ func near() -> Dictionary:
 	if i >= 0:
 		if _boat_friend() != 0:
 			return {"act": "boat_with", "t": "اركب البلم ويه " + game.net.players[_boat_friend()]["n"]}
-		return {"act": "boat", "t": "اعبر إلى %s، %s" % [game.city.docks[game.city.docks[i]["to"]]["n"], game.money(BOAT_COST)]}
+		return {"act": "boat", "t": "اركب البلم"}
 	return {}
 
 
 func act(a: String) -> void:
 	match a:
-		"boat", "boat_with":
-			_board(a == "boat_with")
+		"boat":
+			ask_boat()
+		"boat_with":
+			_board(true)
 		"ride_go":
 			bt = 100.0
 		"ride_skip", "ride_out":
@@ -258,15 +319,18 @@ func act(a: String) -> void:
 			game.buddy.board_cab()
 
 
-func _board(friend: bool) -> void:
+func _board(friend: bool, to: int = -1) -> void:
 	var i: int = game.city.pier_at(game.pos2())
 	if i < 0 or bst != "":
 		return
 	with = _boat_friend() if friend else 0
 	if friend and with == 0:
 		return
-	if not friend and not game.pay(BOAT_COST):
-		return
+	if not friend:
+		bto = to if to >= 0 and to != i else (i + 1) % game.city.docks.size()
+		if not game.pay(boat_cost(i, bto)):
+			return
+		_sea_way(i, bto)
 	dock = i
 	seat = 0
 	if with != 0:
@@ -321,7 +385,7 @@ func _seated() -> void:
 	game.sounds.step("road", 0.9)
 	var fr: bool = false
 	for id in game.net.players:
-		fr = fr or game.net.where(id).distance_to(Vector2(game.city.docks[dock]["x"], game.city.docks[dock]["z"])) < 30.0
+		fr = fr or game.net.where(id).distance_to(_moor(game.city.docks[dock])) < 30.0
 	if not fr and with == 0:
 		bt = 11.2
 	elif with == 0:
@@ -333,9 +397,11 @@ func _ashore() -> void:
 		return
 	var e: Dictionary = game.city.docks[dock]
 	game.me_pose = ""
-	game.me_x = float(e["x"]) + float(e["side"]) * (City.PIER - 1.6)
+	game.me_x = e["x"]
 	game.me_z = e["z"]
-	game.me_h = -PI / 2.0 * float(e["side"])
+	game.me_g = City.RAFT
+	game.me_y = 0.0
+	game.me_h = atan2(-e["o"].x, -e["o"].y)
 	game.cam_h = game.me_h
 	game.yaw = 0.0
 	game.sounds.step("road", 0.9)
@@ -365,19 +431,19 @@ func skip() -> void:
 		return
 	if bst != "go":
 		return
-	game.hotel._fade("تعبر إلى %s" % game.city.docks[game.city.docks[dock]["to"]]["n"], func() -> void:
+	game.hotel._fade("توصل إلى %s" % game.city.docks[bto]["n"], func() -> void:
 		if bst == "go":
 			with = 0
-			bs = 1.0
+			bs = blen
 			_land(false))
 
 
 # cut: القطعة السريعة. التخطي عنده شاشته، فما يحتاجها
 func _land(cut: bool = true) -> void:
-	var t: int = game.city.docks[dock]["to"]
+	var t: int = bto
 	var d: Dictionary = game.city.docks[t]
 	bpos = _moor(d)
-	bh = -PI / 2.0 * float(d["side"])
+	bh = d["h"]
 	bv = 0.0
 	parked[t].rotation.y = bh
 	bst = "out"
@@ -401,7 +467,10 @@ func step(dt: float) -> bool:
 		if not game.net.players.has(with) or int(game.net.players[with]["s"][19]) != 1:
 			# صاحب البلم نزل أو طلع
 			with = 0
-			if bst == "go" and bpos.distance_to(_moor(game.city.docks[d["to"]])) < 40.0:
+			bto = _dock_at(bpos)
+			if bst == "go" and (bpos.distance_to(_moor(game.city.docks[bto])) < 60.0 or bway == null):
+				_land()
+			elif bst == "go":
 				_land()
 		else:
 			var s: PackedFloat32Array = game.net.players[with]["s"]
@@ -424,18 +493,15 @@ func step(dt: float) -> bool:
 				say("توكلنا على الله، تمسّك زين")
 		"go":
 			if with == 0:
-				var a: Vector2 = _moor(d)
-				var b: Vector2 = _moor(game.city.docks[d["to"]])
-				var l: float = a.distance_to(b)
-				var top: float = minf(9.0, minf(1.0 + bs * l * 0.5, 0.7 + (1.0 - bs) * l * 0.42))
-				bv = move_toward(bv, top, dt * 3.0)
-				bs = minf(1.0, bs + bv * dt / l)
-				var np: Vector2 = a.lerp(b, bs) + Vector2(0, sin(bs * PI) * 9.0 * float(d["side"]))
-				var mv: Vector2 = np - bpos
-				if mv.length() > 0.001:
-					bh = lerp_angle(bh, atan2(mv.x, mv.y), minf(1.0, dt * 1.6))
+				var top: float = minf(13.0, minf(1.0 + bs * 0.35, 0.8 + (blen - bs) * 0.24))
+				bv = move_toward(bv, top, dt * 2.4)
+				bs = minf(blen, bs + bv * dt)
+				var np: Vector2 = bway.sample_baked(bs, true)
+				var mv: Vector2 = bway.sample_baked(minf(blen, bs + 3.0), true) - bway.sample_baked(maxf(0.0, bs - 3.0), true)
+				if mv.length() > 0.01:
+					bh = lerp_angle(bh, atan2(mv.x, mv.y), minf(1.0, dt * 2.2))
 				bpos = np
-				if bs >= 0.998:
+				if bs >= blen - 0.15:
 					_land()
 					return true
 	var sp: Vector2 = _at(bpos, bh, SEATS[seat])
@@ -454,7 +520,7 @@ func say(t: String) -> void:
 func safe() -> Vector2:
 	if bst != "":
 		var d: Dictionary = game.city.docks[dock]
-		return Vector2(float(d["x"]) + float(d["side"]) * 2.0, d["z"])
+		return d["in"]
 	return Vector2(game.me_x, game.me_z)
 
 
@@ -507,13 +573,13 @@ func view(dt: float) -> void:
 		if not at.is_empty():
 			var sp: Vector2 = _at(at[0], at[1], SEATS[clampi(int(s2[19]) - 1, 0, SEATS.size() - 1)])
 			var fm: Node3D = game.net.players[id]["me"]
-			fm.position = Vector3(sp.x, DECK, sp.y)
+			fm.position = Vector3(sp.x, SIT, sp.y)
 			fm.rotation.y = at[1]
 	var me: Vector2 = game.pos2()
 	for i in parked.size():
 		var b: Node3D = parked[i]
 		var c := Vector2(b.position.x, b.position.z)
-		var free: bool = me.distance_to(c) < 260.0
+		var free: bool = me.distance_to(c) < 320.0
 		for id in on:
 			if on[id][0].distance_to(c) < 9.0:
 				free = false
@@ -545,7 +611,7 @@ func open() -> void:
 	for p in game.city.places:
 		l.append([_price(p), p["n"], p])
 	for d in game.city.docks:
-		var q: Dictionary = {"dock": true, "n": d["n"], "x": float(d["x"]) - float(d["side"]) * 11.0, "z": d["z"]}
+		var q: Dictionary = {"dock": true, "n": d["n"], "x": d["in"].x, "z": d["in"].y}
 		l.append([_price(q), d["n"], q])
 	l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	for e in l:
@@ -564,12 +630,12 @@ func _route(p: Dictionary) -> bool:
 		road.set_place(p)
 	var s: Dictionary = road.snap_road(game.me_x, game.me_z)
 	road.update(s["p"])
-	return road.path.size() > 1 and road.length > 60.0
+	return road.path.size() > 1 and road.length > 90.0
 
 
 # 0 يعني قريب، يوصله مشي
 func _price(p: Dictionary) -> int:
-	return 3 + ceili(road.length / 160.0) if _route(p) else 0
+	return 3 + ceili(road.length / 220.0) if _route(p) else 0
 
 
 # من خط بنص الشارع إلى مسار على اليمين
@@ -581,9 +647,11 @@ func _lane(l: Array) -> Array:
 		var c: Vector2 = l[mini(i + 1, l.size() - 1)]
 		var d1: Vector2 = (b - a).normalized() if i > 0 else (c - b).normalized()
 		var d2: Vector2 = (c - b).normalized() if i < l.size() - 1 else d1
-		var o1 := Vector2(-d1.y, d1.x) * 4.0
-		var o2 := Vector2(-d2.y, d2.x) * 4.0
-		out.append(b + (o1 if absf(d1.dot(d2)) > 0.7 else o1 + o2))
+		var e: Dictionary = game.city.near_edge(b, true, 24.0)
+		var w: float = game.city.lane(e["e"]) if not e.is_empty() and float(e["d"]) < 8.0 else 3.0
+		var o1 := Vector2(-d1.y, d1.x) * w
+		var o2 := Vector2(-d2.y, d2.x) * w
+		out.append(b + ((o1 + o2) * 0.5 if d1.dot(d2) > 0.5 else o1 if d1.dot(d2) < -0.7 else o1 + o2))
 	return out
 
 
@@ -609,10 +677,11 @@ func order(p: Dictionary) -> void:
 		l.pop_back()
 	yard = {}
 	if not here.is_empty():
-		var rp := Vector2(clampf(game.me_x, here["x"] - 12.0, here["x"] + 12.0), here["rz"])
+		var rp: Vector2 = road.snap_road(clampf(game.me_x, here["x"] - 12.0, here["x"] + 12.0), here["rz"])["p"]
 		road.update(rp)
-		if road.path.size() > 1 and absf(road.path[1].x - road.path[0].x) > 30.0:
-			var y: Dictionary = _yard(here, signf(road.path[1].x - road.path[0].x), rp.x, game.me_z)
+		var sd: float = _straight(road.path, here["rz"])
+		if sd != 0.0:
+			var y: Dictionary = _yard(here, sd, rp.x, game.me_z)
 			if not y.is_empty():
 				yard = y
 				l = road.path.duplicate()
@@ -620,10 +689,14 @@ func order(p: Dictionary) -> void:
 					l.pop_back()
 	# يجي من ورا بنفس اتجاه الطريق
 	var dir: Vector2 = (l[1] - l[0]).normalized()
-	var first: Vector2 = l[0] if yard.is_empty() else l[0] - dir * float(yard["dx"])
+	var first: Vector2 = l[0]
+	if not yard.is_empty():
+		dir = Vector2(yard["dir"], 0)
+		var bk: Dictionary = road.snap_road(l[0].x - dir.x * float(yard["dx"]), l[0].y)
+		first = bk["p"]
 	var back: float = 12.0
-	while back < 62.0 and not game.city.on_water(first - dir * (back + 10.0)) and _inside(first - dir * (back + 10.0)):
-		back += 10.0
+	while back < 62.0 and game.city.road_d(first.x - dir.x * (back + 8.0), first.y - dir.y * (back + 8.0)) < -1.5:
+		back += 8.0
 	var lk: Dictionary = People.seeded(randi() % 9000, "m")
 	card = {"car": game.trade.new_car("taxi", 1.0, 1.0), "drv": lk}
 	card["car"]["c"] = game.trade.TAXI[1]
@@ -635,11 +708,15 @@ func order(p: Dictionary) -> void:
 		card["next"] = _lane(l)
 	else:
 		way += _in(yard)
-		l[0] = l[0] + dir * float(yard["dx"])
+		# نلتحق بالشارع بعد مخرج الساحة
+		var ex: float = l[0].x + dir.x * float(yard["dx"])
+		while l.size() > 2 and (l[1].x - ex) * dir.x < 2.0:
+			l.remove_at(0)
+		l[0] = Vector2(road.snap_road(ex, l[0].y)["p"])
 		card["next"] = _out(yard) + _lane(l)
 	yard["i"] = 1
 	_start(way)
-	cab.position = Vector3(way[0].x, 0, way[0].y)
+	cab.position = Vector3(way[0].x, game.ground_y(way[0]), way[0].y)
 	cab.rotation.y = atan2(dir.x, dir.y)
 	cst = "come"
 	ct = 0.0
@@ -653,9 +730,19 @@ func order(p: Dictionary) -> void:
 
 func _yard_at(q: Vector2) -> Dictionary:
 	for p in game.city.places:
-		if absf(q.x - float(p["x"])) < 47.0 and q.y > float(p["j"]) * C + 48.5 and q.y < float(p["rz"]) - 11.0:
+		if absf(q.x - float(p["x"])) < 47.0 and q.y > float(p["b"]) + 48.5 and q.y < float(p["rz"]) - 11.0:
 			return p
 	return {}
+
+
+# الطريق يبدي مستقيم گدام المحل؟ يرجع الاتجاه 1 أو -1، أو 0
+func _straight(l: Array, rz: float) -> float:
+	for k in range(1, l.size()):
+		if absf(l[k].y - rz) > 6.0:
+			return 0.0
+		if absf(l[k].x - l[0].x) > 36.0:
+			return signf(l[k].x - l[0].x)
+	return 0.0
 
 
 func _clear(a: Vector2, b: Vector2) -> bool:
@@ -676,7 +763,7 @@ func _clear(a: Vector2, b: Vector2) -> bool:
 
 # مسار داخل الساحة بدون ما يضرب شي: يدخل من جهة، يوگف مقابل المحل، ويطلع من الثانية
 func _yard(p: Dictionary, d: float, sx: float, near_z: float) -> Dictionary:
-	var top: float = float(p["door"]["z"]) + 7.0 if p.has("door") else float(p["j"]) * C + 56.0
+	var top: float = float(p["door"]["z"]) + 7.0 if p.has("door") else float(p["b"]) + 56.0
 	var low: float = float(p["rz"]) - 20.0
 	var zs: Array = []
 	var z: float = top
@@ -718,14 +805,18 @@ func _aim_yard() -> void:
 	if goal.has("dock") or way.size() < 2:
 		return
 	var b: Vector2 = way[-1]
-	var a: Vector2 = way[-2]
-	var d: float = signf(b.x - a.x)
-	if absf(b.x - a.x) < 40.0 or absf(b.y - a.y) > 1.0:
+	var rv: Array = way.slice(maxi(0, way.size() - 14))
+	rv.reverse()
+	var d: float = -_straight(rv, goal["rz"])
+	if d == 0.0:
 		return
 	var y: Dictionary = _yard(goal, d, float(goal["x"]), float(goal["door"]["z"]) + 11.0 if goal.has("door") else float(goal["z"]) + 14.0)
 	if y.is_empty():
 		return
-	way[-1] = Vector2(b.x - d * float(y["dx"]), b.y)
+	var ex: float = b.x - d * float(y["dx"])
+	while way.size() > 2 and (way[-2].x - ex) * d > -3.0:
+		way.pop_back()
+	way[-1] = Vector2(ex, b.y)
 	y["i"] = way.size() - 1
 	y["road"] = b
 	way += _in(y)
@@ -792,24 +883,41 @@ func _leave() -> void:
 		# يطلع من الساحة للشارع ويكمل بنفس الاتجاه
 		var o: Array = _out(yard)
 		var g: float = yard["dir"]
-		var rz: float = float(yard["p"]["rz"]) + g * 4.0
-		_start([p, o[1], Vector2(o[1].x, rz), Vector2(o[1].x + g * 60.0, rz)])
+		var q: Vector2 = road.snap_road(o[1].x, yard["p"]["rz"])["p"]
+		_start([p, o[1]] + _ahead(q, Vector2(g, 0)))
 	else:
-		_start([p, p + d * 120.0])
+		_start([p] + _ahead(p, d))
 	yard = {}
 	game.net.push_card()
+
+
+# نقاط لگدام على نفس الشارع، بمسار اليمين
+func _ahead(p: Vector2, d: Vector2) -> Array:
+	var n: Dictionary = road.snap_road(p.x, p.y)
+	var e: Dictionary = game.city.edges[n["e"]]
+	var m: float = 1.0 if d.dot(n["f"]) >= 0.0 else -1.0
+	var l: Array = []
+	var s: float = n["s"]
+	for k in 12:
+		s += m * 12.0
+		if s < 2.0 or s > float(e["l"]) - 2.0:
+			break
+		var o: Array = game.city.on_edge(n["e"], s)
+		var f: Vector2 = o[1] * m
+		l.append(o[0] + Vector2(-f.y, f.x) * game.city.lane(n["e"]))
+	return l if not l.is_empty() else [p + d * 20.0]
 
 
 func text() -> String:
 	match cst:
 		"come":
-			return "التكسي بالطريق إلك، %d م" % roundi(maxf(0.0, full - done))
+			return "التكسي بالطريق إلك"
 		"here":
 			return "التكسي وصل، ينتظرك"
 		"ride":
 			return "رايحين إلى %s، باقي %s" % [goal_n, game._dist_text(maxf(0.0, full - done))]
 	if bst == "go":
-		return "تعبر إلى %s" % game.city.docks[game.city.docks[dock]["to"]]["n"]
+		return "رايح إلى %s" % game.city.docks[bto]["n"] if with == 0 else "راكب ويه صاحبك بالبلم"
 	return ""
 
 
@@ -871,7 +979,7 @@ func update(dt: float) -> void:
 		"off":
 			_run(dt)
 			var p := Vector2(cab.position.x, cab.position.z)
-			if ct > 14.0 or p.distance_to(game.pos2()) > 85.0 or full - done < 3.0 or game.city.on_water(p):
+			if ct > 14.0 or p.distance_to(game.pos2()) > 85.0 or full - done < 3.0 or p.x > City.WX:
 				drop_cab()
 				return
 	if cab != null:
@@ -970,7 +1078,10 @@ func _roll(dt: float, st: float) -> void:
 	cab.position.x += sin(cab.rotation.y) * cv * dt
 	cab.position.z += cos(cab.rotation.y) * cv * dt
 	spin += cv * dt / float(cab.get_meta("r"))
-	cab.position.y = lerpf(cab.position.y, game.ground_y(Vector2(cab.position.x, cab.position.z)), minf(1.0, dt * 10.0))
+	cab.position.y = lerpf(cab.position.y, game.ground_y(Vector2(cab.position.x, cab.position.z), cab.position.y + 0.3), minf(1.0, dt * 14.0))
+	var lv: Vector3 = game.lean(cab.position.x, cab.position.z, cab.position.y, cab.rotation.y, 2.4)
+	cab.rotation.x = lerpf(cab.rotation.x, lv.x, minf(1.0, dt * 8.0))
+	cab.rotation.z = lerpf(cab.rotation.z, lv.z, minf(1.0, dt * 8.0))
 	Cars.sway(cab, 0.0, cv * cs * 0.8, dt)
 	Cars.roll(cab, spin, -cs / 0.62, cv, true)
 
@@ -995,9 +1106,7 @@ func _plan_dodge(at: Vector2, dir: Vector2, rt: Vector2) -> void:
 	opt.sort_custom(func(x: float, y: float) -> bool: return absf(x - dodge) < absf(y - dodge))
 	for o in opt:
 		var w: Vector2 = at + rt * o
-		var k: float = w.x if absf(dir.y) > absf(dir.x) else w.y
-		var off: float = absf(k - roundf(k / C) * C)
-		if off > 7.4:
+		if game.city.road_d(w.x, w.y) > -0.8:
 			continue
 		var free: bool = true
 		for q in cars_l:

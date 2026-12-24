@@ -680,6 +680,9 @@ func step(dt: float) -> void:
 	_hands(dt)
 	_curl(dt)
 	_jump(dt)
+	_climb_pose()
+	_air(dt)
+	_dust(dt)
 	_fall(dt)
 	_pack()
 
@@ -755,6 +758,78 @@ func _jump(dt: float) -> void:
 			_ik(q[0], lo.lerp(top, hi) + up, Vector3(0.9 * q[1], 1.2, -0.4) + up, w, false)
 
 
+# التسلق: hang شكد متعلگ، pull مرحلة السحب، edge مكان الحافة بالعالم
+var hang: float = 0.0
+var pull: float = 0.0
+var edge: Vector3 = Vector3.ZERO
+# بالهوا وهو يوگع
+var air: float = 0.0
+var air_k: float = 0.0
+# بعد الگومة ينكت نفسه ويباوع على روحه: ثواني باقية
+var dust: float = 0.0
+const DUST := 1.7
+
+
+func _climb_pose() -> void:
+	if hang <= 0.01 and pull <= 0.01:
+		return
+	var s: float = 0.965 if g == "f" else 1.0
+	var iv: Transform3D = global_transform.affine_inverse()
+	var e: Vector3 = iv * edge
+	var k: float = smoothstep(0.0, 0.55, pull) * (1.0 - smoothstep(0.75, 1.0, pull))
+	# بالسحب الصدر يميل فوگ الحافة، وبعدها يعدل
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.55 * k), 1.0)
+	_twist(HEAD, Quaternion(Vector3.RIGHT, -0.45 * hang * (1.0 - k)), 1.0)
+	if hang > 0.01:
+		for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
+			var to := Vector3(0.23 * q[1], e.y, maxf(0.16, e.z))
+			_ik(q[0], to, to + Vector3(0.55 * q[1], -0.7, -0.5), hang, false)
+	var kick: float = sin(clampf(pull, 0.0, 1.0) * PI)
+	if pull <= 0.01:
+		# متعلگ: رجليه على الحايط
+		_ik(LEG_L, Vector3(0.13, 0.36, 0.24) * s, Vector3(0.3, 1.0, 1.6), hang * 0.9, true)
+		_ik(LEG_R, Vector3(-0.13, 0.12, 0.20) * s, Vector3(-0.3, 0.8, 1.6), hang * 0.9, true)
+	else:
+		# يرفع ركبته على الحافة وبعدها الثانية
+		var a: float = smoothstep(0.15, 0.55, pull) * (1.0 - smoothstep(0.85, 1.0, pull))
+		_ik(LEG_R, Vector3(-0.14, 0.52, 0.34) * s, Vector3(-0.35, 1.2, 1.6), a, true)
+		_ik(LEG_L, Vector3(0.12, 0.10, -0.18) * s, Vector3(0.25, 0.6, 1.4), kick * 0.6, true)
+
+
+# يرفرف بإيديه وهو يوگع
+func _air(dt: float) -> void:
+	air_k = move_toward(air_k, air, dt * 4.0)
+	if air_k <= 0.01:
+		return
+	var f: float = sin(tm * 11.0)
+	_ik(ARM_L, Vector3(0.62, 1.55 + 0.20 * f, 0.10 - 0.16 * f), Vector3(0.7, 0.4, -0.7), air_k, false)
+	_ik(ARM_R, Vector3(-0.62, 1.55 - 0.20 * f, 0.10 + 0.16 * f), Vector3(-0.7, 0.4, -0.7), air_k, false)
+	_ik(LEG_L, Vector3(0.18, 0.24 + 0.10 * f, 0.14 + 0.16 * f), Vector3(0.3, 0.8, 1.6), air_k * 0.9, true)
+	_ik(LEG_R, Vector3(-0.18, 0.24 - 0.10 * f, 0.14 - 0.16 * f), Vector3(-0.3, 0.8, 1.6), air_k * 0.9, true)
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.22), air_k)
+
+
+# ينكت ملابسه: الصدر، وبعده الفخذ يمين ويسار، وراسه منزل على نفسه
+func _dust(dt: float) -> void:
+	if dust <= 0.0:
+		return
+	if want == "down" or speed > 0.5:
+		dust = 0.0
+		return
+	dust = maxf(0.0, dust - dt)
+	var t: float = DUST - dust
+	var w: float = smoothstep(0.0, 0.22, t) * smoothstep(0.0, 0.28, dust)
+	var s: float = 0.965 if g == "f" else 1.0
+	var b: float = sin(t * 15.0)
+	var c: float = smoothstep(0.62, 0.85, t)
+	_twist(SPINE, Quaternion(Vector3.RIGHT, lerpf(0.10, 0.34, c)), w)
+	_twist(HEAD, Quaternion(Vector3.RIGHT, 0.42) * Quaternion(Vector3.UP, 0.22 * sin(t * 3.4)), w)
+	var l: Vector3 = Vector3(0.10, 1.22 + 0.07 * b, 0.30).lerp(Vector3(0.19, 0.84 + 0.09 * b, 0.25), c) * s
+	var r: Vector3 = Vector3(-0.13, 1.12 - 0.07 * b, 0.29).lerp(Vector3(-0.19, 0.84 - 0.09 * b, 0.25), c) * s
+	_ik(ARM_L, l, Vector3(0.9, 0.7, -0.3), w, false)
+	_ik(ARM_R, r, Vector3(-0.9, 0.7, -0.3), w, false)
+
+
 # الوگعة الفيزيائية، موجودة بس وهو طايح
 var rag: Ragdoll = null
 var push := Vector3.ZERO
@@ -772,9 +847,10 @@ func _fall(dt: float) -> void:
 	elif rag != null:
 		if rag.up < 0.0:
 			rag.rise()
-		rag.up += dt / 1.35
+		rag.up += dt / 1.65
 		if rag.up >= 1.0:
 			drop_rag()
+			dust = DUST
 	if rag != null:
 		rag.apply(self)
 		var at: Vector3 = sk.get_bone_global_pose(PELVIS).origin

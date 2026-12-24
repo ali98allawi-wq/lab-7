@@ -10,8 +10,8 @@ const SUB := Color("9fc3c7")
 const GOLD := Color("ffc93c")
 const RED := Color("e8432e")
 const TEAL := Color("12908f")
-# شوارع بيها بارك على الرصيف: عمود، صف
-const STREET := [[3, 4], [5, 6], [10, 2], [12, 9], [14, 3], [2, 9], [6, 10], [11, 11]]
+# بارك بأرض الميناء والساحل والمطار
+const YARD := [[1500.0, 2150.0, "الميناء"], [3090.0, 765.0, "الميناء الشمالي"], [1720.0, 2945.0, "الميناء الجنوبي"], [3140.0, 2120.0, "حي النهر"], [3362.0, 1702.0, "الكورنيش"]]
 
 var game: Variant = null
 # {p مكان الوگوف، c مكان السيارة، h اتجاهها}
@@ -32,14 +32,17 @@ func setup() -> void:
 		var s: Dictionary = _yard(p)
 		if not s.is_empty():
 			spots.append(s)
-	for q in STREET:
-		var x: float = q[0] * C
-		var z: float = q[1] * C + 62.0
-		spots.append({"p": Vector2(x + 10.4, z), "c": Vector2(x + 6.3, z + 0.5), "h": 0.0, "n": "الشارع"})
+	for q in YARD:
+		for t in 40:
+			var w := Vector2(q[0] + (t % 8) * 4.0 - 14.0, q[1] + (t / 8) * 5.0 - 10.0)
+			var y: float = game.ground_y(w)
+			if absf(y) < 0.3 and absf(game.ground_y(w + Vector2(4.2, 2.6)) - y) < 0.1 and absf(game.ground_y(w + Vector2(4.2, -2.6)) - y) < 0.1 and _free(w, 1.4) and _free(w + Vector2(4.2, 0), 2.4):
+				spots.append({"p": w, "c": w + Vector2(4.2, 0), "h": 0.0, "n": q[2]})
+				break
 	_meshes()
 	for s in spots:
 		var n := Node3D.new()
-		n.position = Vector3(s["p"].x, 0.0, s["p"].y)
+		n.position = Vector3(s["p"].x, game.ground_y(s["p"]), s["p"].y)
 		add_child(n)
 		for m in [mesh, glow]:
 			var i := MeshInstance3D.new()
@@ -150,7 +153,7 @@ func _cars(p: Vector2) -> void:
 			var n: Node3D = game.cars.make_player(game.garage[i], game.menus.look(), 1)
 			n.get_meta("driver").visible = false
 			game.add_child(n)
-			n.position = Vector3(_where(i).x, 0.02, _where(i).y)
+			n.position = Vector3(_where(i).x, game.ground_y(_where(i)) + 0.01, _where(i).y)
 			n.rotation.y = float(game.garage[i]["at"][2])
 			out[i] = n
 			return

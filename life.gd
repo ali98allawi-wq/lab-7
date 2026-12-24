@@ -73,6 +73,26 @@ func hurt(im: float, walk: bool = false, dir: Vector2 = Vector2.ZERO) -> void:
 		fall(Vector3(dir.x, 0, dir.y) * clampf(im * 0.55, 2.4, 6.5))
 
 
+# ضرر مباشر (وگعة من فوگ)
+func blow(k: float) -> void:
+	if out > 0.0 or game.mode != "play":
+		return
+	blood = maxf(0.0, blood - k)
+	flash = maxf(flash, clampf(0.3 + k / 60.0, 0.3, 0.95))
+	game.profile.queue_redraw()
+	if game.vibrate:
+		Input.vibrate_handheld(200)
+
+
+# وگع بالبحر: يگعد بالعيادة
+func drown() -> void:
+	if out > 0.0 or game.mode != "play" or game.scene.on:
+		return
+	game.climb = {}
+	_start_faint()
+	game.toast("وگعت بالماي، نطلعك للعيادة...")
+
+
 # يطيح على الگاع ويگوم وحده
 func fall(push: Vector3 = Vector3.ZERO) -> void:
 	if game.in_car or game.buddy.st != "" or game.rides.on_boat():
@@ -83,7 +103,9 @@ func fall(push: Vector3 = Vector3.ZERO) -> void:
 		game.me_after = Callable()
 	elif not game.ent.is_empty():
 		return
-	down = 4.2
+	down = 4.9
+	game.climb = {}
+	game.me_node.hang = 0.0
 	game.me_node.push = push if push != Vector3.ZERO else Vector3(-sin(game.me_h), 0, -cos(game.me_h)) * 3.2
 	game.stop_dance()
 	game.me_path = []
@@ -163,9 +185,13 @@ func _faint(dt: float) -> void:
 		game.cash = maxi(0, game.cash - FEE)
 		game.tick = 0.0
 		var s: Dictionary = game.nav.snap_road(p["x"], p["z"])
-		game.car_x = s["p"].x + 3.4
-		game.car_z = s["p"].y
-		game.car_h = 0.0
+		game.me_g = 0.15
+		game.me_y = 0.0
+		var f0: Vector2 = s["f"]
+		game.car_x = s["p"].x - f0.y * 3.6
+		game.car_z = s["p"].y + f0.x * 3.6
+		game.car_h = atan2(f0.x, f0.y)
+		game.car_gy = 0.0
 		game.buddy.clear()
 	if out <= 0.0:
 		out = 0.0

@@ -49,7 +49,8 @@ const Park = preload("res://park.gd")
 const MEN := ["علي", "كرار", "مصطفى", "حسين", "سيف", "أحمد", "حيدر", "يوسف", "مهدي", "عباس", "عمر", "ليث", "أبو جاسم", "أبو سجاد"]
 const WOMEN := ["زهراء", "نور", "فاطمة", "رقية", "شهد", "مريم", "تبارك", "سارة", "أم حسن", "أم علي", "دعاء", "هدى"]
 const C := 140.0
-const SHOW := Vector2(1330.0, 796.0)  # مكان عرض الشخصية بقائمة البدء
+const KM := 0.857
+const SHOW := Vector2(2279.2, 1376.0)  # مكان عرض الشخصية بقائمة البدء
 const PANEL := Color("0e2a33")
 const CARD := Color("16404d")
 const TXT := Color("f3f7f7")
@@ -361,7 +362,19 @@ var run_on: bool = false
 var me_steps: int = 0
 var hopping: bool = false
 # ارتفاعي فوگ الگاع لما أصعد على سيارة، وسرعة النزول
+# ارتفاع الگاع تحتي، وارتفاعي فوگها
+var me_g: float = 0.0
 var me_y: float = 0.0
+# أعلى نقطة من بدت الطيحة
+var me_top: float = 0.0
+var car_rx: float = 0.0
+var car_rz: float = 0.0
+var sea_t: float = 0.0
+# التسلق: فاضي = ما يتسلق
+var climb: Dictionary = {}
+var cam_side: float = 0.0
+var sea_k: float = 0.0
+var sea_cd: float = 0.0
 var me_vy: float = 0.0
 var cam_y: float = 0.0
 var hotel: Hotel
@@ -512,14 +525,12 @@ func _build() -> void:
 		await dl.finished
 	city = City.new(self, mat, font)
 	cars = Cars.new(mat)
-	city.build_ground()
-	for i in City.NX:
-		for j in City.NZ:
-			city.build_cell(i, j)
-			if j % 4 == 3:
-				_progress(0.65 * (i * City.NZ + j) / (City.NX * City.NZ))
-				await get_tree().process_frame
-	city.finish()
+	var steps: Array = city.steps()
+	for i in steps.size():
+		var stp: Callable = steps[i]
+		stp.call()
+		_progress(0.65 * (i + 1) / steps.size())
+		await get_tree().process_frame
 	sounds.setup()
 	await get_tree().process_frame
 	feast = Feast.new()
@@ -623,6 +634,7 @@ func _build() -> void:
 		peds.append({"id": -1, "m": q, "fem": fem, "n": nm, "x": -9999.0, "z": -9999.0, "h": 0.0, "hold": 0.0, "snap": true, "say": 0.0, "cd": 0.0, "lbl": bub})
 	cam_h = heading()
 	Human.wall = _hit
+	Human.Ragdoll.ground = ground_y
 	park.setup()
 	set_quality(quality)
 	M3d.let_go()
@@ -714,7 +726,7 @@ func _make_world() -> void:
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_density = 1.0
-	env.fog_depth_curve = 1.0
+	env.fog_depth_curve = 0.6
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -725,7 +737,7 @@ func _make_world() -> void:
 	cam = Camera3D.new()
 	cam.fov = 60.0
 	cam.near = 0.3
-	cam.far = 620.0
+	cam.far = 4200.0
 	# المدينة بطبقة منفصلة، وشاشة اللعبة نفسها بيها رسم ثنائي بس: صورة المدينة وفوقها الأزرار.
 	# هيچ ما يكدر كرت الشاشة يرسم المدينة فوق القوائم مهما كان نوعه
 	sv = SubViewport.new()
@@ -753,8 +765,8 @@ func _make_world() -> void:
 	smooth_mat.shader = fs
 	back.add_child(view)
 	var sm := SphereMesh.new()
-	sm.radius = 560.0
-	sm.height = 1120.0
+	sm.radius = 3900.0
+	sm.height = 7800.0
 	sm.radial_segments = 24
 	sm.rings = 12
 	var sh := Shader.new()
@@ -764,7 +776,7 @@ func _make_world() -> void:
 	sm.material = sky_mat
 	sky = MeshInstance3D.new()
 	sky.mesh = sm
-	sky.extra_cull_margin = 2000.0
+	sky.extra_cull_margin = 9000.0
 	add_child(sky)
 	# المطر
 	rain = CPUParticles3D.new()
@@ -1570,8 +1582,12 @@ func _open(title: String, side: bool = false, closer: Callable = Callable(), foc
 	p.add_theme_stylebox_override("panel", ps)
 	back.add_child(p)
 	if side:
-		p.position = Vector2(s.x * 0.5, 14)
-		p.size = Vector2(s.x * 0.5 - 14, s.y - 28)
+		# عرضها 41% من الشاشة، والشخص يبقى مبين كامل على اليسار
+		var pw: float = s.x * 0.41
+		var ks: float = pw / (s.x * 0.5 - 14.0)
+		p.position = Vector2(s.x - pw - 14.0, 14)
+		p.size = Vector2(s.x * 0.5 - 14.0, (s.y - 28.0) / ks)
+		p.scale = Vector2(ks, ks)
 	else:
 		p.position = Vector2(40, 24)
 		p.size = s - Vector2(80, 48)
@@ -2015,7 +2031,6 @@ func _view_size() -> void:
 
 func set_quality(q: int) -> void:
 	quality = q
-	cam.far = 620.0
 	Human.bias = 1 if q == 0 else 0
 	var lv: int = 0 if q == 2 else 1
 	if cars.lite != lv:
@@ -2054,10 +2069,7 @@ func gfx_apply() -> void:
 	var d: Dictionary = QUALITY[quality]
 	_view_size()
 	var fr: float = gfx_far()
-	for n in city.detail_nodes:
-		n.visibility_range_end = minf(float(d["det"]) + 100.0, fr + 60.0)
-	for n in city.cell_nodes:
-		n.visibility_range_end = fr + 130.0
+	city.ranges(fr, float(d["det"]))
 	show_cars = roundi(14.0 * gfx_crowd()) if gfx.has("crowd") else int(d["cars"])
 	show_peds = roundi(10.0 * gfx_crowd()) if gfx.has("crowd") else int(d["ped"])
 	near_cars = float(d["near"])
@@ -2092,7 +2104,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if dialog != null or mode == "menu":
 		# سحب على النص الفاضي يدوّر الكاميرا حول اللاعب أو السيارة
-		if event is InputEventScreenDrag and (dlg_side or dialog == null) and (dialog == null or event.position.x < ui.size.x * 0.5):
+		if event is InputEventScreenDrag and (dlg_side or dialog == null) and (dialog == null or event.position.x < ui.size.x * 0.57):
 			if mode == "play" and focus.is_empty():
 				yaw -= event.relative.x * 0.006 * sens.x
 				tilt = clampf(tilt + event.relative.y * 0.005 * sens.y, -0.75, 1.2)
@@ -2303,6 +2315,9 @@ func _hop() -> void:
 	still = 0.0
 	idle_show = 0.0
 	me_act_t = 0.0
+	if me_v > 1.2 and _grab_edge():
+		sounds.hit("jump")
+		return
 	me_node.hop(me_v > 2.6)
 	sounds.hit("jump")
 	hopping = true
@@ -2601,20 +2616,23 @@ func _answer(t: String) -> void:
 
 
 # ارتفاع الأرض: الشارع، ساحات المحلات، أرضيات المحلات، الحدائق
-func ground_y(p: Vector2) -> float:
-	if p.x > City.RX0 - 1.5 and p.x < City.RX1 + 1.5 and city.pier_at(p) >= 0:
-		return 0.23
-	for q in city.places:
-		if absf(p.x - q["x"]) < 48.0 and p.y < q["j"] * C + 127.0:
-			if q.has("in") and q["in"].has_point(p):
-				return 0.15
-			if p.y > q["j"] * C + 45.5:
-				return 0.12
-	var i: int = floori(p.x / C)
-	var j: int = floori(p.y / C)
-	if city.parks.has(i * 100 + j) and Rect2(i * C + 13.0, j * C + 13.0, 114.0, 114.0).has_point(p):
-		return 0.16
-	return 0.0
+func ground_y(p: Vector2, y: float = INF) -> float:
+	if p.x > City.WX + 200.0:
+		return 0.03
+	return city.floor_y(p.x, p.y, y)
+
+
+# ميلان السيارة على الأرض: صعود ونزول وجنب
+func lean(x: float, z: float, y: float, h: float, l: float) -> Vector3:
+	if x > City.WX + 200.0:
+		return Vector3(0, h, 0)
+	var s: float = sin(h)
+	var c: float = cos(h)
+	var a: float = city.floor_y(x + s * l * 0.6, z + c * l * 0.6, y + 0.9)
+	var b: float = city.floor_y(x - s * l * 0.6, z - c * l * 0.6, y + 0.9)
+	var e: float = city.floor_y(x + c * 0.8, z - s * 0.8, y + 0.9)
+	var f: float = city.floor_y(x - c * 0.8, z + s * 0.8, y + 0.9)
+	return Vector3(clampf(-atan2(a - b, l * 1.2), -0.75, 0.75), h, clampf(atan2(e - f, 1.6), -0.6, 0.6))
 
 
 # غرف الفندق مكانها برّه المدينة، وعلى الخريطة تبين بمكان الفندق
@@ -2636,14 +2654,17 @@ func skip_to(h: float) -> void:
 	_sky_update(1.0)
 
 
-func foot_y(p: Vector2, ps: String) -> float:
+func foot_y(p: Vector2, ps: String, y: float = INF) -> float:
 	if p.x > City.WX + 200.0:
 		return 0.03
-	if p.x > City.RX0 and p.x < City.RX1 and city.on_water(p):
-		return Rides.DECK
 	if ps == "sit" or ps == "eat":
 		return sit_y(p.x, p.y)
-	return maxf(0.02, ground_y(p) - 0.01)
+	return ground_y(p, y)
+
+
+# ارتفاع رجلي الحقيقي
+func me_abs() -> float:
+	return me_g + me_y
 
 
 func _stand_up() -> void:
@@ -2705,7 +2726,7 @@ func _step_sound() -> void:
 	var kind: String = "road"
 	if shops.inside or hotel.in_room():
 		kind = "tile"
-	elif ground_y(pos2()) > 0.155:
+	elif me_abs() > -900.0 and city.soil(me_x, me_z) > 0:
 		kind = "grass"
 	sounds.step(kind, clampf(me_v / 6.0, 0.25, 1.0))
 
@@ -2791,7 +2812,8 @@ func _make_me() -> void:
 		me_node.queue_free()
 	me_node = cars.person(menus.look())
 	add_child(me_node)
-	me_node.position = Vector3(me_x, foot_y(Vector2(me_x, me_z), me_pose), me_z)
+	me_g = foot_y(Vector2(me_x, me_z), me_pose, me_abs() + 0.3 if me_g > 0.5 else INF)
+	me_node.position = Vector3(me_x, me_abs(), me_z)
 	me_node.rotation.y = me_h
 	if car_node != null and in_car:
 		_make_car()
@@ -2849,7 +2871,7 @@ func pose_now() -> String:
 
 
 # باقي هالكد من وقت الوگعة: يبدي يگوم
-const RISE := 1.4
+const RISE := 2.7
 
 
 func _lie() -> void:
@@ -2940,14 +2962,20 @@ func _make_car() -> void:
 
 
 # يرجع (دفع x، دفع z، هل صار تصادم). who: 0 كاميرا، 1 لاعب، 2 سيارة
-func _hit(x: float, z: float, r: float, who: int = 0) -> Vector3:
+func _hit(x: float, z: float, r: float, who: int = 0, y: float = NAN) -> Vector3:
 	var px: float = x
 	var pz: float = z
 	var h: float = 0.0
+	if x > City.WX + 200.0:
+		y = 0.0
+	elif is_nan(y):
+		y = me_abs() if who == 1 else car_gy if who == 2 and absf(x - car_x) + absf(z - car_z) < 9.0 else city.floor_y(x, z)
 	var ci: int = floori(x / C)
 	var cj: int = floori(z / C)
 	for a in range(ci - 1, ci + 2):
 		for b in range(cj - 1, cj + 2):
+			if y > 5.0 and who > 0:
+				continue
 			var list: Array = city.cols.get(a * 100 + b, [])
 			if who > 0:
 				list = list + city.props.get(a * 100 + b, [])
@@ -2981,7 +3009,42 @@ func _hit(x: float, z: float, r: float, who: int = 0) -> Vector3:
 						pz = q.position.y - r
 					else:
 						pz = e.y + r
-	if who > 0:
+	# البنايات والأسيجة المايلة: ندور بس يمنا
+	var bl: Variant = city.obb_h.get(floori(px / City.HASH) * 4096 + floori(pz / City.HASH))
+	if bl != null:
+		var ob: PackedFloat32Array = city.obb
+		var tall: float = 0.2 if who == 0 else 1.7
+		for n in bl:
+			var k: int = n * 8
+			if y > ob[k + 7] - 0.42 or y + tall < ob[k + 6]:
+				continue
+			var dx: float = px - ob[k]
+			var dz: float = pz - ob[k + 1]
+			var c: float = ob[k + 4]
+			var s: float = ob[k + 5]
+			var u: float = dx * c - dz * s
+			var w: float = dx * s + dz * c
+			var hx: float = ob[k + 2]
+			var hz: float = ob[k + 3]
+			var qx: float = clampf(u, -hx, hx)
+			var qz: float = clampf(w, -hz, hz)
+			var ex: float = u - qx
+			var ez: float = w - qz
+			var d2: float = ex * ex + ez * ez
+			if d2 >= r * r:
+				continue
+			h = 1.0
+			if d2 > 0.000001:
+				var l: float = sqrt(d2)
+				u = qx + ex / l * r
+				w = qz + ez / l * r
+			elif hx - absf(u) < hz - absf(w):
+				u = (hx + r) * (1.0 if u >= 0.0 else -1.0)
+			else:
+				w = (hz + r) * (1.0 if w >= 0.0 else -1.0)
+			px = ob[k] + u * c + w * s
+			pz = ob[k + 1] - u * s + w * c
+	if who > 0 and y < city.land_y(px, pz) + 3.5:
 		# جذوع الشجر والنخل وأعمدة الضوا: دوائر صغيرة محفوظة بمربعات 10 متر
 		var gx: int = floori(px / 10.0)
 		var gz: int = floori(pz / 10.0)
@@ -3002,10 +3065,10 @@ func _hit(x: float, z: float, r: float, who: int = 0) -> Vector3:
 						h = 1.0
 	if px > City.WX + 200.0:
 		return Vector3(px - x, pz - z, h)
-	if px < -10.0 or px > City.WX + 10.0 or pz < -10.0 or pz > City.WZ + 10.0:
+	if px < -10.0 or px > City.WX + 10.0 or pz < City.NORTH or pz > City.WZ + 10.0:
 		h = 1.0
 		px = clampf(px, -10.0, City.WX + 10.0)
-		pz = clampf(pz, -10.0, City.WZ + 10.0)
+		pz = clampf(pz, City.NORTH, City.WZ + 10.0)
 	return Vector3(px - x, pz - z, h)
 
 
@@ -3049,6 +3112,8 @@ func _process(delta: float) -> void:
 			pass
 		elif _entering(dt):
 			pass
+		elif _climb_step(dt):
+			pass
 		elif dialog == null:
 			if in_car:
 				_drive(dt)
@@ -3066,6 +3131,7 @@ func _process(delta: float) -> void:
 		if not scene.on:
 			_push_people()
 		_height(dt)
+		_sea_step(dt)
 		# سيارتي مسحوبة وأنا برّاها: الحبل يسحبها وحدها
 		if buddy.towed() and not (in_car and dialog == null and ent.is_empty()):
 			_drive(dt)
@@ -3228,9 +3294,7 @@ func _sound(_dt: float) -> void:
 	sounds.level("city", (0.12 if night else 0.3) * (0.5 if in_car or shops.inside else 1.0) * out)
 	sounds.level("night", (0.42 if night else 0.0) * closed * (1.0 - rain_a) * out)
 	# النهر ينسمع كل ما تقرب من ضفته
-	var x: float = pos2().x
-	var rd: float = maxf(0.0, maxf(City.RX0 - x, x - City.RX1))
-	sounds.level("river", clampf(1.0 - rd / 40.0, 0.0, 1.0) * 0.5 * closed * out)
+	sounds.level("river", sea_k * 0.5 * closed * out)
 	# رعد ويه المطر، كل مرة صوت
 	if rain_a > 0.6 and mode == "play":
 		boom_t -= _dt
@@ -3311,7 +3375,10 @@ func _drive(dt: float) -> void:
 		# الهندبريك يقفل التايرات الورانية: تبطي وتفلت بالدورة
 		v = move_toward(v, 0.0, 7.5 * grip * dt)
 	brake_k = 1.0 if (brake and v > -0.2) or pull else 0.0
-	v = clampf(v, -7.0, maxf(mx, v - 6.0 * dt))
+	# الطلعة تسحب والنزلة تدفع
+	if absf(car_rx) > 0.02 and (absf(v) > 0.4 or gas):
+		v += sin(car_rx) * 6.0 * dt
+	v = clampf(v, -7.0, maxf(mx * 1.08, v - 6.0 * dt))
 	# زاوية التايرات تقل بالسرعة، والاستدارة محدودة بتماسك الشارع
 	var two: bool = Cars.TWO.has(c["k"])
 	var base: float = float(d["l"]) * (1.28 if not two else 1.35)
@@ -3582,9 +3649,17 @@ func _walk(dt: float) -> void:
 		# بالهوا: القفزة لگدام تحافظ على سرعتها، والقفزة بالمكان ما تمشي
 		want = maxf(me_v, 5.2) if me_node.hop_run and me_node.hop_t > 0.05 else (me_v if me_node.hop_run else (2.4 if l > 0.3 else 0.0))
 		still = 0.0
+	# بالقفزة: إذا وصل لحافة يمسكها
+	if me_node.hop_t > 0.08 and l > 0.3 and me_v > 1.0 and _grab_edge():
+		return
 	# فوگ السيارة يمشي على كيفه حتى ما يطفر من الجهة الثانية
 	if me_y > 0.3:
-		want = minf(want, 2.4)
+		want = me_v if me_vy < -0.05 else minf(want, 2.4)
+	elif me_v > 0.5 and absf(me_x) < City.WX:
+		# الطلعة تبطئ والنزلة تسرّع شوي
+		var ah: float = city.floor_y(me_x + sin(me_h) * 0.7, me_z + cos(me_h) * 0.7, me_abs()) - me_g
+		if ah > 0.1:
+			want *= clampf(1.15 - ah * 0.9, 0.35, 1.0)
 	me_v = move_toward(me_v, want, dt * (7.5 if want > me_v else 13.0))
 	if me_v > 0.08:
 		me_x += sin(me_h) * me_v * dt
@@ -3666,7 +3741,26 @@ func _height(dt: float) -> void:
 		me_y = 0.0
 		me_vy = 0.0
 		hopping = false
+		me_g = rides.SIT if rides.on_boat() and rides.bst != "in" else foot_y(Vector2(me_x, me_z), me_pose, me_g + 0.4)
+		me_top = me_g
 		return
+	if not climb.is_empty():
+		return
+	# الگاع تحتي: درج، رصيف، سطح، أو حافة أوگع منها
+	var ab: float = me_abs()
+	var ng: float = foot_y(Vector2(me_x, me_z), me_pose, ab)
+	var df: float = ng - me_g
+	if me_y <= 0.02:
+		if df < -0.55:
+			me_y = -df
+			me_g = ng
+			me_vy = 0.0
+			me_top = ab
+		else:
+			me_g = move_toward(me_g, ng, dt * maxf(3.2, absf(df) * 15.0))
+	else:
+		me_y = maxf(0.0, me_y - df)
+		me_g = ng
 	var base: float = 0.0
 	var on: Array = []
 	if (me_y > 0.0 or me_node.hop_t >= 0.0) and not life.busy():
@@ -3678,25 +3772,160 @@ func _height(dt: float) -> void:
 	if me_y < base:
 		me_y = move_toward(me_y, base, dt * 4.6)
 		me_vy = 0.0
+		me_top = me_abs()
 	elif me_y > base:
 		me_vy -= 9.8 * dt
 		me_y += me_vy * dt
 		if me_y <= base:
 			me_y = base
-			if me_vy < -1.2:
-				sounds.hit("land")
+			_land(me_top - me_abs())
 			me_vy = 0.0
-	elif not on.is_empty() and absf(float(on[5])) > 0.1:
-		# السيارة تحركت وهو فوگها: تاخذه وياها، وإذا أسرعت يفقد توازنه ويوگع
-		me_x += sin(on[2]) * float(on[5]) * dt
-		me_z += cos(on[2]) * float(on[5]) * dt
-		if absf(float(on[5])) > 4.5:
-			life.fall(Vector3(-sin(on[2]), 0, -cos(on[2])) * 3.0 * signf(float(on[5])))
+			me_top = me_abs()
+	else:
+		me_top = me_abs()
+		if not on.is_empty() and absf(float(on[5])) > 0.1:
+			# السيارة تحركت وهو فوگها: تاخذه وياها، وإذا أسرعت يفقد توازنه ويوگع
+			me_x += sin(on[2]) * float(on[5]) * dt
+			me_z += cos(on[2]) * float(on[5]) * dt
+			if absf(float(on[5])) > 4.5:
+				life.fall(Vector3(-sin(on[2]), 0, -cos(on[2])) * 3.0 * signf(float(on[5])))
+	me_node.air = clampf((me_top - me_abs() - 0.5) * 1.2, 0.0, 1.0) if me_y > base + 0.6 else 0.0
 	# النزلة من القفزة نفسها
 	if hopping and (me_node.hop_t < 0.0 or me_node.hop_t >= me_node.DIP + me_node.air_t()):
 		hopping = false
 		if me_vy == 0.0:
 			sounds.hit("land")
+
+
+# نزل من ارتفاع h: الواطي عادي، الطابق يتشقلب، والأعلى يتأذى، والعالي هواي للعيادة
+func _land(h: float) -> void:
+	if h < 0.25:
+		return
+	sounds.hit("land")
+	if h < 1.9 or life.busy():
+		return
+	var d := Vector3(sin(me_h), 0, cos(me_h)) * clampf(me_v * 0.8, 1.2, 4.0)
+	sounds.hit("hit", 1.35)
+	if h > 10.5:
+		life.blow(100.0)
+	elif h > 4.4:
+		life.blow(12.0 + (h - 4.4) * 8.0)
+	life.fall(d)
+
+
+# ============ التسلق ============
+
+# حافة گدامي أگدر أمسكها؟
+func _grab_edge() -> bool:
+	if in_car or life.busy() or not climb.is_empty() or me_pose != "" or rides.on_boat() or hotel.in_room() or shops.inside or me_x > City.WX:
+		return false
+	var e: Dictionary = city.ledge(me_x, me_z, me_h, me_abs())
+	if e.is_empty():
+		return false
+	var h: float = float(e["y"]) - me_abs()
+	climb = {"t": 0.0, "x0": me_x, "z0": me_z, "y0": me_abs(), "x1": e["ex"], "z1": e["ez"], "x2": e["tx"], "z2": e["tz"], "top": e["y"], "h": e["h"], "up": clampf(h * 0.13, 0.12, 0.62), "pull": clampf(0.45 + h * 0.08, 0.55, 0.85)}
+	me_node.hop_t = -1.0
+	hopping = false
+	me_v = 0.0
+	return true
+
+
+# يمسك، يتعلگ لحظة، يسحب نفسه، ويوگف فوگ
+func _climb_step(dt: float) -> bool:
+	if climb.is_empty():
+		return false
+	if life.busy() or in_car:
+		climb = {}
+		me_node.hang = 0.0
+		return false
+	var c: Dictionary = climb
+	c["t"] += dt
+	var t: float = c["t"]
+	var up: float = c["up"]
+	var hold: float = up + 0.12
+	var end: float = hold + float(c["pull"])
+	var top: float = c["top"]
+	var low: float = minf(float(c["y0"]), top - 2.02) if top - float(c["y0"]) < 2.02 else top - 2.02
+	me_h = lerp_angle(me_h, c["h"], minf(1.0, dt * 14.0))
+	var y: float
+	if t < hold:
+		var k: float = clampf(t / up, 0.0, 1.0)
+		k = 1.0 - (1.0 - k) * (1.0 - k)
+		y = lerpf(c["y0"], maxf(low, c["y0"]), k)
+		me_x = lerpf(c["x0"], c["x1"], k)
+		me_z = lerpf(c["z0"], c["z1"], k)
+		me_node.hang = smoothstep(0.35, 1.0, k)
+		me_node.pull = 0.0
+	else:
+		var k: float = clampf((t - hold) / float(c["pull"]), 0.0, 1.0)
+		var a: float = smoothstep(0.0, 0.72, k)
+		var b: float = smoothstep(0.55, 1.0, k)
+		y = lerpf(maxf(low, c["y0"]), top, a)
+		me_x = lerpf(c["x1"], c["x2"], b)
+		me_z = lerpf(c["z1"], c["z2"], b)
+		me_node.hang = 1.0 - smoothstep(0.62, 0.95, k)
+		me_node.pull = k
+	me_node.edge = Vector3(float(c["x1"]) + sin(c["h"]) * 0.42, top + 0.02, float(c["z1"]) + cos(c["h"]) * 0.42)
+	if not c.has("snd") and t >= up:
+		c["snd"] = true
+		sounds.hit("land", 1.5)
+	me_g = y
+	me_y = 0.0
+	me_vy = 0.0
+	me_top = y
+	Cars.pose(me_node, "idle", tm)
+	if t >= end:
+		climb = {}
+		me_node.hang = 0.0
+		me_node.pull = 0.0
+		me_v = 1.2
+	return true
+
+
+# ============ البحر ============
+
+func _sea_check() -> void:
+	if me_x > City.WX + 200.0 or mode != "play" or scene.on or rides.on_boat():
+		return
+	if sea_t > 0.0:
+		return
+	if city.in_sea(car_x, car_z, car_gy) and car_gy < City.SEA:
+		sea_t = 2.2
+		v = 0.0
+		if in_car:
+			gas_id = -1
+			brake_id = -1
+			toast("السيارة طبت بالماي!")
+	if not in_car and buddy.st == "" and climb.is_empty() and life.out <= 0.0 and me_abs() < City.SEA - 0.35 and city.in_sea(me_x, me_z, me_abs()):
+		life.drown()
+
+
+# الشاشة تسود شوي وتطلع السيارة بأقرب شارع
+func _sea_step(dt: float) -> void:
+	if sea_t <= 0.0:
+		return
+	var was: float = sea_t
+	sea_t = maxf(0.0, sea_t - dt)
+	var c: ColorRect = life.cover
+	if in_car and life.out <= 0.0:
+		c.visible = sea_t > 0.0
+		c.move_to_front()
+		c.color.a = smoothstep(2.2, 1.5, sea_t) * smoothstep(0.0, 0.8, sea_t)
+	if was > 1.2 and sea_t <= 1.2:
+		var q: Dictionary = city.near_edge(Vector2(car_x, car_z), true, 900.0)
+		if not q.is_empty():
+			var o: Array = city.on_edge(q["e"], clampf(q["s"], 8.0, maxf(8.0, float(city.edges[q["e"]]["l"]) - 8.0)))
+			var f: Vector2 = o[1]
+			var w: Vector2 = o[0] + Vector2(-f.y, f.x) * city.lane(q["e"])
+			car_x = w.x
+			car_z = w.y
+			car_h = atan2(f.x, f.y)
+			car_gy = o[2]
+			v = 0.0
+			slip = 0.0
+			var cc: Dictionary = my_car()
+			cc["b"] = maxf(0.05, float(cc["b"]) - 0.06)
+			_save()
 
 
 # كل شخص واگف يمي: مكانه وشكد ينزاح عنه بالمرة. اللاعبين الاثنين ينزاحون سوا
@@ -3856,7 +4085,7 @@ func _focus_view(dt: float) -> void:
 	cam.look_at(fc_at, Vector3.UP)
 	var half: float = 0.3 * tan(deg_to_rad(30.0))
 	if gfx_safe >= 2:
-		cam.set_perspective(60.0, 0.3, 620.0)
+		cam.set_perspective(60.0, 0.3, 4200.0)
 		cam.h_offset = half / 0.3 * ui.size.x / maxf(ui.size.y, 1.0) * push * float(f["d"]) * smoothstep(0.0, 1.0, fc_k)
 		return
 	cam.set_frustum(half * 2.0, Vector2(half * ui.size.x / maxf(ui.size.y, 1.0) * push * smoothstep(0.0, 1.0, fc_k), 0.0), 0.3, 620.0)
@@ -3882,9 +4111,13 @@ func _cam_in_car(q: Vector2, y: float, rider: bool) -> bool:
 
 
 func _view(dt: float) -> void:
-	car_gy = lerpf(car_gy, ground_y(Vector2(car_x, car_z)), minf(1.0, dt * 12.0))
+	var cg: float = ground_y(Vector2(car_x, car_z), car_gy + 0.6) if absf(car_gy) > 0.4 or absf(v) > 0.1 else ground_y(Vector2(car_x, car_z))
+	car_gy = lerpf(car_gy, cg, minf(1.0, dt * 14.0)) if absf(cg - car_gy) < 30.0 else cg
+	var cl0: Vector3 = lean(car_x, car_z, car_gy, car_h, Cars.DATA[my_car()["k"]]["l"])
+	car_rx = lerpf(car_rx, cl0.x, minf(1.0, dt * 9.0))
+	car_rz = lerpf(car_rz, cl0.z, minf(1.0, dt * 9.0))
 	car_node.position = Vector3(car_x, car_gy, car_z)
-	car_node.rotation = Vector3(0, car_h, Cars.roll(car_node, spin, steer, v, in_car or buddy.towed()))
+	car_node.rotation = Vector3(car_rx, car_h, car_rz + Cars.roll(car_node, spin, steer, v, in_car or buddy.towed()))
 	var dn: String = Cars.door_name(car_node, true)
 	var my_door: float = 0.0 if buddy.on() else door_k
 	for q0 in car_node.get_meta("doors", {}):
@@ -3901,7 +4134,7 @@ func _view(dt: float) -> void:
 	car_node.get_meta("driver").visible = in_car
 	var rider: bool = buddy.on()
 	if not rider or seat_k <= 0.0:
-		me_node.position = Vector3(me_x, foot_y(Vector2(me_x, me_z), me_pose) + me_y, me_z)
+		me_node.position = Vector3(me_x, me_abs(), me_z)
 		me_node.scale = Vector3.ONE
 	if rider:
 		if seat_k <= 0.0:
@@ -3926,14 +4159,14 @@ func _view(dt: float) -> void:
 		car_node.get_meta("driver").reach = hn if in_car else Vector3.INF
 		if not rider:
 			me_node.reach = hn if not ent.is_empty() and seat_k < 0.12 else Vector3.INF
-	me_lbl.position = Vector3(me_x, 2.05 + me_y, me_z) if not in_car else Vector3(car_x, 3.0, car_z)
+	me_lbl.position = Vector3(me_x, 2.05 + me_abs(), me_z) if not in_car else Vector3(car_x, 3.0 + car_gy, car_z)
 	if rider:
 		me_lbl.position = me_node.position + Vector3(0, 1.9, 0)
-	pas_lbl.position = Vector3(car_x, 2.9, car_z)
+	pas_lbl.position = Vector3(car_x, 2.9 + car_gy, car_z)
 	me_lbl.visible = focus.is_empty() or str(focus.get("t")) == "me"
 	menu_light.visible = mode == "menu" and gfx_safe < 1
 	menu_light.position = Vector3(stage_p.x + 2.5, 3.4, stage_p.y - 4.5) if stage_p == SHOW else Vector3(stage_p.x + 1.5, 3.2, stage_p.y + 4.0)
-	sky.position = Vector3(cam.position.x, 0, cam.position.z)
+	sky.position = cam.position * Vector3(1, 0, 1)
 	if mode == "menu" or not focus.is_empty():
 		_focus_view(dt)
 		return
@@ -3972,38 +4205,51 @@ func _view(dt: float) -> void:
 	var p: Vector2 = pos2()
 	var cl: float = Cars.DATA[rk]["l"]
 	var bt: bool = rides.on_boat()
-	var want: float = 6.8 if bt else 3.6 + cl * 1.75 + absf(rv) * 0.045 if ride else (3.2 if shops.inside or hotel.in_room() else 4.3)
-	if by != null and cl > 3.0:
-		want = 6.4
-	var h: float = 3.1 if bt else 1.75 + cl * 0.55 if ride else (2.1 if shops.inside or hotel.in_room() else 2.3)
-	want *= [1.0, 1.5, 0.72, 1.0][cam_kind]
+	var room: bool = shops.inside or hotel.in_room()
+	# ماشي: قريبة ومن ورا الكتف، والشخص على يسار النص. بالسيارة: بالنص
+	var want: float = 6.8 if bt else 3.3 + cl * 1.12 + absf(rv) * 0.04 if ride else 2.45 + clampf(me_v - 2.0, 0.0, 4.0) * 0.12
+	if by != null:
+		want = 6.4 if cl > 3.0 else 4.2
+	var h: float = 3.1 if bt else 1.15 + float(Cars.DATA[rk].get("top", 1.45)) * 0.72 if ride else 1.72
+	want *= [1.0, 1.5, 0.72 if ride else 0.85, 1.0][cam_kind]
 	if ride:
 		tilt = lerpf(tilt, 0.0, minf(1.0, dt * 1.2)) if yaw_hold < 0.0 else tilt
-	h += maxf(tilt, -h + 0.7) * (1.6 if tilt < 0.0 else 2.4) if tilt != 0.0 else 0.0
-	h = maxf(h, 0.55)
+	h += maxf(tilt, -h + 0.7) * (1.4 if tilt < 0.0 else 2.2) if tilt != 0.0 else 0.0
+	h = maxf(h, 0.45)
+	var side: float = 0.0 if ride or bt or by != null else 0.19 * want
+	cam_side = lerpf(cam_side, side, minf(1.0, dt * 6.0))
 	var a: float = cam_h + yaw
 	var dir := Vector2(sin(a), cos(a))
-	var q: Vector2 = p - dir * want
+	var rt := Vector2(-dir.y, dir.x) * cam_side
+	var gy: float = car_gy if ride and not rider else me_abs()
+	if rider and ride and is_instance_valid(buddy.car_node()):
+		gy = buddy.car_node().position.y
+	if bt:
+		gy = City.SEA
+	cam_y = lerpf(cam_y, gy, minf(1.0, dt * (14.0 if ride else 9.0))) if absf(cam_y - gy) < 12.0 else gy
+	var q: Vector2 = p + rt - dir * want
 	for i in 8:
-		if bt or _hit(q.x, q.y, 0.6).z == 0.0 and (ride or not _cam_in_car(q, h, rider)):
+		if bt or _hit(q.x, q.y, 0.28, 0, cam_y + h).z == 0.0 and (ride or not _cam_in_car(q, h, rider)):
 			break
 		q = q.lerp(p, 0.18)
-	cam_d += (q.distance_to(p) - cam_d) * minf(1.0, dt * 9.0)
-	q = p - dir * cam_d
-	cam_y = lerpf(cam_y, 0.0 if ride else me_y, minf(1.0, dt * 7.0))
-	cam.position = Vector3(q.x, h + cam_y + (want - cam_d) * 0.35, q.y)
-	cam.look_at(Vector3(p.x + dir.x * 3.0, (1.05 if ride else 1.35) + cam_y - tilt * 0.35, p.y + dir.y * 3.0), Vector3.UP)
+	cam_d += (q.distance_to(p + rt) - cam_d) * minf(1.0, dt * (9.0 if q.distance_to(p + rt) > cam_d else 22.0))
+	q = p + rt - dir * cam_d
+	var ey: float = h + cam_y + (want - cam_d) * 0.30
+	if not bt and p.x < City.WX:
+		ey = maxf(ey, city.floor_y(q.x, q.y, cam_y + h) + 0.55)
+	cam.position = Vector3(q.x, ey, q.y)
+	cam.look_at(Vector3(p.x + rt.x + dir.x * 3.0, (1.15 if ride else 0.98) + cam_y - tilt * 0.35, p.y + rt.y + dir.y * 3.0), Vector3.UP)
 	# إحساس السرعة
 	cam.fov = lerpf(cam.fov, 60.0 + (clampf(absf(rv) / 60.0, 0.0, 1.0) * 14.0 if ride else 0.0), minf(1.0, dt * 3.0))
-	rain.position = Vector3(p.x + dir.x * 8.0, 13.0, p.y + dir.y * 8.0)
-	beam.position = Vector3(car_x + sin(car_h) * 2.2, 0.9, car_z + cos(car_h) * 2.2)
+	rain.position = Vector3(p.x + dir.x * 8.0, 13.0 + cam_y, p.y + dir.y * 8.0)
+	beam.position = Vector3(car_x + sin(car_h) * 2.2, 0.9 + car_gy, car_z + cos(car_h) * 2.2)
 	beam.rotation = Vector3(-0.1, car_h + PI, 0)
 	var n: int = 0
 	for i in 16 if arrows_on else 0:
 		var s: Array = nav.along(7.0 + i * 8.0 + fmod(tm * 7.0, 8.0))
 		if s.is_empty():
 			break
-		arrows.set_instance_transform(n, Transform3D(Basis(Vector3.UP, s[1]), Vector3(s[0].x, 0.32, s[0].y)))
+		arrows.set_instance_transform(n, Transform3D(Basis(Vector3.UP, s[1]), Vector3(s[0].x, float(s[2]) + 0.32, s[0].y)))
 		n += 1
 	arrows.visible_instance_count = n
 	dial.kmh = roundi(absf(rv) * 3.6)
@@ -4046,9 +4292,10 @@ func _sky_update(dt: float) -> void:
 	sky_mat.set_shader_parameter("disc", (1.0 - cur_mix) * smoothstep(-0.1, 0.05, up))
 	env.background_color = hor
 	cars.sky(top, hor)
+	city.light(clampf(night * 1.1 + cur_dark * 0.4, 0.0, 1.0), hor, 1.0 if rain_a > 0.3 else 0.0)
 	env.fog_light_color = hor
-	env.fog_depth_end = cur_far
-	env.fog_depth_begin = cur_far * 0.25
+	env.fog_depth_end = cur_far * 7.0
+	env.fog_depth_begin = cur_far * 0.06
 	env.ambient_light_color = Color("7f95d8").lerp(Color("eef4ff"), day)
 	env.ambient_light_energy = lerpf(0.27, 0.5, day)
 	var ld: Vector3 = sd if up > 0.0 else -sd
@@ -4074,6 +4321,13 @@ func _slow() -> void:
 	if mode == "menu":
 		return
 	var p: Vector2 = pos2()
+	var wk: float = 0.0
+	for i in 8:
+		for r in [12.0, 32.0]:
+			if p.x < City.WX and city.land_y(p.x + sin(i * PI / 4.0) * r, p.y + cos(i * PI / 4.0) * r) < City.SEA:
+				wk = maxf(wk, 1.0 if r < 20.0 else 0.55)
+	sea_k = lerpf(sea_k, wk, 0.25)
+	_sea_check()
 	if nav.update(map_pos(p)) and nav.target.get("job", false):
 		nav.clear()
 	elif not nav.target.is_empty() and p.distance_to(nav.target["p"]) < 9.0:
@@ -4207,7 +4461,10 @@ func _notification(what: int) -> void:
 
 
 func _dist_text(d: float) -> String:
-	return "%.1f كم" % (d / 1000.0) if d > 950.0 else "%d م" % maxi(10, roundi(d / 10.0) * 10)
+	# الرقم المعروض أكبر من الحقيقي: من وسط المدينة لبداية التلال 300 كم
+	if d < 22.0:
+		return "وصلت"
+	return "%d كم" % (roundi(d * KM / 10.0) * 10)
 
 
 func _nav_text() -> void:
@@ -4267,19 +4524,14 @@ func _last_state() -> Dictionary:
 
 # النهر صار أعرض: الي چان بالجهة الثانية ينتقل وياها، وكل واحد ينحط على أقرب شارع
 func _old_map() -> void:
-	if car_x > 1050.0:
-		car_x += 140.0
-	if me_x > City.WX + 200.0:
-		me_h = 0.0
-	else:
-		if me_x > 1050.0:
-			me_x += 140.0
-		var a: Vector2 = nav.snap_road(me_x, me_z)["p"]
-		me_x = a.x + 3.0
-		me_z = a.y + 3.0
-	var b: Vector2 = nav.snap_road(car_x, car_z)["p"]
-	car_x = b.x
-	car_z = b.y
+	# المدينة كلها جديدة: الكل يبدي من كراجه، وسيارته يمه
+	var home: Dictionary = city.places[0]
+	car_x = float(home["x"]) + 3.0
+	car_z = float(home["z"]) + 12.0
+	car_h = 0.0
+	me_x = float(home["x"]) - 1.0
+	me_z = float(home["z"]) + 12.0
+	me_h = 0.0
 
 
 func apply_state(d: Dictionary) -> void:
@@ -4300,7 +4552,7 @@ func apply_state(d: Dictionary) -> void:
 	me_h = float(d.get("h", 0.0))
 	if int(d.get("map", 1)) < City.MAP:
 		_old_map()
-	in_car = bool(d.get("in", false))
+	in_car = bool(d.get("in", false)) and int(d.get("map", 1)) >= City.MAP
 	hour = fposmod(float(d.get("hour", 8.0)), 24.0)
 	weather = clampi(int(d.get("w", 0)), 0, WEATHER.size() - 1)
 	days = maxi(0, int(d.get("days", 0)))

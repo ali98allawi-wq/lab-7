@@ -5,7 +5,6 @@ extends Node
 const City = preload("res://city.gd")
 const Cars = preload("res://cars.gd")
 const People = preload("res://people.gd")
-const C := 140.0
 const CARS := 14
 const PEDS := 10
 const PLAY := ["idle", "sit", "eat", "talk", "work", "raise", "wave", "clap", "hold"]
@@ -136,47 +135,90 @@ func _fill() -> void:
 
 
 func _add_car(i: int, p: Vector2, an: Array, far: float) -> void:
+	var ct: Variant = game.city
 	for n in 24:
-		var a: int = clampi(roundi(p.x / C) + randi_range(-2, 2), 0, City.NX)
-		var b: int = clampi(roundi(p.y / C) + randi_range(-2, 2), 0, City.NZ)
-		var k: int = randi() % 4
-		var f: Vector2i = City.D4[k]
-		if not game.city.is_open(a, b, a + f.x, b + f.y):
+		var a: float = randf() * TAU
+		var q0: Vector2 = p + Vector2(sin(a), cos(a)) * randf_range(40.0, 280.0)
+		var q: Dictionary = ct.near_edge(q0, true, 120.0)
+		if q.is_empty():
 			continue
-		var s: float = randf_range(20, 110)
-		var x: float = a * C + f.x * s - f.y * 4.0
-		var z: float = b * C + f.y * s + f.x * 4.0
+		var e: Dictionary = ct.edges[q["e"]]
+		if float(e["l"]) < 40.0:
+			continue
+		var dr: int = 1 if randf() < 0.5 else -1
+		var t: float = clampf(q["s"], 10.0, float(e["l"]) - 10.0)
+		if dr < 0:
+			t = float(e["l"]) - t
+		var o: Array = _on(q["e"], dr, t)
+		var x: float = o[0].x
+		var z: float = o[0].y
 		var bad: bool = false
-		for q in an:
-			bad = bad or q.distance_to(Vector2(x, z)) < far
-		for o in cars:
-			bad = bad or _near(Vector2(x, z), o["x"], o["z"], 14.0)
+		for v in an:
+			bad = bad or v.distance_to(Vector2(x, z)) < far
+		for v in cars:
+			bad = bad or _near(Vector2(x, z), v["x"], v["z"], 14.0)
 		if bad:
 			continue
 		var kind: String = Cars.TRAFFIC[i][0]
 		var mx: float = 8.5 if kind == "tipper" or kind == "semi" else 10.0 + float((i * 5) % 7) * 0.7
-		cars.append({"id": next_car[i], "k": kind, "l": Cars.DATA[kind]["l"], "a": a, "b": b, "d": k, "t": s, "x": x, "z": z, "h": atan2(f.x, f.y), "s": mx, "mx": mx, "hold": 0.0})
+		cars.append({"id": next_car[i], "k": kind, "l": Cars.DATA[kind]["l"], "e": q["e"], "dr": dr, "t": t, "x": x, "z": z, "y": o[2], "h": atan2(o[1].x, o[1].y), "s": mx, "mx": mx, "hold": 0.0})
 		next_car[i] += CARS
 		return
 
 
+# مكان واتجاه وارتفاع على مسار اليمين
+func _on(e: int, dr: int, t: float) -> Array:
+	var ct: Variant = game.city
+	var l: float = ct.edges[e]["l"]
+	var o: Array = ct.on_edge(e, t if dr > 0 else l - t)
+	var f: Vector2 = o[1] * dr
+	return [o[0] + Vector2(-f.y, f.x) * ct.lane(e), f, o[2]]
+
+
+# الشارع الجاي عند التقاطع: أي واحد مبلط غير الي جينا منه
+func _turn(t: Dictionary) -> void:
+	var ct: Variant = game.city
+	var e: Dictionary = ct.edges[t["e"]]
+	var n: int = e["b"] if t["dr"] > 0 else e["a"]
+	var opts: Array = []
+	for q in ct.adj[n]:
+		if (q[0] != t["e"] or q[1] == t["dr"]) and ct.edges[q[0]]["c"] > 0:
+			opts.append(q)
+	if opts.is_empty():
+		t["dr"] = -int(t["dr"])
+	else:
+		var q: Array = opts.pick_random()
+		t["e"] = q[0]
+		t["dr"] = q[1]
+	t["t"] = 4.0
+
+
 func _add_ped(i: int, p: Vector2, an: Array, far: float) -> void:
-	for n in 12:
-		var a: int = clampi(floori(p.x / C) + randi_range(-1, 1), 0, City.NX - 1)
-		var j: int = clampi(roundi(p.y / C) + randi_range(-1, 1), 0, City.NZ)
-		if game.city.is_river(a):
-			continue
-		var x: float = a * C + randf_range(20, 120)
-		var z: float = j * C + (9.9 if (j == 0 or (j < City.NZ and randf() < 0.5)) else -9.9)
-		var bad: bool = p.distance_to(Vector2(x, z)) > 165.0
+	for n in 5:
+		var w: Dictionary = game.city.walk_spot(p, 0.0, 160.0)
+		if w.is_empty():
+			return
+		var bad: bool = false
 		for q in an:
-			bad = bad or q.distance_to(Vector2(x, z)) < far
+			bad = bad or q.distance_to(w["p"]) < far
 		if bad:
 			continue
 		var d: float = 1.0 if randf() < 0.5 else -1.0
-		peds.append({"id": next_ped[i], "x": x, "z": z, "oz": 0.0, "d": d, "s": 1.05 + (i % 5) * 0.12, "h": PI / 2.0 * d, "hold": 0.0})
+		peds.append({"id": next_ped[i], "e": w["e"], "sd": w["sd"], "t": w["s"], "x": w["p"].x, "z": w["p"].y, "of": 0.0, "d": d, "s": 1.05 + (i % 5) * 0.12, "h": 0.0, "hold": 0.0})
+		_put_ped(peds[-1])
 		next_ped[i] += PEDS
 		return
+
+
+# مكان الماشي على الرصيف من شارعه ومسافته
+func _put_ped(q: Dictionary) -> void:
+	var o: Array = game.city.on_edge(q["e"], q["t"])
+	var f: Vector2 = o[1]
+	var w: Vector2 = o[0] + Vector2(-f.y, f.x) * float(q["sd"]) * (float(game.city.edges[q["e"]]["w"]) * 0.5 + 1.7 + float(q["of"]))
+	q["x"] = w.x
+	q["z"] = w.y
+	q["fx"] = f.x * float(q["d"])
+	q["fz"] = f.y * float(q["d"])
 
 
 # كل الأشياء الي لازم توگف إلها السيارات: لاعبين وسياراتهم
@@ -202,11 +244,15 @@ func _walkers() -> Array:
 	return out
 
 
-func _blocked(t: Dictionary, f: Vector2i, x: float, z: float, l: float) -> bool:
+func _blocked(t: Dictionary, f: Vector2, x: float, z: float, l: float) -> bool:
 	var dx: float = x - t["x"]
 	var dz: float = z - t["z"]
 	var a: float = dx * f.x + dz * f.y
-	return a > 0.0 and a < 5.5 + float(t["l"]) + l and absf(dx * f.y - dz * f.x) < 2.4
+	return a > 0.0 and a < 5.5 + float(t["l"]) + l and absf(dx * f.y - dz * f.x) < 2.2
+
+
+func _dir(t: Dictionary) -> Vector2:
+	return Vector2(sin(t["h"]), cos(t["h"]))
 
 
 func _sim(dt: float) -> void:
@@ -216,7 +262,7 @@ func _sim(dt: float) -> void:
 		_fill()
 	var things: Array = _things()
 	for t in cars:
-		var f: Vector2i = City.D4[t["d"]]
+		var f: Vector2 = _dir(t)
 		t["hold"] = maxf(0.0, t["hold"] - dt)
 		var stop: bool = t["hold"] > 0.0
 		if not stop:
@@ -226,85 +272,86 @@ func _sim(dt: float) -> void:
 					break
 		if not stop:
 			for q in peds:
-				if absf(q["oz"]) > 0.1 and _blocked(t, f, q["x"], q["z"] + q["oz"], 0.0):
+				if absf(q["of"]) > 0.6 and _blocked(t, f, q["x"], q["z"], 0.0):
 					stop = true
 					break
 		if not stop:
 			for o in cars:
 				if o != t and _blocked(t, f, o["x"], o["z"], o["l"]):
 					# وجه بوجه بالتقاطع: الأصغر رقم يمشي
-					if o["s"] < 0.5 and int(t["id"]) < int(o["id"]) and _blocked(o, City.D4[o["d"]], t["x"], t["z"], t["l"]):
+					if o["s"] < 0.5 and int(t["id"]) < int(o["id"]) and _blocked(o, _dir(o), t["x"], t["z"], t["l"]):
+						continue
+					# الجاي بالمسار الثاني ما يوگفنا
+					if f.dot(_dir(o)) < -0.8:
 						continue
 					stop = true
 					break
-		# يخفف قبل التقاطع
+		# يخفف قبل التقاطع وبالمنعطف الحاد
+		var l: float = game.city.edges[t["e"]]["l"]
 		var goal: float = t["mx"]
-		if t["t"] > C - 22.0 or t["t"] < 12.0:
+		if t["t"] > l - 22.0 or t["t"] < 12.0:
 			goal *= 0.62
+		else:
+			var a: Array = _on(t["e"], t["dr"], minf(l - 1.0, float(t["t"]) + 14.0))
+			goal *= lerpf(0.45, 1.0, clampf((f.dot(a[1]) - 0.6) / 0.35, 0.0, 1.0))
 		t["s"] += ((0.0 if stop else goal) - t["s"]) * minf(1.0, dt * (5.0 if stop else 1.3))
 		t["t"] += t["s"] * dt
-		if t["t"] >= C - 4.0:
-			var a: int = t["a"] + f.x
-			var b: int = t["b"] + f.y
-			var opts: Array = []
-			for k in 4:
-				if k != (t["d"] + 2) % 4 and game.city.is_open(a, b, a + City.D4[k].x, b + City.D4[k].y):
-					opts.append(k)
-			t["a"] = a
-			t["b"] = b
-			t["d"] = opts.pick_random() if not opts.is_empty() else (t["d"] + 2) % 4
-			t["t"] = 4.0
-			f = City.D4[t["d"]]
-		var tx: float = t["a"] * C + f.x * t["t"] - f.y * 4.0
-		var tz: float = t["b"] * C + f.y * t["t"] + f.x * 4.0
+		if t["t"] >= l - 4.0:
+			_turn(t)
+		var to: Array = _on(t["e"], t["dr"], t["t"])
 		var m: float = minf(1.0, dt * 3.2 * t["s"] / t["mx"])
-		var dx: float = (tx - t["x"]) * m
-		var dz: float = (tz - t["z"]) * m
+		var dx: float = (to[0].x - t["x"]) * m
+		var dz: float = (to[0].y - t["z"]) * m
 		t["x"] += dx
 		t["z"] += dz
+		t["y"] += (float(to[2]) - float(t["y"])) * m
 		if absf(dx) + absf(dz) > 0.004:
 			t["h"] = lerp_angle(t["h"], atan2(dx, dz), minf(1.0, dt * 6.0))
 	var folk: Array = _walkers()
 	for q in peds:
 		q["hold"] = maxf(0.0, q["hold"] - dt)
+		var me := Vector2(q["x"], q["z"])
 		if q["hold"] > 0.0:
 			var best: Vector2 = things[1]
 			for p in things:
-				if p.distance_to(Vector2(q["x"], q["z"])) < best.distance_to(Vector2(q["x"], q["z"])):
+				if p.distance_to(me) < best.distance_to(me):
 					best = p
 			q["h"] = lerp_angle(q["h"], atan2(best.x - q["x"], best.y - q["z"]), minf(1.0, dt * 7.0))
 			continue
-		# گدامه لاعب أو شخص: يحوّل على يمينه، وإذا لزگ بيه يوگف
+		# گدامه لاعب أو شخص: يحوّل على جنب، وإذا لزگ بيه يوگف
+		var f := Vector2(q["fx"], q["fz"])
+		var r := Vector2(-f.y, f.x) * float(q["d"]) * float(q["sd"])
 		var stop_p: bool = false
-		var pass_z: float = 0.0
+		var side: float = 0.0
 		for w in folk:
-			var ax: float = (w.x - float(q["x"])) * float(q["d"])
-			var az: float = w.y - (float(q["z"]) + float(q["oz"]))
+			var ax: float = (w - me).dot(f)
+			var az: float = (w - me).dot(r)
 			if ax > -0.35 and ax < 2.6 and absf(az) < 0.85:
-				pass_z = 0.95 if az <= 0.0 else -0.95
+				side = 0.8 if az <= 0.0 else -0.8
 				stop_p = stop_p or (ax > 0.0 and ax < 0.62 and absf(az) < 0.5)
 		for o in peds:
-			if o == q or absf(float(o["x"]) - float(q["x"])) > 2.6:
+			if o == q:
 				continue
-			var bx: float = (float(o["x"]) - float(q["x"])) * float(q["d"])
-			var bz: float = float(o["z"]) + float(o["oz"]) - float(q["z"]) - float(q["oz"])
-			if absf(bz) > 0.7 or bx < 0.0:
+			var v := Vector2(float(o["x"]) - me.x, float(o["z"]) - me.y)
+			var bx: float = v.dot(f)
+			var bz: float = v.dot(r)
+			if absf(bz) > 0.7 or bx < 0.0 or bx > 2.6:
 				continue
-			if float(o["d"]) * float(q["d"]) < 0.0:
-				pass_z = float(q["d"]) * 0.5
+			if f.dot(Vector2(o["fx"], o["fz"])) < 0.0:
+				side = float(q["d"]) * float(q["sd"]) * 0.5
 			elif bx < 0.9 and (bx > 0.01 or int(o["id"]) > int(q["id"])):
 				stop_p = true
 		if not stop_p:
-			q["x"] += q["d"] * q["s"] * dt
-		var m2: float = fposmod(q["x"], C)
-		if m2 < 12.0 or m2 > C - 12.0:
-			q["d"] = 1.0 if m2 < C / 2.0 else -1.0
+			q["t"] += float(q["d"]) * float(q["s"]) * dt
+		var ln: float = game.city.edges[q["e"]]["l"]
+		if q["t"] < 14.0 or q["t"] > ln - 14.0:
+			q["d"] = 1.0 if q["t"] < ln * 0.5 else -1.0
 		# يبتعد عن السيارة القريبة
-		var oz: float = pass_z
 		if game.in_car and Vector2(q["x"] - game.car_x, q["z"] - game.car_z).length() < 4.6:
-			oz = 2.4 if q["z"] > game.car_z else -2.4
-		q["oz"] = lerpf(q["oz"], oz, minf(1.0, dt * 7.0))
-		q["h"] = lerp_angle(q["h"], PI / 2.0 * q["d"], minf(1.0, dt * 6.0))
+			side = 1.2
+		q["of"] = lerpf(q["of"], side, minf(1.0, dt * 7.0))
+		_put_ped(q)
+		q["h"] = lerp_angle(q["h"], atan2(q["fx"], q["fz"]), minf(1.0, dt * 6.0))
 
 
 # ============ العرض ============
@@ -403,8 +450,9 @@ func _show_cars(dt: float) -> void:
 				Cars.roll(n, q["spin"], q["steer"], q["s"], true)
 				Cars.lights(n, game.dark, 1.0 if brake else 0.0)
 		q["ph"] = q["h"]
-		n.position = Vector3(q["x"], 0.02, q["z"])
-		n.rotation.y = q["h"]
+		q["y"] = game.city.floor_y(q["x"], q["z"], float(t["y"]) + 0.5) if absf(float(t["y"])) > 0.3 else 0.0
+		n.position = Vector3(q["x"], float(q["y"]) + 0.02, q["z"])
+		n.rotation = game.lean(q["x"], q["z"], q["y"], q["h"], Cars.DATA[q["k"]]["l"])
 	var fp: Dictionary = r_peds
 	if mine:
 		fp = {}
@@ -417,8 +465,9 @@ func _show_cars(dt: float) -> void:
 			continue
 		var p: Dictionary = fp[q["id"]]
 		if not mine and age < 0.8 and float(p["hold"]) <= 0.0:
-			p["x"] += float(p["d"]) * float(p["s"]) * dt
-		var pz: float = float(p["z"]) + float(p["oz"])
+			p["x"] += sin(p["h"]) * float(p["s"]) * dt
+			p["z"] += cos(p["h"]) * float(p["s"]) * dt
+		var pz: float = float(p["z"])
 		if q["snap"] or mine or Vector2(q["x"] - p["x"], q["z"] - pz).length() > 6.0:
 			q["x"] = p["x"]
 			q["z"] = pz
@@ -432,7 +481,7 @@ func _show_cars(dt: float) -> void:
 		q["hold"] = p["hold"]
 		var m: Node3D = q["m"]
 		m.visible = true
-		m.position = Vector3(q["x"], 0.02, q["z"])
+		m.position = Vector3(q["x"], game.city.floor_y(q["x"], q["z"]) + 0.01, q["z"])
 		m.rotation.y = q["h"]
 
 
@@ -482,12 +531,12 @@ func _ped_talk(id: int, text: String) -> void:
 
 @rpc("authority", "call_remote", "unreliable_ordered", 4)
 func _crowd(a: PackedFloat32Array, b: PackedFloat32Array) -> void:
-	if a.size() % 5 != 0 or b.size() % 8 != 0 or a.size() > 300 or b.size() > 400:
+	if a.size() % 6 != 0 or b.size() % 8 != 0 or a.size() > 300 or b.size() > 400:
 		return
 	var seen: Dictionary = {}
-	for i in range(0, a.size(), 5):
-		if is_finite(a[i]) and is_finite(a[i + 1]) and is_finite(a[i + 2]) and is_finite(a[i + 3]) and is_finite(a[i + 4]) and a[i] >= 0.0:
-			seen[int(a[i])] = {"x": a[i + 1], "z": a[i + 2], "h": a[i + 3], "s": a[i + 4]}
+	for i in range(0, a.size(), 6):
+		if is_finite(a[i]) and is_finite(a[i + 1]) and is_finite(a[i + 2]) and is_finite(a[i + 3]) and is_finite(a[i + 4]) and is_finite(a[i + 5]) and a[i] >= 0.0:
+			seen[int(a[i])] = {"x": a[i + 1], "z": a[i + 2], "h": a[i + 3], "s": a[i + 4], "y": a[i + 5]}
 	r_cars = seen
 	age = 0.0
 	seen = {}
@@ -510,10 +559,10 @@ func _send_crowd() -> void:
 		l.sort()
 		for i in mini(26, l.size()):
 			var t: Dictionary = l[i][2]
-			a.append_array(PackedFloat32Array([t["id"], t["x"], t["z"], t["h"], t["s"]]))
+			a.append_array(PackedFloat32Array([t["id"], t["x"], t["z"], t["h"], t["s"], t["y"]]))
 		for q in peds:
 			if p.distance_to(Vector2(q["x"], q["z"])) < 190.0 and b.size() < 160:
-				b.append_array(PackedFloat32Array([q["id"], q["x"], q["z"], q["oz"], q["h"], q["d"], q["s"], q["hold"]]))
+				b.append_array(PackedFloat32Array([q["id"], q["x"], q["z"], 0.0, q["h"], 1.0, q["s"], q["hold"]]))
 		_crowd.rpc_id(id, a, b)
 
 

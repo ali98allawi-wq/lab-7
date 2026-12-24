@@ -518,7 +518,7 @@ func _process(dt: float) -> void:
 	if send_t <= 0.0 and not players.is_empty():
 		send_t = 0.08
 		var p: Vector2 = game.pos2()
-		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.pose_now()))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code(), game.me_y, game.lamp()])
+		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.pose_now()))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code(), game.me_abs(), game.lamp(), game.car_gy])
 		if game.rides.on_boat():
 			ps[4] = game.rides.bv
 		elif game.rides.shown():
@@ -565,7 +565,7 @@ func _move(q: Dictionary, dt: float) -> void:
 	var k: float = 1.0 if q["snap"] else 1.0 - exp(-10.0 * dt)
 	q["snap"] = false
 	var ahead: float = s[4] * minf(q["age"], 0.3) if inside or hung else 0.0
-	var goal := Vector3(s[6] + sin(s[8]) * ahead, game.ground_y(Vector2(s[6], s[7])), s[7] + cos(s[8]) * ahead)
+	var goal := Vector3(s[6] + sin(s[8]) * ahead, (s[22] if s.size() > 22 else 0.0), s[7] + cos(s[8]) * ahead)
 	if cn.position.distance_to(goal) > 25.0:
 		cn.position = goal
 	cn.position = cn.position.lerp(goal, k)
@@ -606,7 +606,7 @@ func _move(q: Dictionary, dt: float) -> void:
 	elif ps != "hold" and is_instance_valid(q.get("gun")):
 		q["gun"].queue_free()
 		q["gun"] = null
-	var g2 := Vector3(s[0], game.foot_y(Vector2(s[0], s[1]), ps) + s[20], s[1])
+	var g2 := Vector3(s[0], s[20] if ps != "sit" and ps != "eat" else game.sit_y(s[0], s[1]), s[1])
 	if me.position.distance_to(g2) > 25.0:
 		me.position = g2
 	# راكب ويه واحد: مكانه يجي من مقعده
@@ -674,7 +674,7 @@ func _jet(q: Dictionary, kind: int, s: PackedFloat32Array) -> void:
 		if kind > 0:
 			q["jet"] = game.shops.fx("water" if kind == 1 else "foam", Vector3.ZERO, Color(0.82, 0.94, 1.0, 0.75) if kind == 1 else Color.WHITE, 0.0)
 	if is_instance_valid(q.get("jet")):
-		q["jet"].position = Vector3(s[0] + sin(s[2]) * 1.1, 1.38, s[1] + cos(s[2]) * 1.1)
+		q["jet"].position = Vector3(s[0] + sin(s[2]) * 1.1, 1.38 + s[20], s[1] + cos(s[2]) * 1.1)
 		q["jet"].rotation.y = s[2]
 
 
