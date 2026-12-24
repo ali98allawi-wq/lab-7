@@ -419,7 +419,7 @@ func _limbs(man: Node3D, tg: Array, k: float) -> void:
 	z[16] = h5.origin
 	z[17] = h5 * Vector3(0, 0.12, 0.02)
 	var z0: PackedVector3Array = z.duplicate()
-	for it in 12:
+	for it in 18:
 		for l in 2:
 			z[12 + l] = z[8 + l] + hd[l]
 			for q in [[14, 15, 0.155], [16, 17, 0.12]]:
@@ -440,7 +440,8 @@ func _limbs(man: Node3D, tg: Array, k: float) -> void:
 		z[13] = z[9] + hd[1]
 		_part(8, 12, 9, 13, 1, 0, 1, 0, 0.0, 0.0, 0.10)
 		_part(2, 6, 3, 7, 0, 1, 0, 1, 0.4, 0.4, 0.16)
-		_part(6, 10, 7, 11, 1, 1, 1, 1, 0.0, 0.0, 0.13)
+		_part(6, 10, 7, 11, 1, 1, 1, 1, 0.0, 0.0, 0.15)
+		_part(6, 10, 7, 11, 1, 1, 1, 1, 0.0, 0.0, 0.15)
 		_part(2, 6, 7, 11, 0, 1, 1, 1, 0.4, 0.0, 0.145)
 		_part(6, 10, 3, 7, 1, 1, 0, 1, 0.0, 0.4, 0.145)
 		for l in 4:
@@ -485,11 +486,12 @@ func _pose(man: Node3D, k: String) -> Array:
 	var palm: float = 0.0
 	match k:
 		"side":
+			# على جنبه اليمين وصدره للـ+x: اليسار فوگ واليمين جوّه، والركب والإيدين گدام صدره
 			at = Vector3(0, 0.235, 0)
-			rot = Quaternion(Vector3.BACK, -PI / 2.0) * Quaternion(Vector3.RIGHT, PI / 2.0)
-			bend = 0.10
+			rot = Quaternion(Vector3.BACK, PI / 2.0) * Quaternion(Vector3.RIGHT, PI / 2.0)
+			bend = 0.08
 			hd = 0.05
-			g = [[Vector3(0.36, 0.05, 0.60), Vector3(0.7, 0.2, 0.2)], [Vector3(0.42, 0.05, 0.02), Vector3(0.8, 0.6, -0.3)], [Vector3(0.10, 0.10, -0.60), Vector3(0.9, 0.12, 0.1), 0.5], [Vector3(-0.05, 0.24, -0.78), Vector3(1.2, 0.3, -0.2), 0.5]]
+			g = [[Vector3(0.40, 0.05, 0.24), Vector3(0.6, 0.9, -0.3)], [Vector3(0.42, 0.05, 0.56), Vector3(0.5, 0.05, -0.1)], [Vector3(0.20, 0.20, -0.62), Vector3(1.3, 0.25, -0.15), 0.5], [Vector3(0.02, 0.10, -0.76), Vector3(0.9, 0.09, -0.3), 0.5]]
 		"prone":
 			at = Vector3(0, 0.145, 0)
 			rot = Quaternion(Vector3.RIGHT, PI / 2.0)

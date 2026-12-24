@@ -109,6 +109,8 @@ var close_at := Vector2(-99999, 0)
 var ground_mat: ShaderMaterial
 var water: ShaderMaterial
 var near_nodes: Array = []
+var fine_nodes: Array = []
+var mid_nodes: Array = []
 var far_nodes: Array = []
 var land_near: Array = []
 var land_far: Array = []
@@ -984,8 +986,10 @@ func _land() -> void:
 				if not flat:
 					if q[1] == land_near:
 						n.visibility_range_end = 520.0
+						fine_nodes.append(n)
 					else:
 						n.visibility_range_begin = 520.0
+						mid_nodes.append(n)
 				root.add_child(n)
 				q[1].append(n)
 	# البحر والبحيرة
@@ -1283,6 +1287,12 @@ func ranges(far: float, det: float) -> void:
 		n.visibility_range_end = far * 1.35 + 160.0
 	close_r = 50.0 + det * 0.38
 	close_at = Vector2(-99999, 0)
+	# التل القريب بتفاصيل، والبعيد أخف حسب الجودة
+	var lr: float = minf(520.0, 200.0 + det * 1.05)
+	for n in fine_nodes:
+		n.visibility_range_end = lr
+	for n in mid_nodes:
+		n.visibility_range_begin = lr
 	for n in cell_nodes:
 		n.visibility_range_end = far * 1.5 + 200.0
 	for n in pool_nodes:
