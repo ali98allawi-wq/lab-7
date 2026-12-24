@@ -410,7 +410,7 @@ func cars_test() -> void:
 		check(not g.in_car and g.ent.is_empty(), k + " get out")
 		if k == "sedan":
 			await shot("beside_sedan")
-		print("BEFORE ", k, " busy=", g.life.busy(), " blood=", g.life.blood)
+		g.life.reset()
 		g._toggle_car()
 		var t: float = 0.0
 		while not (g.in_car and g.ent.is_empty()) and t < 9.0:
