@@ -105,6 +105,12 @@ var sw: float = 0.0
 var ride_k: float = 0.0
 var hand_w: float = 0.0
 var hand_at := Vector3.ZERO
+# الحوض بمكانه وهو يعبر بين الكراسي، وميلان ظهره
+var hold_w: float = 0.0
+var hold_at := Vector3.ZERO
+var bow: float = 0.0
+# جدران الأبواب: [مكان الباب، أبعد x مسموح، جهة الداخل، الوزن]
+var walls: Array = []
 var ride_p := Vector3.ZERO
 var ride_y: float = 0.0
 
@@ -134,6 +140,9 @@ func ride_end() -> void:
 	ride_on = ""
 	lock = ""
 	hand_w = 0.0
+	hold_w = 0.0
+	bow = 0.0
+	walls = []
 	scale = Vector3.ONE
 	last = Vector3.INF
 	yaw_v = 0.0
@@ -958,11 +967,18 @@ func _climb_pose() -> void:
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
 		sk.rotation = Vector3.ZERO
+		if hold_w > 0.0:
+			var pl: Vector3 = global_transform.affine_inverse() * hold_at - sk.position
+			sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS).lerp(pl, hold_w))
+			_twist(SPINE, Quaternion(Vector3.RIGHT, bow), 1.0)
+			_twist(HEAD, Quaternion(Vector3.RIGHT, -bow * 0.5), 1.0)
 		if hand_w > 0.01:
 			var hp: Vector3 = global_transform.affine_inverse() * hand_at
 			var ha: int = ARM_R if ride_on == "enterr_m" else ARM_L
 			_ik(ha, hp, hp + Vector3(-0.5 if ha == ARM_R else 0.5, -0.8, -0.3), hand_w, false)
 			_grip(ha, 0.7 * hand_w, 0.8 * hand_w, 0.3 * hand_w)
+		for w in walls:
+			_keep_in(w)
 		return
 	if mode == "fall" or mode == "rag":
 		sk.rotation = Vector3.ZERO
@@ -1017,6 +1033,43 @@ func _climb_pose() -> void:
 	_ground_pose(dt)
 	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
+
+
+# الإيد ما تطلع من الباب: إذا عبرت سمكه ترجع لجوّه
+func _keep_in(w: Array) -> void:
+	if float(w[3]) < 0.01:
+		return
+	var tw: Transform3D = global_transform * Transform3D(Basis(), sk.position)
+	var dv: Transform3D = Transform3D(w[0]).affine_inverse()
+	for arm in [ARM_L, ARM_R]:
+		var q: Vector3 = dv * (tw * sk.get_bone_global_pose(arm + 2).origin)
+		var deep: float = (float(w[1]) - q.x) * float(w[2])
+		if deep <= 0.0:
+			continue
+		q.x = float(w[1])
+		var tl: Vector3 = global_transform.affine_inverse() * (Transform3D(w[0]) * q)
+		_ik(arm, tl, tl + Vector3(-0.35 if arm == ARM_R else 0.35, -0.6, -0.5), float(w[3]), false)
+
+
+# كم طالعة إيده برّه الباب (للفحص)
+func poke(w: Array) -> float:
+	var dv: Transform3D = Transform3D(w[0]).affine_inverse()
+	var m: float = -9.0
+	for arm in [ARM_L, ARM_R]:
+		var q: Vector3 = dv * (global_transform * (sk.position + sk.get_bone_global_pose(arm + 2).origin))
+		m = maxf(m, (float(w[1]) - q.x) * float(w[2]))
+	return m
+
+
+func head_y() -> float:
+	return (global_transform * (sk.position + sk.get_bone_global_pose(HEAD).origin)).y
+
+
+func ride_in() -> float:
+	var d: Dictionary = rides[ride_on]
+	if ride_on == "exit_m":
+		return 1.0 - smoothstep(float(d["open"][0]), float(d["open"][1]), ride_k)
+	return smoothstep(float(d["sit"][0]) + 0.06, float(d["sit"][1]), ride_k)
 
 
 func _ground_pose(dt: float) -> void:

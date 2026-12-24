@@ -394,6 +394,9 @@ func _go() -> void:
 	var tin: float = 0.0
 	var fk: int = 0
 	var through: bool = false
+	var hmax: float = -9.0
+	var hend: float = 0.0
+	var pk: float = -9.0
 	fc.fov = 50.0
 	fc.look_at_from_position(c.global_transform * Vector3(-3.0, 1.75, 1.9), c.global_transform * Vector3(0, 0.95, 0.0))
 	fc.make_current()
@@ -403,11 +406,16 @@ func _go() -> void:
 			fk += 1
 		await wait(0.05)
 		tin += 0.05
+		if st.shift_t >= 0.0:
+			hend = me.head_y() - c.global_position.y
+			hmax = maxf(hmax, hend)
+			pk = maxf(pk, me.poke(st._wall(true, 1.0)))
 		var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
 		if st.mode == "enter" and me.ride_on == "" and absf(lp.x) < 0.95 and absf(lp.z) < 2.4:
 			through = true
 	st.cam.make_current()
 	say("enter far side", st.mode == "drive" and not through, "%.1f s" % tin)
+	say("inside car", hmax < hend + 0.05 and hmax > 0.0 and pk < 0.05, "head %.2f end %.2f hand %.2f" % [hmax, hend, pk])
 	# --- السياقة
 	st.bot = {"gas": 1.0}
 	var tm: float = 0.0

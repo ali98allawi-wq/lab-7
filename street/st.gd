@@ -426,7 +426,8 @@ func _seat(dt: float) -> void:
 		var pw: float = me.ride_pull()
 		if pw > me.hand_w:
 			me.hand_w = pw
-			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.20 if far_side else -0.20, -0.08, -0.05))
+			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(0.25 if far_side else -0.25, -0.08, -0.05))
+		me.walls = [_wall(far_side, me.ride_in())]
 	if k < 1.0:
 		return
 	var into: bool = mode == "enter"
@@ -451,15 +452,26 @@ func _seat(dt: float) -> void:
 
 
 # من كرسي الراكب لكرسي السايق: يرفع نفسه، يعبر فوگ الكونسول، ويگعد
+func _wall(right: bool, w: float) -> Array:
+	var d: Array = car.model.get_meta("doors")[_door_n(right)]
+	return [d[0].global_transform, Vector3(d[6]).x + (0.24 if right else -0.24), 1.0 if right else -1.0, w]
+
+
 func _shift(dt: float, drv: Node3D, h: float) -> void:
 	shift_t = minf(1.0, shift_t + dt / 1.05)
 	var k: float = smoothstep(0.08, 0.92, shift_t)
 	var up: float = sin(PI * k)
-	var hp: Vector3 = _hip(true).lerp(_hip(), k) + Vector3(0, 0.15 * up, 0)
+	var hp: Vector3 = _hip(true).lerp(_hip(), k) + Vector3(0, 0.07 * up, 0)
 	var b := Basis(Vector3.UP, h - 0.30 * up) * Basis(Vector3.BACK, -0.24 * up) * Basis(Vector3.RIGHT, 0.16 * up)
 	me.scale = Vector3.ONE
 	me.global_transform = Transform3D(b.scaled(Vector3.ONE * drv.scale.x), hp + b * me.Human_seat() * drv.scale.x)
 	me.state("ride")
+	me.hold_at = hp
+	me.hold_w = 1.0 - smoothstep(0.75, 1.0, shift_t)
+	me.bow = 0.34 * up
+	me.walls = [_wall(true, 1.0)]
+	if _door_n(false) != "":
+		me.walls.append(_wall(false, 1.0))
 	if shift_t >= 1.0:
 		shift_t = -1.0
 		far_side = false
