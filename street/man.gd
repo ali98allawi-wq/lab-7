@@ -746,7 +746,7 @@ func try_climb() -> bool:
 	# الحافة: أول سطح ينوگف عليه ورا الوجه. بالسيارة السگف أبعد من الباب
 	var top: Dictionary = {}
 	egap = 0.0
-	for d in [0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78]:
+	for d in ([0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78, 0.92, 1.06, 1.2] if who.has_meta("car") else [0.05, 0.14, 0.24, 0.36, 0.48, 0.62, 0.78]):
 		var a: Vector3 = w - n * d
 		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), GM)
 		if not t.is_empty() and t["normal"].y > 0.72 and (top.is_empty() or (d < 0.2 and t["position"].y > top["position"].y)):

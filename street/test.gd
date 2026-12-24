@@ -353,8 +353,9 @@ func _go() -> void:
 	st.bot = {"stick": Vector2.ZERO}
 	await wait(0.2)
 	did = me.try_climb()
-	await wait(1.4)
-	await shot("25_roof")
+	for k in 8:
+		await wait(0.17)
+		await shot("25_roof_%02d" % k)
 	say("roof", did and me.global_position.y > 1.3, "%s ch %.2f" % [me.global_position, me.ch])
 	me.reset()
 	me.global_position = c.global_transform * Vector3(1.75, 0, -0.3)
@@ -393,7 +394,8 @@ func _go() -> void:
 	var tin: float = 0.0
 	var fk: int = 0
 	var through: bool = false
-	st.cy = PI + 2.4
+	st.idle_look = -60.0
+	st.cy = PI + 2.4 + PI
 	while st.mode != "drive" and tin < 9.0:
 		if fmod(tin, 0.25) < 0.05:
 			await shot("31_far_%02d" % fk)
