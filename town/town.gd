@@ -36,6 +36,7 @@ var wet: float = 0.0
 var cloud: float = 0.35
 var quality: int = 2
 var ranged: Array = []
+var glow: Array = []
 
 const KIT := "
 shader_type spatial;
@@ -473,10 +474,12 @@ func set_hour(h: float) -> void:
 	skym.set_shader_parameter("stars", smoothstep(0.55, 1.0, night) * (1.0 - gr))
 	skym.set_shader_parameter("sunk", smoothstep(-0.12, 0.02, sd.y) * (1.0 - gr))
 	skym.set_shader_parameter("cloud", cloud)
-	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.0, 3.4, night)
+	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.0, 4.6, night)
 	env.fog_light_color = c[2].lerp(c[1], 0.45)
 	env.fog_density = 0.0009 + gr * 0.0016
 	mat["g"].set_shader_parameter("wet", wet)
+	for g in glow:
+		g.visible = night > 0.03
 
 
 func _ground() -> void:
@@ -499,11 +502,11 @@ func _ground() -> void:
 			am.surface_set_material(0, mat[q])
 			var n := MeshInstance3D.new()
 			n.mesh = am
-			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if q == "r" else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if q == "p":
 				n.visibility_range_end = 260.0
 			elif q == "r":
-				n.visibility_range_end = 190.0
+				n.visibility_range_end = 120.0
 			add_child(n)
 
 
@@ -552,7 +555,7 @@ func _sites() -> void:
 			var m := MeshInstance3D.new()
 			m.mesh = mesh(n)
 			m.transform = t
-			var d: float = 130.0 + float(z[1]) * 1.6 + float(z[2])
+			var d: float = 85.0 + float(z[1]) * 1.3 + float(z[2])
 			m.visibility_range_end = d
 			m.visibility_range_end_margin = 6.0
 			add_child(m)
@@ -578,10 +581,14 @@ func _sites() -> void:
 	for key in many:
 		var n: String = key.split("|")[0]
 		var z: Array = kit[n]["z"] if kit.has(n) else [1, 1, 1]
-		_multi(model(n), many[key], 70.0 + 22.0 * maxf(float(z[0]), maxf(float(z[1]), float(z[2]))), true)
+		_multi(model(n), many[key], 45.0 + 16.0 * maxf(float(z[0]), maxf(float(z[1]), float(z[2]))), true)
 
 
-func _multi(m: ArrayMesh, l: Array, far: float, sh: bool, near: float = 0.0) -> MultiMeshInstance3D:
+func _multi_mesh(m: Mesh, l: Array, far: float) -> MultiMeshInstance3D:
+	return _multi(m, l, far, false)
+
+
+func _multi(m: Mesh, l: Array, far: float, sh: bool, near: float = 0.0) -> MultiMeshInstance3D:
 	var c := Vector3.ZERO
 	for t in l:
 		c += t.origin / l.size()
@@ -696,6 +703,24 @@ func _lamps() -> void:
 		_pole(k, t, {"#a": [0.10, 8.2, 130.0], "#b": [0.10, 4.2, 80.0], "#c": [0.10, 6.4, 110.0]}[k])
 		lamps.append(t * Vector3(0, {"#a": 8.1, "#b": 4.3, "#c": 6.3}[k], {"#a": 2.6, "#b": 0.0, "#c": 1.8}[k]))
 	_bake_poles()
+	var qm := PlaneMesh.new()
+	qm.size = Vector2(17, 17)
+	var pm := ShaderMaterial.new()
+	pm.shader = _sh("shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;\nglobal uniform float night;\nvoid fragment() { float d = length(UV - 0.5) * 2.0; float k = pow(max(0.0, 1.0 - d), 1.7); ALBEDO = vec3(1.0, 0.70, 0.36) * k * 0.34 * night; }")
+	qm.material = pm
+	var by: Dictionary = {}
+	for q in J["lamps"]:
+		if int(q[2]) == 1:
+			continue
+		var yw2: float = float(q[3]) if q.size() > 3 else 0.0
+		var a2 := Vector3(float(q[0]) + sin(yw2) * 2.4, 0.05 + (float(q[4]) if q.size() > 4 else 0.0), float(q[1]) + cos(yw2) * 2.4)
+		var k2: Vector2i = ckey(a2.x, a2.z)
+		if not by.has(k2):
+			by[k2] = []
+		by[k2].append(Transform3D(Basis(), a2))
+	for k2 in by:
+		var gl: MultiMeshInstance3D = _multi_mesh(qm, by[k2], 260.0)
+		glow.append(gl)
 	for i in 6:
 		var o := OmniLight3D.new()
 		o.light_color = Color("ffd49a")
@@ -735,7 +760,10 @@ func _trees() -> void:
 			_multi(mesh(n), by[key], 170.0, true)
 			continue
 		var full: ArrayMesh = model(n)
-		ranged.append([_multi(full, by[key], 82.0, true), _multi(_cards(n, full), by[key], 620.0, false, 82.0), 82.0])
+		var c: ArrayMesh = _cards(n, full)
+		var so: MultiMeshInstance3D = _multi(c, by[key], 70.0, true)
+		so.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		ranged.append([_multi(full, by[key], 52.0, false), _multi(c, by[key], 480.0, false, 52.0), 52.0])
 
 
 var _cm: Dictionary = {}
@@ -889,4 +917,4 @@ func set_quality(q: int) -> void:
 		r[1].visibility_range_begin = r[2] * k
 	sun.directional_shadow_max_distance = [34.0, 48.0, 62.0][q]
 	sun.shadow_enabled = true
-	get_viewport().mesh_lod_threshold = [3.0, 2.0, 1.4][q]
+	get_viewport().mesh_lod_threshold = [4.0, 3.0, 2.0][q]

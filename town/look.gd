@@ -37,6 +37,21 @@ func go() -> void:
 	t.set_hour(9.5)
 	var nv: Array = t.J["nav"]["n"]
 	var P := func(i: int) -> Vector3: return Vector3(nv[i][0], nv[i][1], nv[i][2])
+	# شگد ياخذ كل شي
+	if true:
+		var a0: Vector3 = P.call(30) + Vector3(4, 2.2, 14)
+		var a1: Vector3 = P.call(30) + Vector3(0, 4, -60)
+		await view("00_all", a0, a1)
+		t.sun.shadow_enabled = false
+		await view("00_nosh", a0, a1)
+		for r in t.ranged:
+			r[0].visible = false
+			r[1].visible = false
+		await view("00_noranged", a0, a1)
+		for r in t.ranged:
+			r[0].visible = true
+			r[1].visible = true
+		t.sun.shadow_enabled = true
 	await view("01_air", Vector3(0, 260, 620), Vector3(0, 0, 40))
 	# شوارع: من تقاطع لتقاطع على ارتفاع العين
 	var k: int = 0
