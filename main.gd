@@ -3973,9 +3973,9 @@ func _car_edge() -> Dictionary:
 		var r2: float = _roof(q)
 		me_x = x
 		me_z = z
-		if r > 0.5 and _roof(q) <= 0.0:
+		if r > 0.56 and _roof(q) <= 0.0:
 			var k: float = 1.1 if absf(r2 - r) < 0.1 else 0.8
-			out = {"y": me_abs() + r, "h": me_h, "ex": x, "ez": z, "tx": x + f.x * k, "tz": z + f.y * k}
+			out = {"car": r, "y": me_abs() + r, "h": me_h, "ex": x, "ez": z, "tx": x + f.x * k, "tz": z + f.y * k}
 			break
 	return out
 
@@ -3991,6 +3991,8 @@ func _grab_edge() -> bool:
 		return false
 	var h: float = float(e["y"]) - me_abs()
 	climb = {"t": 0.0, "x0": me_x, "z0": me_z, "y0": me_abs(), "x1": e["ex"], "z1": e["ez"], "x2": e["tx"], "z2": e["tz"], "top": e["y"], "h": e["h"], "up": clampf(h * 0.13, 0.12, 0.62), "pull": clampf(0.45 + h * 0.08, 0.55, 0.85)}
+	if e.has("car"):
+		climb["car"] = e["car"]
 	me_node.hop_t = -1.0
 	hopping = false
 	me_v = 0.0
@@ -4047,6 +4049,11 @@ func _climb_step(dt: float) -> bool:
 		me_node.pull = 0.0
 		me_v = 0.0
 		perch = 0.32
+		if c.has("car"):
+			# فوگ السيارة: الگاع تحته والسيارة شايلته
+			me_g = c["y0"]
+			me_y = c["car"]
+			me_top = me_abs()
 	return true
 
 

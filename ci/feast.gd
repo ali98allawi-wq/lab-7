@@ -328,7 +328,7 @@ func _run() -> void:
 	g._hop()
 	await sec(0.6)
 	g.joy = Vector2.ZERO
-	await sec(0.7)
+	await sec(1.6)
 	check(g.me_y > 0.5, "on the car %.2f" % g.me_y)
 	await shot("on_car")
 	await foot(2610.0, 1415.0, PI)

@@ -26,6 +26,7 @@ var still: float = 0.0
 # الگومة: 0 نايم، 1 واگف
 var up: float = -1.0
 var on_back: bool = true
+var flip: bool = false
 var frame0: Basis
 var knock: bool = false
 var fl := PackedFloat32Array()
@@ -240,6 +241,8 @@ func rise() -> Array:
 	var u: Vector3 = _up()
 	var f: Vector3 = _fwd()
 	on_back = f.y > 0.0
+	# أي جنب جوّه؟ يتقلب على نفس الجنب
+	flip = _basis().x.y < -0.2
 	var d: Vector3 = u
 	d.y = 0.0
 	if d.length() < 0.2:
@@ -492,6 +495,10 @@ func _pose(man: Node3D, k: String) -> Array:
 			bend = 0.08
 			hd = 0.05
 			g = [[Vector3(0.40, 0.05, 0.24), Vector3(0.6, 0.9, -0.3)], [Vector3(0.42, 0.05, 0.56), Vector3(0.5, 0.05, -0.1)], [Vector3(0.20, 0.20, -0.62), Vector3(1.3, 0.25, -0.15), 0.5], [Vector3(0.02, 0.10, -0.76), Vector3(0.9, 0.09, -0.3), 0.5]]
+			if flip:
+				rot = Quaternion(Vector3.BACK, -PI / 2.0) * Quaternion(Vector3.RIGHT, PI / 2.0)
+				var mr := Vector3(-1, 1, 1)
+				g = [[g[1][0] * mr, g[1][1] * mr], [g[0][0] * mr, g[0][1] * mr], [g[3][0] * mr, g[3][1] * mr, 0.5], [g[2][0] * mr, g[2][1] * mr, 0.5]]
 		"prone":
 			at = Vector3(0, 0.145, 0)
 			rot = Quaternion(Vector3.RIGHT, PI / 2.0)
