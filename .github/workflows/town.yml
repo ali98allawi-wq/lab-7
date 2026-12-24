@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: w
-        run: grep -qE "town|look" ci/want.txt && echo go=1 >> $GITHUB_OUTPUT; echo "w=$(cat ci/want.txt)" >> $GITHUB_OUTPUT
+        run: grep -qE "city|cview" ci/want.txt && echo go=1 >> $GITHUB_OUTPUT; echo "w=$(cat ci/want.txt)" >> $GITHUB_OUTPUT
       - uses: actions/setup-java@v4
         if: contains(steps.w.outputs.w, 'apk')
         with: { distribution: temurin, java-version: 17 }
@@ -26,7 +26,7 @@ jobs:
           bash town/make.sh /tmp/s; cd /tmp/s; mkdir -p shots && touch shots/.gdignore
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
-          T=test.gd; grep -qw look $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
+          T=test.gd; grep -qw cview $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
           (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ]; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
           timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi
@@ -54,5 +54,5 @@ jobs:
         if: steps.w.outputs.go == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release delete lab-town --yes --cleanup-tag 2>/dev/null || true
-          gh release create lab-town town.zip $(ls town.apk 2>/dev/null) --prerelease --title lab-town --notes "$GITHUB_SHA" --target "$GITHUB_SHA"
+          gh release delete lab-city --yes --cleanup-tag 2>/dev/null || true
+          gh release create lab-city town.zip $(ls town.apk 2>/dev/null) --prerelease --title lab-city --notes "$GITHUB_SHA" --target "$GITHUB_SHA"
