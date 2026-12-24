@@ -78,6 +78,17 @@ var land_t: float = -1.0
 var rides: Dictionary = {}
 var ride_on: String = ""
 var push_t: float = 0.0
+# درجة المشية من العصا: 0 مشي، 1 هرولة، 2 ركض
+var gait: int = 0
+# القفزة: jp وقت التهيئة، jk نوعها (0 وگعة، 1 من الوگفة، 2 وهو يركض)، jv سرعة الدفعة، fw وزن وضعية الطيران
+var jp: float = -1.0
+var jk: int = 0
+var jv: float = 3.5
+var jl: float = 9.0
+var jside: float = 1.0
+var fw: float = 0.0
+const CROUCH := 0.11
+const PUSH := 0.07
 var ride_k: float = 0.0
 var hand_w: float = 0.0
 var hand_at := Vector3.ZERO
@@ -279,12 +290,17 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		if to.length() < 0.1:
 			to = fwd() * 0.8
 	var m: float = minf(1.0, to.length())
-	var want_v: float = 0.0
-	if m > 0.08:
-		want_v = 6.1 if fast else (3.9 if m > 0.62 else 1.55)
+	var want_v: float = _gait_v(m, fast)
 	landed = maxf(0.0, landed - dt)
 	if landed > 0.0:
 		want_v *= 0.45
+	jl += dt
+	if jp >= 0.0:
+		want_v = minf(want_v, vel)
+		jp += dt
+		if jp >= CROUCH + PUSH:
+			jp = -1.0
+			_launch(3.5)
 	var da: float = 0.0
 	if m > 0.08:
 		da = angle_difference(yaw, atan2(to.x, to.z))
@@ -299,7 +315,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			lock = ""
 		else:
 			want_v = 0.0
-	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly:
+	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly and jp < 0.0:
 		stop_t = 0.0
 		while stop_t < stop_l * 0.6 and float(stop_v[int(stop_t / stop_l * (stop_v.size() - 1))]) > vel:
 			stop_t += 0.01
@@ -341,6 +357,9 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			fly = false
 			air = 0.0
 			var hard_v: float = -vy
+			jl = 0.0
+			if jk == 2 and _loco(clip) and ap.current_animation == clip:
+				ap.seek(fposmod(float(phase0.get(clip, 0.0)) + (0.0 if jside > 0.0 else 0.5), 1.0) * ap.get_animation(clip).length, false)
 			if hard_v > 4.6:
 				land_t = 0.0
 				stop_t = -1.0
@@ -349,13 +368,15 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 				ap.seek(0.0, false)
 				vel *= 0.3
 			else:
-				dip_v -= clampf(hard_v * 0.42, 0.5, 2.6)
+				dip_v -= 4.6 if jk == 1 else clampf(hard_v * 0.42, 0.5, 2.6)
 			landed = 0.30 if hard_v > 4.0 else 0.12
 			vel *= 0.55 if hard_v > 4.0 else 0.85
 			vy = 0.0
 			landing.emit(hard_v)
 	elif gy < p.y - 0.42:
 		fly = true
+		jk = 0
+		jp = -1.0
 		vy = 0.0
 	else:
 		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
@@ -365,6 +386,52 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 
 
 signal landing(v: float)
+signal leap
+
+
+# العصا شوية مشي، أكثر هرولة، للآخر ركض. حدود الرجعة أوطى حتى ما يرجف بين درجتين
+func _gait_v(m: float, fast: bool) -> float:
+	if m <= 0.08:
+		gait = 0
+		return 0.0
+	if gait < 2 and m > 0.88:
+		gait = 2
+	elif gait == 2 and m < 0.80:
+		gait = 1
+	if gait == 0 and m > 0.54:
+		gait = 1
+	elif gait == 1 and m < 0.46:
+		gait = 0
+	if fast:
+		gait = 2
+	if gait == 2:
+		return 6.1
+	if gait == 1:
+		return lerpf(3.0, 3.9, clampf((m - 0.46) / 0.42, 0.0, 1.0))
+	return lerpf(1.1, 1.8, clampf((m - 0.10) / 0.44, 0.0, 1.0))
+
+
+# من الوگفة: يوطّي، يدفع بأصابع رجله، يطير. وهو يركض: يطفر من خطوته
+func jump() -> void:
+	if mode != "walk" or fly or jp >= 0.0 or land_t >= 0.0:
+		return
+	stop_t = -1.0
+	lock = ""
+	push_t = 0.0
+	if vel < 2.2:
+		jk = 1
+		jp = 0.0
+		return
+	jk = 2
+	jside = 1.0 if sk.get_bone_global_pose(LEG_L + 2).origin.z > sk.get_bone_global_pose(LEG_R + 2).origin.z else -1.0
+	_launch(4.1)
+
+
+func _launch(v: float) -> void:
+	jv = v
+	vy = v
+	fly = true
+	leap.emit()
 
 
 # ما يدخل بأي شي: نطلعه من كل تلامس، ويمشي ويه الحايط بدل ما يلزگ
@@ -400,7 +467,7 @@ func _slide(p: Vector3) -> Vector3:
 
 # يرجع صح إذا لگه حافة يتسلقها گدامه
 func try_climb() -> bool:
-	if mode != "walk" or fly:
+	if mode != "walk" or fly or jp >= 0.0:
 		return false
 	var f: Vector3 = fwd()
 	var o: Vector3 = global_position
@@ -527,6 +594,7 @@ func _clip_step(dt: float) -> void:
 	global_position = from.lerp(goal, smoothstep(0.0, 0.12, ck)) if ck < 0.12 else goal
 	if ck >= 1.0:
 		mode = "walk"
+		jk = 0
 		lock = ""
 		yaw_v = 0.0
 		last = Vector3.INF
@@ -589,6 +657,7 @@ func _climb_pose() -> void:
 		sk.rotation = Vector3.ZERO
 		return
 	if want != "walk" and want != "stop":
+		fw = 0.0
 		sk.rotation = Vector3.ZERO
 		return
 	# ميلان الجسم ويه اللفة والانطلاق والوگفة
@@ -600,12 +669,27 @@ func _climb_pose() -> void:
 	# نابض الهبطة
 	dip_v += (-dip * 150.0 - dip_v * 19.0) * dt
 	dip = clampf(dip + dip_v * dt, -0.52, 0.05)
+	var push: float = 0.0
+	if jp >= 0.0:
+		push = clampf((jp - CROUCH) / PUSH, 0.0, 1.0)
+		dip = lerpf(-0.25 * smoothstep(0.0, CROUCH, jp), 0.05, pow(push, 1.2))
+		dip_v = 0.0
+	# من الوگفة رجله ممدودة أصلاً فتاخذ وضعيتها فوراً، وغيرها يدخل بالتدريج
+	fw = move_toward(fw, 1.0 if fly else 0.0, dt * ((22.0 if jk == 1 else 8.0) if fly else 6.0))
 	if fly:
 		fo = [0.0, 0.0]
 		pel = lerpf(pel, 0.0, minf(1.0, dt * 8.0))
-		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip * 0.5, 0))
-		_fly_pose()
+		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
+		_fly_pose(fw)
+		_jump_arms()
 		return
+	_ground_pose(dt, push)
+	if fw > 0.0 and jk != 1:
+		_fly_pose(fw)
+	_jump_arms()
+
+
+func _ground_pose(dt: float, push: float) -> void:
 	var ft: Array = []
 	var rot: Array = []
 	var low: float = 0.0
@@ -621,7 +705,7 @@ func _climb_pose() -> void:
 		low = minf(low, fo[i])
 	pel = lerpf(pel, low, minf(1.0, dt * 12.0))
 	var down: float = pel + dip
-	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012:
+	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012 and push == 0.0:
 		return
 	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, down, 0))
 	if dip < -0.02:
@@ -630,16 +714,60 @@ func _climb_pose() -> void:
 	var iv: Transform3D = sk.transform.affine_inverse()
 	for i in 2:
 		var leg: int = LEG_L if i == 0 else LEG_R
-		var to: Vector3 = ft[i] + Vector3(0, fo[i], 0)
+		var to: Vector3 = ft[i] + Vector3(0, fo[i] + 0.06 * push, 0)
 		var l: Vector3 = iv * to + sk.position
 		_ik(leg, l, l + Vector3(0.05 if i == 0 else -0.05, 0.6, 1.5), 1.0, true)
 		# القدم تبقى بنفس زاوية المشية
 		var pb: Basis = sk.get_bone_global_pose(leg + 1).basis.orthonormalized()
 		sk.set_bone_pose_rotation(leg + 2, (pb.transposed() * rot[i]).get_rotation_quaternion())
+		if push > 0.0:
+			_twist(leg + 2, Quaternion(Vector3.RIGHT, 0.55 * push), 1.0)
 
 
-func _fly_pose() -> void:
-	var w: float = clampf(absf(vy) / 3.0, 0.35, 1.0)
+# الإيد بقفزة الوگفة: لورا، تنزل يم الجسم، لگدام وفوگ، وترجع. الوقت من بداية التهيئة
+func _jump_arms() -> void:
+	if jk != 1 or (jp < 0.0 and not fly and jl > 0.30):
+		return
+	var x: float
+	if jp >= 0.0:
+		x = minf(1.0, jp / CROUCH) + clampf((jp - CROUCH) / PUSH, 0.0, 1.0)
+	elif fly:
+		x = 3.0 - clampf(vy / jv, -1.0, 1.0)
+	else:
+		x = 4.0
+	var w: float = smoothstep(0.0, 0.6, x) * (1.0 - smoothstep(0.0, 0.30, jl) if x >= 4.0 else 1.0)
+	var k: Array = [Vector3(0.27, 0.90, 0.02), Vector3(0.31, 1.00, -0.30), Vector3(0.30, 1.16, 0.36), Vector3(0.33, 1.52, 0.36), Vector3(0.42, 1.10, 0.26), Vector3(0.42, 1.10, 0.26)]
+	var i: int = clampi(int(x), 0, 4)
+	var f: float = x - i
+	var p: Vector3 = Vector3(k[i]).lerp(k[i + 1], f * f * (3.0 - 2.0 * f) if i != 1 else f)
+	if i == 1:
+		p.y -= 0.16 * sin(PI * f)
+	p.y += dip
+	for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
+		_ik(q[0], p * Vector3(q[1], 1, 1), Vector3(0.75 * float(q[1]), 0.7 + dip, -0.8), w, false)
+
+
+func _fly_pose(a: float) -> void:
+	var s: float = clampf(vy / maxf(jv, 0.1), -1.0, 1.0)
+	if jk == 1:
+		# رجليه ممدودة بالدفعة، تنثني شوية بالقمة، وتنفتح للگاع قبل النزلة
+		var tuck: float = 1.0 - s * s
+		for q in [[LEG_L, 1.0], [LEG_R, -1.0]]:
+			_ik(q[0], Vector3(0.11 * float(q[1]), 0.12 + 0.17 * tuck, -0.02 - 0.07 * tuck), Vector3(0.17 * float(q[1]), 0.7, 1.6), a, true)
+			_twist(q[0] + 2, Quaternion(Vector3.RIGHT, lerpf(-0.08, 0.60, (s + 1.0) * 0.5)), a)
+		return
+	if jk == 2:
+		# رجل لگدام ورجل لورا والإيدين عكسهم، وقبل النزلة الگدامية تنزل للگاع
+		var dn: float = smoothstep(0.1, 1.0, -s)
+		var le: int = LEG_L if jside > 0.0 else LEG_R
+		var tr: int = LEG_R if jside > 0.0 else LEG_L
+		_ik(le, Vector3(0.10 * jside, lerpf(0.36, 0.13, dn), lerpf(0.40, 0.30, dn)), Vector3(0.18 * jside, 1.0, 2.0), a, true)
+		_ik(tr, Vector3(-0.10 * jside, lerpf(0.30, 0.34, dn), lerpf(-0.44, -0.36, dn)), Vector3(-0.18 * jside, 0.6, 1.6), a, true)
+		_twist(tr + 2, Quaternion(Vector3.RIGHT, 0.7), a)
+		_ik(ARM_L if jside < 0.0 else ARM_R, Vector3(-0.24 * jside, 1.24, 0.36), Vector3(-0.7 * jside, 0.5, -0.4), a * 0.9, false)
+		_ik(ARM_R if jside < 0.0 else ARM_L, Vector3(0.36 * jside, 1.10, -0.24), Vector3(0.8 * jside, 0.9, -1.0), a * 0.9, false)
+		return
+	var w: float = clampf(absf(vy) / 3.0, 0.35, 1.0) * a
 	_ik(LEG_L, Vector3(0.12, 0.20, 0.10), Vector3(0.2, 0.8, 1.6), w * 0.8, true)
 	_ik(LEG_R, Vector3(-0.12, 0.13, -0.10), Vector3(-0.2, 0.7, 1.5), w * 0.8, true)
 	_ik(ARM_L, Vector3(0.52, 1.18, 0.18), Vector3(0.7, 0.6, -0.8), w * 0.7, false)

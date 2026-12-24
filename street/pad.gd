@@ -13,7 +13,7 @@ var speed: int = 0
 var info: String = ""
 var run_lock: bool = false
 var near_wall: bool = false
-const SR := 78.0
+const SR := 92.0
 
 
 func _ready() -> void:
@@ -146,7 +146,9 @@ func _draw() -> void:
 		for f in fingers.values():
 			if f[0] == "stick":
 				b = f[1]
-		_ring(b, SR, false)
+		_ring(b, SR, stick.length() > 0.88)
+		# الحد بين المشي والهرولة
+		draw_arc(b, SR * 0.54, 0, TAU, 40, Color(1, 1, 1, 0.14), 1.5, true)
 		draw_circle(b + stick * SR, 34, Color(1, 1, 1, 0.45))
 	else:
 		_word(Vector2(size.x / 2.0, size.y - 62), str(speed), 46)

@@ -96,6 +96,7 @@ func _ready() -> void:
 	me.ready_up()
 	me.foot_sh.scale = Vector3.ONE * 0.6
 	me.global_position = Vector3(9.8, 0.15, 14.0)
+	me.leap.connect(func() -> void: snd.hit("jump", 1.0))
 	me.landing.connect(func(v: float) -> void:
 		shake = maxf(shake, clampf(v * 0.03, 0.0, 0.35))
 		snd.hit("land", 1.0))
@@ -179,9 +180,7 @@ func _tap(k: String) -> void:
 		"jump":
 			if mode == "walk" and me.mode == "walk" and not me.fly:
 				if not me.try_climb():
-					me.vy = 4.3 if me.vel > 2.0 else 3.9
-					me.fly = true
-					snd.hit("jump", 1.0)
+					me.jump()
 		"run":
 			pad.run_lock = not pad.run_lock
 		"ride":
@@ -194,6 +193,7 @@ func _tap(k: String) -> void:
 			elif mode == "walk":
 				me.mode = "walk"
 				me.fly = false
+				me.jp = -1.0
 				me.global_position = Vector3(9.8, 0.15, 14.0)
 
 
@@ -210,7 +210,7 @@ func near_car() -> Car:
 
 func enter() -> void:
 	var c: Car = near_car()
-	if c == null or mode != "walk" or me.mode != "walk" or me.fly:
+	if c == null or mode != "walk" or me.mode != "walk" or me.fly or me.jp >= 0.0:
 		return
 	car = c
 	mode = "enter"
@@ -374,7 +374,9 @@ func _process(dt: float) -> void:
 		me.move(d, fast, dt)
 		if s.length() < 0.1:
 			pad.run_lock = false
-		if me.steps != step_n:
+		if me.fly or me.jp >= 0.0:
+			step_n = me.steps
+		elif me.steps != step_n:
 			step_n = me.steps
 			snd.hit("%s%d" % ["run" if me.vel > 4.5 else "walk", randi() % 6], randf_range(0.93, 1.07))
 		var c: Car = near_car()

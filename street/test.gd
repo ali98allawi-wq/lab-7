@@ -93,14 +93,14 @@ func _go() -> void:
 	pad.driving = false
 	pad.can_ride = false
 	await process_frame
-	touch(1, pad.base() + Vector2(0, -70), true)
+	touch(1, pad.base() + Vector2(0, -90), true)
 	await process_frame
 	await process_frame
 	say("stick", pad.stick.y < -0.8, str(pad.stick))
 	touch(1, Vector2.ZERO, false)
 	var y0: float = st.me.global_position.y
 	touch(1, pad.spots()["jump"][0], true)
-	await wait(0.15)
+	await wait(0.38)
 	touch(1, Vector2.ZERO, false)
 	say("jump button", st.me.global_position.y > y0 + 0.2, "%.2f" % (st.me.global_position.y - y0))
 	await wait(1.2)
@@ -127,16 +127,41 @@ func _go() -> void:
 	me.yaw = 0.0
 	st.cy = 0.0
 	st.piv = me.global_position + Vector3(0, 1.46, 0)
-	st.bot = {"stick": Vector2(0, -0.5)}
+	st.bot = {"stick": Vector2.ZERO}
+	await wait(0.5)
+	me.yaw = 2.2
+	for k in 12:
+		if k == 0:
+			me.jump()
+		await wait(0.05 if k < 5 else 0.09)
+		await shot("13_hop_%02d" % k)
+	say("hop lands", not me.fly and me.vel < 0.1 and absf(me.global_position.y - 0.15) < 0.05, "y %.2f v %.2f" % [me.global_position.y, me.vel])
+	me.yaw = 0.0
+	st.bot = {"stick": Vector2(0, -0.4)}
 	await wait(1.6)
-	say("walk", absf(me.vel - 1.55) < 0.1, "v %.2f" % me.vel)
+	say("walk", me.vel > 1.2 and me.vel < 1.8 and me.clip.begins_with("walk"), "v %.2f %s" % [me.vel, me.clip])
+	st.bot = {"stick": Vector2(0, -0.7)}
+	await wait(1.2)
+	say("jog by stick", me.vel > 3.0 and me.vel < 4.0 and me.clip.begins_with("jog"), "v %.2f %s" % [me.vel, me.clip])
+	st.bot = {"stick": Vector2(0, -1)}
+	await wait(1.2)
+	say("run by stick", me.vel > 5.8 and me.clip.begins_with("run"), "v %.2f %s" % [me.vel, me.clip])
+	st.bot = {"stick": Vector2(0, -0.35)}
+	await wait(1.4)
+	say("back to walk", me.vel < 1.9 and me.clip.begins_with("walk"), "v %.2f %s" % [me.vel, me.clip])
 	await shot("10_walk")
+	me.global_position = Vector3(9.8, 0.15, 26.0)
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
 	st.bot = {"stick": Vector2(0, -1), "fast": true}
 	await wait(1.6)
 	say("run", me.vel > 5.8, "v %.2f clip %s" % [me.vel, me.clip])
 	await shot("11_run")
 	await wait(0.12)
 	await shot("12_run")
+	me.jump()
+	for k in 6:
+		await wait(0.11)
+		await shot("14_leap_%02d" % k)
 	st.bot = {"stick": Vector2(1, 0), "fast": true}
 	await wait(0.25)
 	await shot("13_turn")
