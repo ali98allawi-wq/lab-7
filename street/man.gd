@@ -77,6 +77,7 @@ var land_t: float = -1.0
 # الصعود والنزول من السيارة: الحركة المسجلة، ومكان يدة الباب
 var rides: Dictionary = {}
 var ride_on: String = ""
+var push_t: float = 0.0
 var ride_k: float = 0.0
 var hand_w: float = 0.0
 var hand_at := Vector3.ZERO
@@ -156,6 +157,12 @@ func ride_step(dt: float, at: Vector3, h: float, sc: float, gy: float) -> float:
 func ride_door() -> float:
 	var d: Dictionary = rides[ride_on]
 	return smoothstep(float(d["open"][0]), float(d["open"][1]), ride_k) * (1.0 - smoothstep(float(d["close"][0]), float(d["close"][1]), ride_k))
+
+
+# يسحب الباب من جوّه: وزن الإيد على مسكته الداخلية
+func ride_pull() -> float:
+	var q: Array = rides[ride_on]["close" if ride_on == "enter_m" else "open"]
+	return smoothstep(float(q[0]) - 0.05, float(q[0]), ride_k) * (1.0 - smoothstep(float(q[1]), float(q[1]) + 0.07, ride_k))
 
 
 func ride_hand() -> float:
@@ -266,6 +273,11 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		return
 	if mode != "walk":
 		return
+	# بعد ما يعبر السياج ياخذ كم خطوة لگدام وحده، فالكاميرا تفتح
+	if push_t > 0.0:
+		push_t -= dt
+		if to.length() < 0.1:
+			to = fwd() * 0.8
 	var m: float = minf(1.0, to.length())
 	var want_v: float = 0.0
 	if m > 0.08:
@@ -524,7 +536,8 @@ func _clip_step(dt: float) -> void:
 		poff = 0.0
 		fly = cthin
 		vy = -0.6
-		vel = 1.6 if cthin else 0.4
+		vel = 2.2 if cthin else 0.4
+		push_t = 1.05 if cthin else 0.0
 
 
 func _climb_step(dt: float) -> void:

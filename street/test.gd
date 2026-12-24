@@ -235,7 +235,7 @@ func _go() -> void:
 		await wait(0.05)
 		tin += 0.05
 		var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
-		if me.ride_on == "" and absf(lp.x) < 0.95 and absf(lp.z) < 2.4:
+		if st.mode == "enter" and me.ride_on == "" and absf(lp.x) < 0.95 and absf(lp.z) < 2.4:
 			through = true
 	say("enter far side", st.mode == "drive" and not through, "%.1f s" % tin)
 	# --- السياقة

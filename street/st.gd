@@ -305,6 +305,10 @@ func _seat(dt: float) -> void:
 	if ds.has(dn):
 		me.hand_at = ds[dn][0].global_transform * Vector3(ds[dn][6])
 		me.hand_w = me.ride_hand()
+		var pw: float = me.ride_pull()
+		if pw > me.hand_w:
+			me.hand_w = pw
+			me.hand_at = ds[dn][0].global_transform * (Vector3(ds[dn][6]) + Vector3(-0.20, -0.08, -0.05))
 	if k < 1.0:
 		return
 	var into: bool = mode == "enter"
