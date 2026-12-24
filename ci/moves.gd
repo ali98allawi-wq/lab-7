@@ -70,8 +70,8 @@ func _run() -> void:
 		var y0: float = c.floor_y(c.obb[k], c.obb[k + 1] + c.obb[k + 3] + 3.0)
 		var hh: float = c.obb[k + 7] - y0
 		if hh > 2.4 and hh < 3.6 and c.obb[k + 2] > 1.0 and c.obb[k + 3] > 1.0 and absf(y0) < 0.4:
-			var f := Vector2(c.obb[k + 5], c.obb[k + 4])
-			var s := Vector2(c.obb[k], c.obb[k + 1]) + f * (c.obb[k + 3] + 0.62)
+			var f: Vector2 = Vector2(c.obb[k + 5], c.obb[k + 4])
+			var s: Vector2 = Vector2(c.obb[k], c.obb[k + 1]) + f * (c.obb[k + 3] + 0.62)
 			if g._hit(s.x, s.y, 0.4, 1, y0).z == 0.0 and not c.ledge(s.x, s.y, atan2(-f.x, -f.y), y0).is_empty():
 				got = {"p": s, "h": atan2(-f.x, -f.y), "t": c.obb[k + 7], "y": y0}
 				break
