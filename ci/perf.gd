@@ -32,7 +32,11 @@ func _run() -> void:
 			show = p
 	for q in 3:
 		g.set_quality(q)
-		for s in [["street", 900.0, 843.4, PI / 2.0, true], ["center", 1263.0, 700.0, 0.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false]]:
+		for s in [["street", 900.0, 843.4, PI / 2.0, true], ["center", 1263.0, 700.0, 0.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", 1470.0, 537.0, PI, false]]:
+			if g.get("feast") != null:
+				# أثقل حالة: الكل يهوس
+				g.music.on = s[0] == "mosque"
+				g.music.dj = g.music.on
 			g.in_car = s[4]
 			g.car_x = s[1]
 			g.car_z = s[2]

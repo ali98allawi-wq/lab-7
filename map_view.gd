@@ -162,9 +162,6 @@ func _aim(m: Dictionary) -> void:
 
 
 func tap(p: Vector2) -> void:
-	# شريط الوجهة والسلة مو من الخريطة
-	if foot != null and foot.visible and Rect2(foot.position, foot.size).has_point(p):
-		return
 	var best: Dictionary = {}
 	var bd: float = 30.0
 	for m in marks:
@@ -302,7 +299,8 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			if touch.is_empty():
-				moved = 0.0
+				# شريط الوجهة والسلة مو من الخريطة
+				moved = 99.0 if foot.visible and Rect2(foot.position, foot.size).has_point(e.position) else 0.0
 			touch[e.index] = e.position
 			if touch.size() == 2:
 				moved = 99.0

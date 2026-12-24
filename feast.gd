@@ -182,7 +182,7 @@ func _night() -> void:
 			o.queue_free()
 		lamps = []
 	for o in lamps:
-		o.light_energy = 1.5 * game.dark
+		o.light_energy = 3.0 * game.dark
 
 
 func _solid(x: float, z: float, r: float) -> void:
