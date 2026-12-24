@@ -4417,6 +4417,15 @@ func _view(dt: float) -> void:
 			break
 		q = q.lerp(p, 0.18)
 	cam_d += (q.distance_to(p + rt) - cam_d) * minf(1.0, dt * (9.0 if q.distance_to(p + rt) > cam_d else 22.0))
+	if not is_finite(cam_d + cam_y + cam_side + car_gy + car_rx + car_rz):
+		# رقم خربان بلحظة وحدة ما يخرب الشاشة على طول
+		cam_d = want
+		cam_y = 0.0
+		cam_side = side
+		car_gy = 0.0
+		car_rx = 0.0
+		car_rz = 0.0
+		return
 	q = p + rt - dir * cam_d
 	var ey: float = h + cam_y + (want - cam_d) * 0.30
 	if not bt and p.x < City.WX:

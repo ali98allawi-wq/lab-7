@@ -1099,6 +1099,8 @@ func _props_all() -> void:
 		var g: Dictionary = {}
 		for i in o.size() / 4:
 			var k: int = i * 4
+			if _in_shop(o[k], o[k + 2]):
+				continue
 			var key: int = (floori(o[k] / CH) * 64 + floori(o[k + 2] / CH)) * 4 + i % q[1].size()
 			if not g.has(key):
 				g[key] = PackedFloat32Array()
@@ -1115,6 +1117,14 @@ func _props_all() -> void:
 				if key & 3 == t:
 					all.append_array(g[key])
 			_close_add(_prop_mesh(q[1][t]), all, 12)
+
+
+# جوّه بناية محل؟ لا نخلة ولا شجرة هناك
+func _in_shop(x: float, z: float) -> bool:
+	for p in places:
+		if absf(x - float(p["x"])) < 27.0 and z > float(p["b"]) + 14.0 and z < float(p["b"]) + 50.0:
+			return true
+	return false
 
 
 func _close_add(mesh: Mesh, b: PackedFloat32Array, w: int) -> void:
