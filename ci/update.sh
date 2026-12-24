@@ -19,5 +19,5 @@ ls -la "$U"; cat "$U/update_status" || true; echo; head -c 300 "$U/solo.json" ||
 cd $GITHUB_WORKSPACE; tail -40 update.log
 # الحفظ القديم لازم ينشال لمجلد الاحتياط، والمجسمات تنزل مرة وحدة
 N=$(ls "$U/art" 2>/dev/null | grep -c m3d); W=$(grep -c '": \[' art_list.gd); echo "ART $N of $W"
-if [ "$(grep -c "READY build $B\$" update.log)" -lt 2 ] || [ "$N" != "$W" ] || [ ! -s "$U/old_save/save.json" ] || [ -e "$U/save.json" ] || grep -q "SCRIPT ERROR\|Parse Error" update.log; then echo "::error::update failed"; echo FAILED > test_failed; else echo "UPDATE OK"; fi
-{ echo "expected $B"; ls "$U"; cat "$U/update_status"; ls "$U/art" "$U/old_save"; } >> update.log 2>&1 || true
+if [ "$(grep -c "READY build $B\$" update.log)" -lt 2 ] || [ "$N" != "$W" ] || [ ! -s "$U/old_save_4/save.json" ] || [ -e "$U/save.json" ] || grep -q "SCRIPT ERROR\|Parse Error" update.log; then echo "::error::update failed"; echo FAILED > test_failed; else echo "UPDATE OK"; fi
+{ echo "expected $B"; ls "$U"; cat "$U/update_status"; ls "$U/art" "$U/old_save_4"; } >> update.log 2>&1 || true

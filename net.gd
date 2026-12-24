@@ -4,7 +4,7 @@ extends Node
 const Cars = preload("res://cars.gd")
 const Version = preload("res://version.gd")
 const People = preload("res://people.gd")
-const POSES := ["", "sit", "eat", "hold", "d0", "d1", "d2", "d3", "d4", "d5"]
+const POSES := ["", "sit", "eat", "hold", "d0", "d1", "d2", "d3", "d4", "d5", "i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7", "down", "j0", "j1"]
 const ACTS := ["wave", "raise", "talk", "clap"]
 const PORT := 45454
 const FIND := 45455
@@ -60,7 +60,7 @@ func _host_gone() -> void:
 	if game.mode != "play" or wid == "":
 		_go("off", "انقطع الاتصال")
 		return
-	game.toast("صاحبك طلع، العالم مكمّل")
+	game.toast("صاحبك طلع، والمدينة مكمّلة")
 	if first:
 		host()
 	else:
@@ -210,7 +210,7 @@ func _world(d: Dictionary) -> void:
 
 func _on_left(id: int) -> void:
 	if players.has(id):
-		game.toast(players[id]["n"] + " طلع من العالم")
+		game.toast(players[id]["n"] + (" طلعت من المدينة" if players[id]["fem"] else " طلع من المدينة"))
 	_drop(id)
 	changed.emit()
 
@@ -223,7 +223,7 @@ func _drop(id: int, keep: bool = false) -> void:
 		game.buddy.left(id)
 	if is_instance_valid(players[id].get("hose")):
 		players[id]["hose"].queue_free()
-	for k in ["me", "car", "jet"]:
+	for k in ["me", "car", "jet", "ghost"]:
 		if is_instance_valid(players[id].get(k)):
 			players[id][k].queue_free()
 	players.erase(id)
@@ -247,8 +247,7 @@ func push_card() -> void:
 
 func _tag(t: String, y: float) -> Label3D:
 	var l: Label3D = game.make_tag(t, y, Color("ffe49a"), 0.007, 120.0)
-	l.no_depth_test = true
-	return l
+	return game.bubbles.name_tag(l)
 
 
 func _hex(v: Variant, def: String) -> String:
@@ -279,18 +278,36 @@ func _who(d: Dictionary) -> void:
 		for k in ["song", "mp"]:
 			if old.has(k):
 				q[k] = old[k]
+		# راح يأجر تكسي: سيارته الواگفة تبقى مكانها، وتنشال لما يرجع إلها
+		if is_instance_valid(old.get("ghost")):
+			q["ghost"] = old["ghost"]
+			q["gk"] = old["gk"]
+		if d.has("drv"):
+			if not q.has("ghost") and not old.get("cab", false) and old["car"].visible:
+				q["ghost"] = old["car"]
+				q["gk"] = old["kind"]
+				old["car"] = null
+		elif q.has("ghost"):
+			q["ghost"].queue_free()
+			q.erase("ghost")
+		old.erase("ghost")
 		_drop(id, true)
+	q["cab"] = d.has("drv")
+	q["lvl"] = clampi(int(d.get("lvl", 1)), 1, 9999)
 	var me: Node3D = game.cars.person(look)
 	var dl: Variant = d.get("drv", {})
 	var cn: Node3D = game.cars.make_player(car, People.clean(dl) if dl is Dictionary and not dl.is_empty() else look)
-	me.add_child(_tag(q["n"], 2.3))
+	me.add_child(_tag(q["n"], 2.05))
 	# راكب التكسي اسمه فوگه، مو فوگ التكسي هم
 	if not d.has("drv"):
-		cn.add_child(_tag(q["n"], 2.9))
+		cn.add_child(_tag(q["n"], 2.4))
 	var say_me: Label3D = game.bubbles.track(game.make_tag("", 2.2, Color.WHITE, 0.0075, 60.0))
 	var say_car: Label3D = game.bubbles.track(game.make_tag("", 2.6, Color.WHITE, 0.0075, 60.0))
 	me.add_child(say_me)
 	cn.add_child(say_car)
+	for x in me.get_children() + cn.get_children():
+		if x is Label3D and x.has_meta("nm"):
+			x.set_meta("lvl", q["lvl"])
 	q["bub"] = [say_me, say_car]
 	q["say"] = 0.0
 	q["act"] = ""
@@ -309,7 +326,7 @@ func _who(d: Dictionary) -> void:
 	q["snap"] = true
 	players[id] = q
 	if is_new:
-		game.toast(q["n"] + (" دخلت العالم وياك" if q["fem"] else " دخل العالم وياك"))
+		game.toast(q["n"] + (" دخلت المدينة" if q["fem"] else " دخل المدينة"))
 		game.music.tell(id)
 	game.member(str(d.get("id", "")).substr(0, 16), q["n"], clampi(int(d.get("lvl", 1)), 1, 9999))
 	changed.emit()
@@ -356,8 +373,6 @@ func _say(a: int, t: String) -> void:
 	if a >= 0 and a < ACTS.size():
 		q["act"] = ACTS[a]
 		q["act_t"] = 2.4
-		if ACTS[a] == "wave":
-			game.greeted(where(id), q["n"], q["fem"])
 
 
 # رسالة مكتوبة: تظهر فوق راسه وبسجل الدردشة عند الكل
@@ -466,7 +481,11 @@ func car_boxes() -> Array:
 		var n: Node3D = players[id]["car"]
 		if n.visible:
 			var d: Dictionary = Cars.DATA[players[id]["kind"]]
-			out.append([n.position.x, n.position.z, n.rotation.y, d["l"], d["w"]])
+			out.append([n.position.x, n.position.z, n.rotation.y, d["l"], d["w"], float(players[id]["s"][4]) if players[id]["s"].size() > 4 and players[id]["s"][3] > 0.5 else 0.0])
+		var gh: Variant = players[id].get("ghost")
+		if is_instance_valid(gh):
+			var e: Dictionary = Cars.DATA[players[id]["gk"]]
+			out.append([gh.position.x, gh.position.z, gh.rotation.y, e["l"], e["w"]])
 	return out
 
 
@@ -499,7 +518,7 @@ func _process(dt: float) -> void:
 	if send_t <= 0.0 and not players.is_empty():
 		send_t = 0.08
 		var p: Vector2 = game.pos2()
-		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.me_pose))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code()])
+		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.pose_now()))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code()])
 		if game.rides.on_boat():
 			ps[4] = game.rides.bv
 		elif game.rides.shown():
@@ -621,13 +640,21 @@ func _move(q: Dictionary, dt: float) -> void:
 	me.position = me.position.lerp(g2, k)
 	me.rotation.y = lerp_angle(me.rotation.y, s[2], k)
 	q["walk"] = float(q["walk"]) + step * 2.1
+	if ps.begins_with("j") and not str(q.get("ps", "")).begins_with("j"):
+		me.hop(ps == "j1")
+	q["ps"] = ps
 	if ride_c > 0 and ride_c < 10:
 		Cars.pose(me, "sit", q["t"])
+	elif ps == "down" or me.rag != null:
+		# طايح: نفس الوگعة، وبعدها يگوم
+		Cars.pose(me, "down" if ps == "down" else "idle", q["t"])
 	elif step > 0.012:
 		Cars.walk(me, q["walk"], 0.75, ps == "hold")
 	elif q["act_t"] > 0.0:
 		q["act_t"] = float(q["act_t"]) - dt
 		Cars.pose(me, q["act"], q["t"])
+	elif ps.begins_with("i"):
+		me.dance_on(6 + int(ps.substr(1)))
 	elif ps.begins_with("d"):
 		me.dance_on(int(ps.substr(1)))
 		# نفس الدگة عند الكل
@@ -667,6 +694,9 @@ func _find(dt: float) -> void:
 			continue
 		var m: Variant = JSON.parse_string(txt)
 		if not (m is Dictionary) or not m.has("mazad"):
+			continue
+		# المدينة مليانة: ما نحاول ندخلها، نلعب وحدنا
+		if state != "search" and int(m.get("c", 1)) >= MAX_PLAYERS:
 			continue
 		var q: Dictionary = {"n": str(m.get("n", "لاعب")).substr(0, 14), "c": int(m.get("c", 1)), "b": int(m["mazad"]), "w": str(m.get("w", "")).substr(0, 16), "wn": str(m.get("wn", "عالم")).substr(0, 18)}
 		if state == "search":

@@ -101,13 +101,11 @@ func _run() -> void:
 	g.set_quality(0)
 	var t: float = 0.0
 	if who == "host":
-		var w: Dictionary = g.Store.new_world("بغداد", g.pname)
-		g.Store.save_world(w)
-		g._enter_world(w)
+		g.front.enter()
 		while g.mode != "play" and t < 30.0:
 			await wait(0.2)
 			t += 0.2
-		print("HOST WORLD ", g.net.state, " ", w["id"])
+		print("HOST WORLD ", g.net.state, " ", g.net.wid)
 		g.garage[0]["k"] = "royal"
 		g.garage[0]["m"]["h"] = 3
 		g._make_car()
@@ -141,18 +139,8 @@ func _run() -> void:
 		quit()
 		return
 	await wait(3)
-	g._near_panel()
-	while g.net.rooms.is_empty() and t < 60.0:
-		await wait(0.2)
-		t += 0.2
-	await wait(0.4)
-	if who == "join":
-		pic("n1_worlds")
-	print("ROOMS ", g.net.rooms)
-	if g.net.rooms.is_empty():
-		quit()
-		return
-	g.net.join(g.net.rooms.keys()[0])
+	await wait(3.0)
+	g.front.enter()
 	while (g.mode != "play" or not names().has("حويدر")) and t < 90.0:
 		await wait(0.2)
 		t += 0.2
@@ -210,48 +198,27 @@ func _run() -> void:
 	print("AFTER ", g.net.state, " mode=", g.mode, " worlds=", ws.size(), " members=", ws[0]["members"].size() if ws.size() > 0 else 0)
 	print("ROOM KEPT ", g.hotel.mine() == room, " ", g.hotel.rooms.keys())
 	same = same and g.hotel.mine() == room
-	if heard and wrote and same and names().size() == 1 and g.net.wid == wid and g.mode == "play" and ws.size() == 1 and ws[0]["members"].size() == 3 and ws[0]["name"] == "بغداد":
+	if heard and wrote and same and names().size() == 1 and g.net.wid == wid and g.mode == "play" and ws.size() == 1 and ws[0]["members"].size() == 3 and ws[0]["name"] == g.Store.CITY_N:
 		print("NET OK")
 	if who == "join":
 		pic("n3_after")
-	# الاثنين سوا بالحلاق: نفس الناس عند الاثنين، وكل واحد ياخذ دوره
+	# الاثنين سوا بالعيادة: نفس الناس عند الاثنين
 	for p in g.city.places:
-		if p["id"] == "barber":
-			g.me_x = p["x"] + (6.0 if who == "join" else 12.0)
-			g.me_z = p["in"].position.y + 9.0
+		if p["id"] == "clinic":
+			g.me_x = p["x"] + (2.0 if who == "join" else 5.0)
+			g.me_z = p["in"].position.y + 12.0
 	g.in_car = false
 	await wait(6.0)
 	var l: Array = []
 	for n in g.shops.cur["npcs"]:
-		if Vector2(n["x"] - g.shops.cur["x"], n["z"] - g.shops.cur["z0"]).length() < 60.0:
-			l.append(n["n"])
+		l.append(n["n"])
 	l.sort()
 	var f := FileAccess.open("/tmp/b_%s.json" % who, FileAccess.WRITE)
 	f.store_string(JSON.stringify(l))
 	f.close()
-	await wait(1.0)
+	await wait(3.0)
 	var o: Variant = JSON.parse_string(FileAccess.get_file_as_string("/tmp/b_%s.json" % ("third" if who == "join" else "join")))
-	print("BARBER mirror=", g.shops.mirror, " people ", l, " same=", o is Array and str(o) == str(l))
-	pic("n4_barber_" + who)
-	g.menus.open_barber(true)
-	var got: float = -1.0
-	t = 0.0
-	while t < 75.0:
-		await wait(0.25)
-		t += 0.25
-		if got < 0.0 and g.turn.get("st", "") == "chair" and g.cart.active():
-			got = Time.get_unix_time_from_system()
-			var w: String = "/tmp/chair_%s" % who
-			var c := FileAccess.open(w, FileAccess.WRITE)
-			c.store_string("in")
-			c.close()
-			var both: bool = FileAccess.file_exists("/tmp/chair_" + ("third" if who == "join" else "join"))
-			print("BARBER CHAIR ", who, " after ", t, " busy=", both)
-			await wait(3.0)
-			DirAccess.remove_absolute(w)
-			g.cart.finish()
-			break
-	print("BARBER OK" if got > 0.0 else "SCRIPT ERROR FAIL barber turn " + str(g.shops.bt.get(true, {})) + str(g.turn))
-	await wait(maxf(4.0, 60.0 - t))
+	print("PASS clinic same people" if o is Array and str(o) == str(l) and l.size() > 0 else "SCRIPT ERROR FAIL clinic people " + str(l) + str(o))
+	pic("n4_clinic_" + who)
 	await wait(4.0)
 	quit()

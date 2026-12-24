@@ -7,6 +7,9 @@ var game: Variant = null
 # كل Label3D بيه كلام: نقرا نصه ومكانه، وهو نفسه ما ينرسم
 var src: Array = []
 var pool: Array = []
+# أسماء اللاعبين فوگ راسهم: دائرة المستوى والاسم
+var names: Array = []
+var draws: Array = []
 
 
 func setup() -> void:
@@ -40,6 +43,74 @@ func track(l: Label3D) -> Label3D:
 	return l
 
 
+func name_tag(l: Label3D) -> Label3D:
+	l.layers = 0
+	l.set_meta("nm", true)
+	l.set_meta("lvl", 1)
+	names.append(l)
+	return l
+
+
+func _draw() -> void:
+	var f: Font = game.font
+	for q in draws:
+		var r: Rect2 = q[0]
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color(0.02, 0.17, 0.21, 0.72)
+		s.set_corner_radius_all(15)
+		draw_style_box(s, Rect2(r.position + Vector2(14, 2), r.size - Vector2(14, 4)))
+		var c: Vector2 = r.position + Vector2(17, r.size.y / 2.0)
+		draw_circle(c, 17.0, Color("ffc93c"))
+		draw_circle(c, 14.0, Color("083f4a"))
+		draw_string(f, c + Vector2(-16, 6), str(q[2]), HORIZONTAL_ALIGNMENT_CENTER, 32, 16, Color.WHITE)
+		draw_string(f, r.position + Vector2(38, 24), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+
+
+# كل اسم بمكانه، وإذا اثنين تراكبوا الأبعد يصعد فوگ
+func _names(used: Array) -> void:
+	var cam: Camera3D = game.cam
+	var had: bool = not draws.is_empty()
+	draws = []
+	var k: Vector2 = size / Vector2(game.sv.size)
+	var list: Array = []
+	for i in range(names.size() - 1, -1, -1):
+		var l: Variant = names[i]
+		if not is_instance_valid(l):
+			names.remove_at(i)
+			continue
+		if not game.names_on or game.mode != "play" or game.dialog != null or l.text == "" or not l.is_visible_in_tree():
+			continue
+		var at: Vector3 = l.global_position
+		var d: float = cam.global_position.distance_to(at)
+		if d > 60.0 or cam.is_position_behind(at):
+			continue
+		list.append([d, l, at])
+	list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for q in list:
+		var l: Label3D = q[1]
+		var w: float = game.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 52.0
+		var s: Vector2 = cam.unproject_position(q[2]) * k
+		if s.x < -40.0 or s.x > size.x + 40.0 or s.y < 0.0 or s.y > size.y:
+			continue
+		var r := Rect2((s - Vector2(w / 2.0, 40.0)).round(), Vector2(w, 34.0))
+		var ok: bool = true
+		for turn in 6:
+			ok = true
+			for u in used:
+				if r.grow(2.0).intersects(u):
+					r.position.y = u.position.y - r.size.y - 3.0
+					ok = false
+			if ok:
+				break
+		# ما إله مكان بدون ما يركب على شي: ما نرسمه
+		if not ok or r.position.y < 4.0:
+			continue
+		used.append(r)
+		draws.append([r, l.text, l.get_meta("lvl")])
+	if had or not draws.is_empty():
+		queue_redraw()
+
+
 func _process(_dt: float) -> void:
 	if game == null or not game.ready_ok:
 		return
@@ -62,9 +133,10 @@ func _process(_dt: float) -> void:
 	var k: Vector2 = area / Vector2(game.sv.size)
 	# لوحات الشاشة نفسها: الفقاعة تنزل جوّاها وما تدخل وراها
 	var used: Array = []
-	for n in [game.profile, game.nav_box, game.mini, game.clock, game.toast_lbl]:
+	for n in [game.profile, game.nav_box, game.mini, game.clock, game.toast_lbl, game.cash_box, game.chat_box, game.task_lbl]:
 		if n.is_visible_in_tree():
 			used.append(Rect2(n.position, n.size))
+	var fix: Array = used.duplicate()
 	for i in MAX:
 		var q: Dictionary = pool[i]
 		var p: PanelContainer = q["p"]
@@ -92,4 +164,6 @@ func _process(_dt: float) -> void:
 				if Rect2(pos, z).grow(3.0).intersects(u):
 					pos.y = u.end.y + 5.0
 		used.append(Rect2(pos, z))
+		fix.append(Rect2(pos, z))
 		p.position = pos.round()
+	_names(fix)

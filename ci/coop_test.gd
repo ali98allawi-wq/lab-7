@@ -68,20 +68,11 @@ func _run() -> void:
 	g.set_quality(0)
 	var t: float = 0.0
 	if who == "p1":
-		var w: Dictionary = g.Store.new_world("بغداد", g.pname)
-		g.Store.save_world(w)
-		g._enter_world(w)
+		g.front.enter()
 	else:
 		await wait(4.0 + float(who.substr(1)) * 0.6)
-		g._near_panel()
-		while g.net.rooms.is_empty() and t < 60.0:
-			await wait(0.2)
-			t += 0.2
-		if g.net.rooms.is_empty():
-			check(false, "found the world")
-			quit()
-			return
-		g.net.join(g.net.rooms.keys()[0])
+		await wait(2.0)
+		g.front.enter()
 	t = 0.0
 	while (g.mode != "play" or g.net.players.size() < 5) and t < 120.0:
 		await wait(0.2)
@@ -187,9 +178,11 @@ func _rider() -> void:
 		for k in 60:
 			await wait(0.2)
 			w8 = g.dancer()
-			if w8 != 0:
+			if w8 != 0 and not g.front.busy():
 				break
+		g.life.reset()
 		g._slow()
+		print("COPY w8=", w8, " p2=", id_of("p2"), " vis=", g.b_copy.visible, " t=", g.b_copy.get_child(0).text, " can=", g._can_dance(), " pose=", g.me_pose, " path=", g.me_path.size(), " dlg=", g.dialog != null, " busy=", g.front.busy(), " cam=", g.cam_kind, " with=", g.dance_with, " st=", g.buddy.st, " ent=", g.ent)
 		check(w8 == id_of("p2") and g.b_copy.visible and g.b_copy.get_child(0).text == "اركص مثل علي", "copy dance button")
 		g.start_dance(1, w8)
 		flag("dance_p3")

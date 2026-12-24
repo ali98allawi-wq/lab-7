@@ -17,7 +17,7 @@ const WATER := 0.16
 const MAP := 2
 const WX := NX * C
 const WZ := NZ * C
-const WALL := ["e8d3ab", "d9b98a", "f0e2c8", "cf9f73", "c98d6a", "e5c6b0", "b9cfc6", "d8d2c4"]
+const WALL := ["f1efe9", "e6d3ad", "f4ead6", "d8b286", "c9785a", "ecdcc6", "b9d3c4", "dedbd3", "a9c3cc", "f1efe9", "d9c3a0", "e9e2d2"]
 const SHOP := ["e8432e", "0c8f92", "ffb11f", "8a4fd0", "1f7fd1"]
 const D4 := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
 
@@ -34,7 +34,7 @@ var places: Array = [
 	{"id": "mk1", "ty": "market", "n": "سوبرماركت النور", "i": 1, "j": 6, "c": "1f8a55"},
 	{"id": "mk2", "ty": "market", "n": "سوبرماركت الفرات", "i": 14, "j": 6, "c": "1f8a55"},
 	{"id": "tune", "ty": "tune", "n": "الحجي المحترف", "i": 13, "j": 4, "c": "0b6b6b"},
-	{"id": "barber", "ty": "barber", "n": "حلاقة علي العراقي", "i": 10, "j": 6, "c": "a8323e"},
+	{"id": "clinic", "ty": "clinic", "n": "عيادة طالب الممرض", "i": 10, "j": 6, "c": "1a8f96"},
 	{"id": "clothes", "ty": "clothes", "n": "محل الملابس", "i": 10, "j": 8, "c": "a63d73"},
 	{"id": "hotel", "ty": "hotel", "n": "فندق باب الشرجي", "i": 9, "j": 4, "c": "a87a24"},
 ]
@@ -58,6 +58,10 @@ var parks: Array = []
 var rng := RandomNumberGenerator.new()
 var palm_mesh: ArrayMesh
 var lamp_mesh: ArrayMesh
+var tree_mesh: ArrayMesh
+var bush_mesh: ArrayMesh
+var trees: Array = []
+var bushes: Array = []
 var detail_nodes: Array = []
 var cell_nodes: Array = []
 var marks: Array = []
@@ -86,6 +90,7 @@ func _init(r: Node3D, m: Material, f: Font) -> void:
 			p["z"] = p["j"] * C + 53.0
 	_make_palm()
 	_make_lamp()
+	_make_tree()
 	flags = Flags.new()
 	flag_small = flags.cloth(2.2, 0.4, 8).mesh
 
@@ -181,17 +186,45 @@ func _make_lamp() -> void:
 	lamp_mesh = o.mesh(mat)
 
 
+# شجرة مدورة وشجيرة واطية
+func _make_tree() -> void:
+	var o := Buf.new()
+	o.cyl(0, 0, 0, 0.2, 0.14, 2.2, 5, "7a5133")
+	o.dome(0, 3.4, 0, 1.75, 7, 4, "4f9a45", true)
+	o.dome(0.75, 4.3, 0.35, 1.15, 6, 3, "63ad52", true)
+	tree_mesh = o.mesh(mat)
+	var b := Buf.new()
+	b.dome(0, 0.35, 0, 0.62, 6, 3, "4c9443", true)
+	bush_mesh = b.mesh(mat)
+
+
+func _tree(x: float, z: float, k: float = 1.0) -> void:
+	var s: float = k * rr(0.85, 1.2)
+	trees.append(Transform3D(Basis(Vector3.UP, rr(0.0, TAU)).scaled(Vector3(s, s * rr(0.92, 1.1), s)), Vector3(x, 0, z)))
+
+
+func _bush(x: float, z: float) -> void:
+	bushes.append(Transform3D(Basis(Vector3.UP, rr(0.0, TAU)).scaled(Vector3.ONE * rr(0.8, 1.25)), Vector3(x, 0, z)))
+
+
 func build_ground() -> void:
 	var img := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
 	var k: float = 1024.0 / C
 	var f := func(hex: String, x: float, y: float, w: float, h: float) -> void:
 		img.fill_rect(Rect2i(roundi(x * k), roundi(y * k), maxi(1, roundi(w * k)), maxi(1, roundi(h * k))), Color(hex))
 	f.call("4b555b", 0.0, 0.0, C, C)
-	f.call("c0b39b", 8.0, 8.0, C - 16.0, C - 16.0)
-	f.call("d8cdb8", 8.5, 8.5, C - 17.0, C - 17.0)
-	f.call("e3c794", 11.0, 11.0, C - 22.0, C - 22.0)
-	for i in 240:
-		f.call("dcbd87" if i % 2 == 0 else "ead2a4", randf_range(12, 124), randf_range(12, 126), randf_range(0.5, 3.0), randf_range(0.4, 1.6))
+	# حافة الرصيف، بلاط الرصيف، وأرضية الحارة
+	f.call("8d9295", 8.0, 8.0, C - 16.0, C - 16.0)
+	f.call("b4b7b5", 8.5, 8.5, C - 17.0, C - 17.0)
+	f.call("a6a9a6", 11.0, 11.0, C - 22.0, C - 22.0)
+	for i in 260:
+		f.call("abaeab" if i % 2 == 0 else "a0a4a1", randf_range(12, 124), randf_range(12, 126), randf_range(0.6, 3.0), randf_range(0.6, 2.0))
+	var tl: float = 10.0
+	while tl < C - 10.0:
+		for e in [8.6, C - 11.0]:
+			f.call("a3a7a6", tl, e, 0.13, 2.4)
+			f.call("a3a7a6", e, tl, 2.4, 0.13)
+		tl += 2.5
 	var a: float = 18.0
 	while a < C - 18.0:
 		for e in [0.0, C - 0.16]:
@@ -266,6 +299,8 @@ func build_cell(i: int, j: int) -> void:
 	var lamps: Array = []
 	var x0: float = i * C
 	var z0: float = j * C
+	trees = []
+	bushes = []
 	var p: Dictionary = place_at(i, j)
 	if is_river(i):
 		_river(o, i, j)
@@ -273,29 +308,64 @@ func build_cell(i: int, j: int) -> void:
 		_place(o, p)
 	elif i == 9 and j == 6:
 		_plaza(o, i, j, palms)
-	elif rng.randf() < 0.1:
-		_park(o, i, j, palms)
 	elif i == 10 and j == 3:
 		_mosque(o, i, j, palms)
+	elif (i * 7 + j * 5) % 9 == 0:
+		_park(o, i, j, palms)
 	else:
 		_blocks(o, i, j, palms)
 	if not is_river(i):
 		var q: float = 24.0
 		var n: int = 0
 		while q < C - 16.0:
-			palms.append(_palm_t(x0 + q, z0 + 9.6, rr(5.5, 7.0)))
+			if n % 2 == 0:
+				palms.append(_palm_t(x0 + q, z0 + 8.9, rr(5.5, 7.0)))
+			else:
+				_tree(x0 + q, z0 + 8.9, 0.95)
 			if p.is_empty():
-				palms.append(_palm_t(x0 + q + 8.0, z0 + C - 9.6, rr(5.5, 7.0)))
+				if n % 2 == 1:
+					palms.append(_palm_t(x0 + q + 8.0, z0 + C - 8.9, rr(5.5, 7.0)))
+				else:
+					_tree(x0 + q + 8.0, z0 + C - 8.9, 0.95)
 			if n % 2 == 1:
 				lamps.append(Transform3D(Basis(), Vector3(x0 + 9.4, 0, z0 + q)))
 			n += 1
 			q += 23.0
+	else:
+		_bank(o, i, j, palms)
 	var mi := MeshInstance3D.new()
 	mi.mesh = o.mesh(mat)
 	root.add_child(mi)
 	cell_nodes.append(mi)
 	_multi(palm_mesh, palms)
 	_multi(lamp_mesh, lamps)
+	_multi(tree_mesh, trees)
+	_multi(bush_mesh, bushes)
+
+
+# الضفة: شريط زرع ونخل على طول سياج النهر
+func _bank(o: Buf, i: int, j: int, palms: Array) -> void:
+	var left: bool = i == RI
+	if not left and i != RI + RW - 1:
+		return
+	var x: float = i * C + 9.9 if left else (i + 1) * C - 9.9
+	var a: float = j * C + 12.0
+	var b: float = (j + 1) * C - 12.0
+	var cut: Array = [[a, b]]
+	for d in docks:
+		if d["z"] > a and d["z"] < b and (float(d["side"]) > 0.0) == left:
+			cut = [[a, d["z"] - 5.0], [d["z"] + 5.0, b]]
+	for q in cut:
+		var l: float = q[1] - q[0]
+		o.box(x, 0.0, (q[0] + q[1]) / 2.0, 1.5, 0.16, l, "8d9295", false, "6fae57")
+		var n: int = int(l / 9.0)
+		for k in n:
+			var z: float = q[0] + (k + 0.5) * l / n
+			if k % 3 == 1:
+				_tree(x, z, 0.85)
+			else:
+				palms.append(_palm_t(x, z, rr(5.5, 7.5)))
+			_bush(x, z + l / n * 0.5)
 
 
 var bridge_flags: Array = []
@@ -306,9 +376,9 @@ func _plaza(o: Buf, i: int, j: int, palms: Array) -> void:
 	parks.append(i * 100 + j)
 	var cx: float = i * C + 70.0
 	var cz: float = j * C + 70.0
-	o.box(cx, 0.02, cz, 114, 0.12, 114, "7cb563")
-	o.box(cx, 0.1, cz, 10, 0.08, 114, "e3c794")
-	o.box(cx, 0.1, cz, 114, 0.08, 10, "e3c794")
+	o.box(cx, 0.02, cz, 114, 0.12, 114, "74b05a")
+	o.box(cx, 0.1, cz, 10, 0.08, 114, "cfc6b4")
+	o.box(cx, 0.1, cz, 114, 0.08, 10, "cfc6b4")
 	o.cyl(cx, 0.05, cz, 17, 17, 0.2, 24, "e8dcc2")
 	o.cyl(cx, 0.1, cz, 6.5, 6.0, 0.9, 16, "f0e2c8")
 	o.cyl(cx, 0.9, cz, 4.2, 3.8, 0.8, 16, "d8c7a4")
@@ -518,18 +588,34 @@ func _park(o: Buf, i: int, j: int, palms: Array) -> void:
 	parks.append(i * 100 + j)
 	var cx: float = i * C + 70.0
 	var cz: float = j * C + 70.0
-	o.box(cx, 0.02, cz, 114, 0.12, 114, "7cb563")
-	o.box(cx, 0.1, cz, 8, 0.08, 114, "e3c794")
-	o.box(cx, 0.1, cz, 114, 0.08, 8, "e3c794")
-	o.cyl(cx, 0, cz, 12, 11, 1.1, 16, "f0e2c8")
-	o.cyl(cx, 0.1, cz, 9.6, 9.6, 1.12, 16, "1b9fae")
-	o.cyl(cx, 0.6, cz, 1.4, 0, 5, 8, "d8fbff")
-	add_col(i, j, cx - 12, cz - 12, cx + 12, cz + 12)
-	for q in 16:
-		var x: float = rr(-54, 54)
-		var z: float = rr(-54, 54)
-		if absf(x) > 14 and absf(z) > 6:
-			palms.append(_palm_t(cx + x, cz + z, rr(5, 8)))
+	var way: String = "cfc6b4"
+	o.box(cx, 0.02, cz, 114, 0.12, 114, "b4b7b5", false, way)
+	# أربع مروج وممرات بيناتها ونافورة بالنص
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var gx: float = cx + sx * 31.0
+			var gz: float = cz + sz * 31.0
+			o.box(gx, 0.05, gz, 46, 0.14, 46, "c9bfa8", false, "74b05a")
+			for q in 5:
+				_tree(gx + rr(-19, 19), gz + rr(-19, 19), 1.15)
+			palms.append(_palm_t(gx + sx * 20.0, gz + sz * 20.0, rr(6, 8)))
+			for q in 6:
+				_bush(gx - 20.0 + q * 8.0, gz - sz * 21.5)
+				_bush(gx - sx * 21.5, gz - 20.0 + q * 8.0)
+			# حوض ورد
+			o.cyl(gx, 0.15, gz, 3.4, 3.2, 0.18, 12, "9a6a44")
+			for q in 9:
+				var a: float = TAU * q / 9.0
+				o.box(gx + sin(a) * 2.1, 0.3, gz + cos(a) * 2.1, 0.55, 0.4, 0.55, ["e85a7a", "ffc93c", "f4f1e8"][q % 3])
+			# مصطبة على الممر
+			o.box(gx, 0.5, cz + sz * 6.6, 2.6, 0.12, 0.7, "8a5430")
+			o.box(gx, 0.86, cz + sz * 6.95, 2.6, 0.5, 0.1, "8a5430")
+			o.box(gx, 0.1, cz + sz * 6.6, 2.2, 0.4, 0.4, "4b555b")
+	o.cyl(cx, 0.04, cz, 15.5, 15.5, 0.12, 20, way)
+	o.cyl(cx, 0, cz, 6.4, 6.0, 0.9, 16, "f0e2c8")
+	o.cyl(cx, 0.1, cz, 5.4, 5.4, 0.9, 16, "1b9fae")
+	o.cyl(cx, 0.6, cz, 0.8, 0, 3.6, 8, "d8fbff")
+	add_col(i, j, cx - 6, cz - 6, cx + 6, cz + 6)
 
 
 func _mosque(o: Buf, i: int, j: int, palms: Array) -> void:
@@ -555,33 +641,58 @@ func _blocks(o: Buf, i: int, j: int, palms: Array) -> void:
 		tall = rr(26, 56)
 	elif ct < 4.6:
 		tall = rr(12, 28)
-	for a in 3:
-		for b in 3:
-			if a == 1 and b == 1:
+	# عمارات حوالين حديقة صغيرة بنص الحارة
+	for a in 4:
+		for b in 4:
+			if (a == 1 or a == 2) and (b == 1 or b == 2):
 				continue
-			var x: float = i * C + 31 + a * 39
-			var z: float = j * C + 31 + b * 39
-			if rng.randf() < 0.13:
-				for q in 4:
-					palms.append(_palm_t(x + rr(-14, 14), z + rr(-14, 14), rr(5, 9)))
+			var x: float = i * C + 29.0 + a * 27.4
+			var z: float = j * C + 29.0 + b * 27.4
+			if rng.randf() < 0.1:
+				o.box(x, 0.02, z, 20, 0.14, 20, "c9bfa8", false, "74b05a")
+				for q in 3:
+					_tree(x + rr(-8, 8), z + rr(-8, 8), 1.1)
+				palms.append(_palm_t(x + rr(-7, 7), z + rr(-7, 7), rr(6, 9)))
 				continue
-			var w: float = rr(24, 34)
-			var d: float = rr(24, 34)
-			var h: float = maxf(5.0, tall * rr(0.6, 1.25))
-			var col: String = WALL[rng.randi() % WALL.size()]
-			var sh: String = SHOP[rng.randi() % SHOP.size()]
-			o.box(x, 4, z, w, h, d, col, true, "cbb792")
-			o.box(x, 0, z, w - 0.6, 4, d - 0.6, "5b7a80")
-			o.box(x, 3.4, z, w + 2.4, 0.55, d + 2.4, sh)
-			for e in [-1.0, 0.0, 1.0]:
-				for f in [-1.0, 1.0]:
-					o.box(x + e * w * 0.36, 0, z + f * (d / 2.0 - 0.4), 1.3, 3.5, 1, col)
-			o.box(x, 4 + h, z, w + 0.8, 0.7, d + 0.8, col, false, "cbb792")
-			if h < 16:
-				o.cyl(x + w * 0.25, 4.7 + h, z + d * 0.2, 1.2, 1.2, 2, 6, "dfe9ea")
-			else:
-				o.box(x, 4.7 + h, z, w * 0.4, 3.4, d * 0.4, "e8d3ab")
-			add_col(i, j, x - w / 2.0, z - d / 2.0, x + w / 2.0, z + d / 2.0)
+			_house(o, i, j, x, z, rr(18, 23.5), rr(18, 23.5), maxf(4.5, tall * rr(0.55, 1.3)))
+	var gx: float = i * C + 70.0
+	var gz: float = j * C + 70.0
+	o.box(gx, 0.02, gz, 34, 0.12, 34, "c9bfa8", false, "74b05a")
+	o.box(gx, 0.06, gz, 3.4, 0.1, 34, "cfc6b4")
+	o.box(gx, 0.06, gz, 34, 0.1, 3.4, "cfc6b4")
+	for s in [-1.0, 1.0]:
+		for e in [-1.0, 1.0]:
+			_tree(gx + s * rr(6, 14), gz + e * rr(6, 14), 1.15)
+
+
+# عمارة وحدة: محل جوّه بمظلته، طوابق بشبابيك، وسطح بسياج وخزان ومكيفات
+func _house(o: Buf, i: int, j: int, x: float, z: float, w: float, d: float, h: float) -> void:
+	var col: String = WALL[rng.randi() % WALL.size()]
+	var sh: String = SHOP[rng.randi() % SHOP.size()]
+	var top: float = 4.0 + h
+	o.box(x, 4, z, w, h, d, col, true, "bdb8ae")
+	o.box(x, 0, z, w - 0.6, 4, d - 0.6, "5b7a80")
+	o.box(x, 3.4, z, w + 1.8, 0.55, d + 1.8, sh if rng.randf() < 0.55 else col)
+	for e in [-1.0, 1.0]:
+		for f in [-1.0, 1.0]:
+			o.box(x + e * (w * 0.5 - 0.8), 0, z + f * (d * 0.5 - 0.8), 1.7, 3.5, 1.7, col)
+	# سياج السطح أفتح من الحايط
+	for s in [-1.0, 1.0]:
+		o.box(x + s * (w / 2.0 - 0.1), top, z, 0.4, 0.8, d + 0.3, "f4f1ea")
+		o.box(x, top, z + s * (d / 2.0 - 0.1), w + 0.3, 0.8, 0.4, "f4f1ea")
+	# بيت الدرج وخزانات الماي
+	o.box(x - w * 0.2, top, z - d * 0.15, w * 0.32, 2.6, d * 0.3, col, false, "bdb8ae")
+	for k in 1 + rng.randi() % 2:
+		o.cyl(x + w * 0.22 + k * 2.2, top, z + d * 0.22, 0.85, 0.85, 1.7, 7, "dfe9ea")
+	o.box(x + w * 0.2, top, z - d * 0.25, 1.6, 1.1, 1.1, "c4cbcd")
+	# شرفات على الشارع لبعض العمارات
+	if h > 7.0 and h < 24.0 and rng.randf() < 0.5:
+		var zs: float = 1.0 if z > j * C + 70.0 else -1.0
+		var y: float = 7.0
+		while y < top - 1.5:
+			o.box(x, y, z + zs * (d / 2.0 + 0.6), w * 0.42, 0.95, 1.2, "f4f1ea", false, "bdb8ae")
+			y += 3.4
+	add_col(i, j, x - w / 2.0, z - d / 2.0, x + w / 2.0, z + d / 2.0)
 
 
 func _board(txt: String, hex: String, pos: Vector3) -> void:
@@ -728,13 +839,20 @@ func _place(o: Buf, p: Dictionary) -> void:
 		"clothes":
 			_shell(o, p, 42, 24, 6.0, 5.0, "f4e6ec", "c9a58a", true)
 			sg = Vector3(x, 9.6, b + 47)
-		"barber":
-			_shell(o, p, 38, 22, 5.8, 4.6, "f4f1e8", "3b4a50", true)
-			# عمود الحلاق
-			for s in [-3.6, 3.6]:
+		"clinic":
+			_shell(o, p, 38, 22, 5.8, 4.6, "f4f8f8", "d9e6e6", true)
+			# قلب على جهتين المدخل
+			for s in [-9.0, 9.0]:
 				for q in 6:
-					o.cyl(x + s, 1.0 + q * 0.35, b + 46.7, 0.24, 0.24, 0.35, 10, ["e8432e", "ffffff", "1f7fd1"][q % 3])
-				o.dome(x + s, 3.1, b + 46.7, 0.3, 8, 4, "dfe9ea", true)
+					var hw: float = [1.0, 2.0, 2.9, 3.2, 3.2, 2.6][q]
+					if q < 5:
+						o.box(x + s, 6.6 + q * 0.42, b + 46.6, hw, 0.44, 0.25, "e5566d")
+					else:
+						for e in [-0.8, 0.8]:
+							o.box(x + s + e, 6.6 + q * 0.42, b + 46.6, 1.1, 0.44, 0.25, "e5566d")
+			for s in [-6.5, 6.5]:
+				o.cyl(x + s, 0.1, b + 49, 0.75, 0.9, 0.8, 10, "1a8f96")
+				o.dome(x + s, 1.5, b + 49, 0.85, 8, 5, "4c9443", true)
 			sg = Vector3(x, 9.4, b + 47)
 		_:
 			# الفيتر والصباغ والحجي: كيبنك حديد

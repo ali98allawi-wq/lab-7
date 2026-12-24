@@ -49,6 +49,8 @@ var fare: int = 0
 var goal_n: String = ""
 var goal: Dictionary = {}
 var stuck: float = 0.0
+var dodge: float = 0.0
+var dodge_to: float = 0.0
 var road: Nav
 # الساحة الي يوگف بيها هسه أو رايح إلها: {p, dir, sx, zs, dx, i}. i رقم نقطة الدخول بالمسار
 var yard: Dictionary = {}
@@ -341,6 +343,7 @@ func _ashore() -> void:
 	with = 0
 	game.toast("وصلت %s" % e["n"])
 	game.add_xp(4.0)
+	game.tasks.did("cab")
 	game.tick = 0.0
 
 
@@ -749,6 +752,8 @@ func _start(l: Array) -> void:
 	way = l
 	wi = 1
 	done = 0.0
+	dodge = 0.0
+	dodge_to = 0.0
 	_measure()
 
 
@@ -880,6 +885,7 @@ func _arrive(k: float) -> void:
 	var c: int = maxi(2, roundi(fare * k))
 	game.cash = maxi(0, game.cash - c)
 	game.sounds.hit("cash")
+	game.tasks.did("cab")
 	game.toast("وصلت %s، دفعت %s" % [goal_n, game.money(c)] if k >= 1.0 else "نزلت بالطريق، دفعت %s" % game.money(c))
 	if game.buddy.st == "sit":
 		game.buddy.st = "out"
@@ -945,6 +951,15 @@ func _run(dt: float) -> void:
 	cv = move_toward(cv, want, dt * (3.2 if want > cv else (9.0 if want <= 0.0 else 5.0)))
 	if left < 0.8:
 		cv = move_toward(cv, 0.0, dt * 8.0)
+	# سيارة واگفة بدربه: يلف من جنبها ويرجع لخطه
+	var sdir: Vector2 = seg.normalized()
+	var rt := Vector2(sdir.y, -sdir.x)
+	if corner > 24.0 and left > 24.0:
+		_plan_dodge(a + sdir * on, sdir, rt)
+	else:
+		dodge_to = 0.0
+	dodge = move_toward(dodge, dodge_to, dt * clampf(cv * 0.5, 1.2, 3.4))
+	aim += rt * dodge
 	var df: float = wrapf(atan2(aim.x - p.x, aim.y - p.y) - cab.rotation.y, -PI, PI)
 	_roll(dt, clampf(2.0 * sin(df) / ld * 2.7, -0.62, 0.62))
 
@@ -960,16 +975,61 @@ func _roll(dt: float, st: float) -> void:
 	Cars.roll(cab, spin, -cs / 0.62, cv, true)
 
 
-func _blocked(p: Vector2, fw: Vector2) -> bool:
-	var sd := Vector2(fw.y, -fw.x)
+# مكان خط السير البديل: يمين أو يسار السيارة الواگفة، بشرط الخط الثاني فارغ وضمن الشارع
+func _plan_dodge(at: Vector2, dir: Vector2, rt: Vector2) -> void:
+	var cars_l: Array = _cars_near()
+	var hit: Dictionary = {}
+	for q in cars_l:
+		var d := Vector2(float(q[0]) - at.x, float(q[1]) - at.y)
+		var f: float = d.dot(dir)
+		var s: float = d.dot(rt)
+		var ln: float = float(q[2])
+		if f < -(ln + 4.0) or f > 26.0 or absf(s) > 2.3 or float(q[3]) > 0.8:
+			continue
+		if hit.is_empty() or f < hit["f"]:
+			hit = {"f": f, "s": s}
+	if hit.is_empty():
+		dodge_to = 0.0
+		return
+	var opt: Array = [float(hit["s"]) + 2.9, float(hit["s"]) - 2.9]
+	opt.sort_custom(func(x: float, y: float) -> bool: return absf(x - dodge) < absf(y - dodge))
+	for o in opt:
+		var w: Vector2 = at + rt * o
+		var k: float = w.x if absf(dir.y) > absf(dir.x) else w.y
+		var off: float = absf(k - roundf(k / C) * C)
+		if off > 7.4:
+			continue
+		var free: bool = true
+		for q in cars_l:
+			var d := Vector2(float(q[0]) - at.x, float(q[1]) - at.y)
+			var f: float = d.dot(dir)
+			if f > -4.0 and f < (26.0 if float(q[3]) <= 0.8 else 48.0) and absf(d.dot(rt) - o) < 2.1:
+				free = false
+		if free:
+			dodge_to = o
+			return
+	dodge_to = dodge
+
+
+# السيارات القريبة: المكان، نص الطول، والسرعة
+func _cars_near() -> Array:
 	var l: Array = []
 	for t in game.traffic:
 		if t["id"] >= 0:
-			l.append([t["x"], t["z"], Cars.DATA[t["k"]]["l"]])
-	for b in game.net.car_boxes():
-		l.append([b[0], b[1], b[3]])
-	var ml: float = Cars.DATA[game.my_car()["k"]]["l"]
-	l.append([game.car_x, game.car_z, ml])
+			l.append([t["x"], t["z"], Cars.DATA[t["k"]]["l"], absf(float(t["s"]))])
+	for id in game.net.players:
+		var q: Dictionary = game.net.players[id]
+		if q["car"] != null and q["car"].visible:
+			l.append([q["car"].position.x, q["car"].position.z, Cars.DATA[q["kind"]]["l"], absf(float(q["s"][4])) if q["s"].size() > 4 else 0.0])
+		if is_instance_valid(q.get("ghost")):
+			l.append([q["ghost"].position.x, q["ghost"].position.z, Cars.DATA[q["gk"]]["l"], 0.0])
+	l.append([game.car_x, game.car_z, Cars.DATA[game.my_car()["k"]]["l"], absf(game.v)])
+	return l
+
+
+func _blocked(p: Vector2, fw: Vector2) -> bool:
+	var sd := Vector2(fw.y, -fw.x)
+	var l: Array = _cars_near()
 	if game.buddy.drv != -1:
 		l.append([game.me_x, game.me_z, 0.4])
 	for q in l:

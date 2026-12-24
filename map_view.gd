@@ -5,6 +5,8 @@ const City = preload("res://city.gd")
 
 var game: Variant = null
 var full: bool = false
+# أماكن الأسماء بالخريطة الكبيرة، للفحص
+var names: Array = []
 
 
 func _draw() -> void:
@@ -73,14 +75,14 @@ func _draw_mini() -> void:
 		draw_circle(q, 11.0, Color.WHITE)
 		draw_circle(q, 8.0, Color(p["c"]))
 	if not game.in_car:
+		if game.park.pulse > 0.0:
+			var pk: Vector2 = (c + ((game.park._where(game.park.pick) - me) * k).rotated(rot)).clamp(Vector2(16, 16), size - Vector2(16, 16))
+			var pt: float = fmod(game.tm * 1.1, 1.0)
+			draw_arc(pk, 8.0 + 20.0 * pt, 0, TAU, 28, Color(1.0, 0.79, 0.24, 1.0 - pt), 4.0, true)
+			draw_circle(pk, 7.0, Color("ffc93c"))
 		var cq: Vector2 = c + ((Vector2(game.car_x, game.car_z) - me) * k).rotated(rot)
 		draw_circle(cq, 8.0, Color.WHITE)
 		draw_circle(cq, 6.0, Color("ffb11f"))
-	for id in game.net.players:
-		var fp: Vector2 = c + ((game.map_pos(game.net.where(id)) - me) * k).rotated(rot)
-		fp = fp.clamp(Vector2(14, 14), size - Vector2(14, 14))
-		draw_circle(fp, 9.0, Color.WHITE)
-		draw_circle(fp, 7.0, Color("1f7fd1"))
 	_tip(c, 11.0, game.cam_h - game.heading())
 	if _cab_shown():
 		var tp: Vector3 = game.rides.cab.position
@@ -98,30 +100,54 @@ func _draw_full() -> void:
 	draw_texture_rect(game.map_tex, Rect2(Vector2.ZERO, Vector2(City.WX, City.WZ)), false)
 	_route(16.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# النقاط بالأول، وبعدين كل اسم بأول مكان فارغ حوله
+	var used: Array = []
+	var todo: Array = []
 	for p in game.city.places:
 		var q := Vector2(p["x"], p["z"] - 30.0) * k
 		draw_circle(q, 14.0, Color.WHITE)
 		draw_circle(q, 11.0, Color(p["c"]))
-		var at: Vector2 = q + Vector2(-90, -18 if ["show1", "food", "mk2"].has(p["id"]) else 32)
-		draw_string_outline(game.font, at, p["n"], HORIZONTAL_ALIGNMENT_CENTER, 180, 16, 7, Color.WHITE)
-		draw_string(game.font, at, p["n"], HORIZONTAL_ALIGNMENT_CENTER, 180, 16, Color("0b2f38"))
+		used.append(Rect2(q - Vector2(14, 14), Vector2(28, 28)))
+		todo.append([q, p["n"], 16, Color("0b2f38"), 14.0])
 	for d in game.city.docks:
 		var dq := Vector2(d["x"], d["z"]) * k
 		draw_circle(dq, 9.0, Color.WHITE)
 		draw_circle(dq, 6.5, Color("0c6f78"))
-		var da: Vector2 = dq + Vector2(-134 if d["side"] > 0.0 else 14, 6)
-		draw_string_outline(game.font, da, d["n"], HORIZONTAL_ALIGNMENT_RIGHT if d["side"] > 0.0 else HORIZONTAL_ALIGNMENT_LEFT, 120, 14, 6, Color.WHITE)
-		draw_string(game.font, da, d["n"], HORIZONTAL_ALIGNMENT_RIGHT if d["side"] > 0.0 else HORIZONTAL_ALIGNMENT_LEFT, 120, 14, Color("0b4f58"))
+		used.append(Rect2(dq - Vector2(9, 9), Vector2(18, 18)))
+		todo.append([dq, d["n"], 14, Color("0b4f58"), 9.0])
+	# علامات البارك
+	for s in game.park.spots:
+		var sq: Vector2 = s["p"] * k
+		draw_rect(Rect2(sq - Vector2(6, 6), Vector2(12, 12)), Color("16181a"))
+		draw_string(game.font, sq + Vector2(-6, 5), "P", HORIZONTAL_ALIGNMENT_CENTER, 12, 13, Color.WHITE)
+	names = []
+	for t in todo:
+		var q: Vector2 = t[0]
+		var z := Vector2(game.font.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2]).x, t[2] + 5.0)
+		var g: float = t[4] + 3.0
+		var best := Rect2(q + Vector2(-z.x / 2.0, g), z)
+		var ok: bool = false
+		for o in [Vector2(-z.x / 2.0, g), Vector2(-z.x / 2.0, -g - z.y), Vector2(g, -z.y / 2.0), Vector2(-g - z.x, -z.y / 2.0), Vector2(g, g * 0.6), Vector2(-g - z.x, g * 0.6), Vector2(g, -g * 0.6 - z.y), Vector2(-g - z.x, -g * 0.6 - z.y), Vector2(-z.x / 2.0, g + z.y), Vector2(-z.x / 2.0, -g - z.y * 2.0)]:
+			var r := Rect2(q + o, z)
+			if r.position.x < 2.0 or r.end.x > size.x - 2.0 or r.position.y < 2.0 or r.end.y > size.y - 2.0:
+				continue
+			ok = true
+			for u in used:
+				if r.grow(1.0).intersects(u):
+					ok = false
+					break
+			if ok:
+				best = r
+				break
+		used.append(best)
+		names.append([best, ok])
+		var at := Vector2(best.position.x, best.position.y + t[2])
+		draw_string_outline(game.font, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2], 7, Color.WHITE)
+		draw_string(game.font, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2], t[3])
 	if not game.nav.target.is_empty() and game.nav.target["id"] == "":
 		draw_circle(game.nav.target["p"] * k, 10.0, Color("e8432e"))
 	if _cab_shown():
 		_cab(Vector2(game.rides.cab.position.x, game.rides.cab.position.z) * k, 1.0)
-	for id in game.net.players:
-		var fp: Vector2 = game.map_pos(game.net.where(id)) * k
-		draw_circle(fp, 12.0, Color.WHITE)
-		draw_circle(fp, 9.0, Color("1f7fd1"))
-		draw_string_outline(game.font, fp + Vector2(-90, -16), game.net.players[id]["n"], HORIZONTAL_ALIGNMENT_CENTER, 180, 20, 8, Color.WHITE)
-		draw_string(game.font, fp + Vector2(-90, -16), game.net.players[id]["n"], HORIZONTAL_ALIGNMENT_CENTER, 180, 20, Color("1f7fd1"))
 	_tip(game.map_pos(game.pos2()) * k, 12.0, PI - game.heading())
 
 

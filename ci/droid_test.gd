@@ -97,4 +97,29 @@ func _run() -> void:
 	check(g.hotel.up == 201, "suite")
 	print("DROID SHOT 4")
 	await sec(8.0)
+	# جديد 3.8 على أندرويد: الوگعة، القفزة، البارك وصور السيارات
+	g.hotel.reset() if g.hotel.has_method("reset") else null
+	g.me_x = 1302.0
+	g.me_z = 849.8
+	g.cam_h = 1.5
+	await sec(3.0)
+	g._hop()
+	check(g.me_node.hop_t >= 0.0, "jump")
+	await sec(3.0)
+	g.life.hurt(9.0, true, Vector2(1, 0))
+	await sec(2.0)
+	check(g.me_node.rag != null and g.me_node.rag.bad() < 0.06, "fall")
+	await sec(8.0)
+	check(g.me_node.rag == null and not g.life.busy(), "stands up")
+	g.garage.append(g.trade.new_car("sport", 0.9, 0.9))
+	g.park.open()
+	await sec(5.0)
+	print("DROID SHOT 5B")
+	await sec(8.0)
+	g.close_now()
+	g.maker.open("shop")
+	await sec(8.0)
+	print("DROID SHOT 6B")
+	await sec(8.0)
+	g.maker.close()
 	print("DROID DONE")

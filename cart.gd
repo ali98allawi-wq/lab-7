@@ -83,7 +83,8 @@ func _add(k: Variant, d: int, mx: int) -> void:
 	# خيار "فوّل" يلغي الدبات والعكس، حتى ما يندفع مرتين
 	if d > 0 and cfg.get("one", "") != "":
 		for x in qty.keys():
-			if (x == cfg["one"]) != (k == cfg["one"]):
+			# الدبة الي تبقى وياك ما الها علاقة بالخزان
+			if x != "can" and k != "can" and (x == cfg["one"]) != (k == cfg["one"]):
 				qty[x] = 0
 	qty[k] = clampi(int(qty.get(k, 0)) + d, 0, mx)
 	warn = ""

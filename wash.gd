@@ -259,6 +259,7 @@ func _next() -> void:
 		var c: Dictionary = game.my_car()
 		c["d"] = 1.0
 		game.add_xp(10.0)
+		game.tasks.did("wash")
 		game._make_car()
 		game.sounds.hit("level")
 		game.act_me("clap", "صارت تلمع!")

@@ -22,7 +22,6 @@ var chk: float = 0.0
 var tm: float = 0.0
 var kits: Dictionary = {}
 var todo: Array = []
-var bt: Dictionary = {}
 var chat_t: float = 4.0
 # لاعب أقدم يدير ناس هذا المحل ونحن نعرض الي عنده
 var mirror: bool = false
@@ -57,16 +56,13 @@ func update(dt: float) -> void:
 		_repeople()
 	if mirror:
 		_marks()
-		for men in bt:
-			if bt[men]["me"] and game.turn.is_empty():
-				next_client(men)
 		return
+	var solid: Array = _solid()
 	for n in cur["npcs"].duplicate():
 		_npc(n, dt)
+		_apart(n, solid, dt)
 	_marks()
 	_chatter(dt)
-	if cur["p"]["ty"] == "barber":
-		_turns(dt)
 	var lamp: OmniLight3D = cur["lamp"]
 	lamp.visible = game.quality > 0 and game.dark > 0.05 and game.gfx_safe < 1
 	# من برّه تبين الإضاءة قوية، ومن جوّه نخففها لأن المحل كله مضوي
@@ -134,8 +130,8 @@ func prep(p: Dictionary) -> void:
 			_clothes()
 		"market":
 			_market()
-		"barber":
-			_barber()
+		"clinic":
+			_clinic()
 		"auction":
 			_auction()
 		"hotel":
@@ -193,7 +189,6 @@ func build(p: Dictionary) -> void:
 		_lot()
 	mirror = not game.crowd.i_rule(p["id"])
 	boss = game.crowd.boss_of(p["id"])
-	bt = {}
 	if mirror:
 		adopt()
 	else:
@@ -251,13 +246,12 @@ func _repeople() -> void:
 		q.erase("seller")
 	todo = []
 	if mirror:
-		bt = {}
 		adopt()
 	else:
 		todo.append(_people)
 
 
-# ناس المدير يصيرون ناس محلنا: البايع والحلاق وصاحب السيارة
+# ناس المدير يصيرون ناس محلنا: البايع وصاحب السيارة
 func adopt() -> void:
 	if cur.is_empty():
 		return
@@ -272,40 +266,13 @@ func adopt() -> void:
 		if ro == "job":
 			continue
 		cur["npcs"].append(n)
-		if ro == "seller" or ro == "bar1":
+		if ro == "seller":
 			cur["seller"] = n
-		if ro.begins_with("bar"):
-			var men: bool = ro == "bar1"
-			if not bt.has(men):
-				bt[men] = {"men": men, "chair": _list("chairs", men)[0], "by": n, "client": {}, "left": 8.0, "me": false, "coming": true, "line": []}
-			bt[men]["by"] = n
-		elif ro.begins_with("own"):
+		if ro.begins_with("own"):
 			var i: int = ro.substr(3).to_int()
 			for q in cur["lot"]:
 				if q["i"] == i:
 					q["seller"] = n
-
-
-func chairs_from(m: int, f: int) -> void:
-	for men in bt:
-		bt[men]["coming"] = (m if men else f) != multiplayer.get_unique_id()
-
-
-# منو دوره بالكرسي: 0 فارغ، -1 مشغول، وإلا رقم اللاعب الي دوره
-func chair_flag(men: bool) -> int:
-	var st: Dictionary = bt.get(men, {})
-	if st.is_empty() or not st["client"].is_empty() or st["coming"]:
-		return -1
-	if st["line"].is_empty():
-		return 0
-	return -1 if int(st["line"][0]) == 0 else int(st["line"][0])
-
-
-func my_turn(men: bool) -> bool:
-	var st: Dictionary = bt[men]
-	if not st["client"].is_empty() or st["coming"]:
-		return false
-	return mirror or (not st["line"].is_empty() and int(st["line"][0]) == 0)
 
 
 const QUIET := true
@@ -386,17 +353,6 @@ func nearest(at: Vector2, r: float) -> Dictionary:
 			r = d
 			best = n
 	return best
-
-
-# لاعب يسلّم: القريبين يردون عليه
-func hello(at: Vector2, from: String, fem: bool) -> void:
-	if cur.is_empty():
-		return
-	var k: int = 0
-	for n in cur["npcs"]:
-		if k < 3 and Vector2(n["x"], n["z"]).distance_to(at) < 9.0:
-			say(n, Talk.one(Talk.BACK, fem_of(n), fem, from), "wave")
-			k += 1
 
 
 func _marks() -> void:
@@ -753,58 +709,60 @@ func _market() -> void:
 	_mark(x, z0 + 4.2, "market", "تسوّق من الثلاجات")
 
 
-# ============ الحلاق ============
+# ============ العيادة ============
 
-func _barber() -> void:
+func _clinic() -> void:
 	var o: Buf = cur["o"]
 	var x: float = cur["x"]
 	var z0: float = cur["z0"]
 	var z1: float = cur["z1"]
 	var w: float = float(cur["w"]) / 2.0
-	# قاطع بين الرجالي والنسائي
-	o.box(x, 0.12, z0 + 6.5, 0.2, 3.6, 13, "e8dcc8")
-	for i in 6:
-		o.box(x, 0.4, z0 + 1.2 + i * 2.1, 0.26, 3.0, 0.12, "ffc93c")
-	_prop(x, z0 + 6.5, 0.4, 13)
-	for s in [-1.0, 1.0]:
-		var men: bool = s > 0.0
-		var main: String = "20292e" if men else "c76b8f"
-		var wall: String = "3b4a50" if men else "f6dfe7"
-		o.box(x + s * w / 2.0, 0.12, z0 + 0.05, w - 0.3, 5.4, 0.1, wall)
-		for i in 3:
-			var cx: float = x + s * (4.0 + i * 5.0)
-			var cz: float = z0 + 3.2
-			# مراية ورف وأدوات
-			o.box(cx, 1.15, z0 + 0.14, 2.2, 2.1, 0.08, "ffc93c")
-			o.box(cx, 1.25, z0 + 0.2, 2.0, 1.9, 0.06, "bfe6ee")
-			o.box(cx, 0.95, z0 + 0.45, 2.6, 0.08, 0.6, main)
-			for k in 5:
-				o.cyl(cx - 1.0 + k * 0.42, 1.03, z0 + 0.45, 0.07, 0.05, 0.26 + (k % 2) * 0.1, 6, COLS[(k + i) % 8])
-			_strip(cx, 3.5, z0 + 0.35, 2.2, 0.16, "fff7e0")
-			# كرسي الحلاقة
-			o.cyl(cx, 0.12, cz, 0.45, 0.4, 0.08, 14, "dfe9ea")
-			o.cyl(cx, 0.2, cz, 0.12, 0.12, 0.24, 8, "dfe9ea")
-			o.box(cx, 0.42, cz, 0.66, 0.14, 0.62, main)
-			o.box(cx, 0.56, cz + 0.32, 0.62, 0.72, 0.12, main)
-			o.box(cx, 1.28, cz + 0.36, 0.36, 0.2, 0.1, main)
-			for e in [-0.38, 0.38]:
-				o.box(cx + e, 0.7, cz, 0.09, 0.07, 0.55, "dfe9ea")
-			o.box(cx, 0.24, cz - 0.55, 0.5, 0.06, 0.3, "dfe9ea")
-			_prop(cx, cz, 0.7, 0.7)
-			cur["chairs"].append({"x": cx, "z": cz, "h": PI, "men": men})
-		# كراسي الانتظار
-		for i in 4:
-			var bx: float = x + s * (6.0 + i * 1.5)
-			_chair(bx, z1 - 2.2, PI, "8a5430" if men else "d98aa8")
-			cur["wait"].append({"x": bx, "z": z1 - 2.2, "h": PI, "men": men, "by": null})
-		_prop(x + s * 8.2, z1 - 2.1, 6.0, 0.7)
-		o.box(x + s * 13.6, 0.12, z1 - 2.2, 1.6, 0.45, 1.0, "8a5430")
-		o.box(x + s * 13.6, 0.58, z1 - 2.2, 0.6, 0.04, 0.8, "e8432e")
-		_plant(x + s * (w - 0.9), z1 - 1.0)
-		_text("رجالي" if men else "نسائي", Vector3(x + s * 9.0, 4.35, z0 + 0.2), 0.75, Color("ffc93c") if men else Color("a63d73"))
-		_frame(x + s * (w - 0.1), 1.9, z0 + 10, 2.6, 1.8, "right" if men else "left", main, "f0c9a0")
-		_mark(x + s * 9.0, z0 + 9.2, "barber_m" if men else "barber_f", "احلق" if men else "قسم النساء: قصي شعرك")
-	cur["who"] = [x + 5.0, z0 + 3.9, PI, "m", "علي العراقي"]
+	var main: String = "1a8f96"
+	o.box(x, 0.12, z0 + 0.05, w * 2.0 - 0.3, 5.4, 0.1, "e4f1f1")
+	o.box(x, 0.9, z0 + 0.12, w * 2.0 - 0.4, 0.25, 0.06, main)
+	# مكتب الممرض
+	_counter(x - 9.0, z0 + 5.4, 6.0, 1.1, "f4f8f8", main)
+	o.box(x - 10.6, 1.15, z0 + 5.3, 0.9, 0.6, 0.08, "20292e")
+	o.box(x - 7.4, 1.15, z0 + 5.4, 0.5, 0.3, 0.35, "ffffff")
+	# خزانة الأدوية
+	o.box(x - 9.0, 0.12, z0 + 0.45, 7.0, 3.0, 0.6, "ffffff")
+	for r in 3:
+		o.box(x - 9.0, 0.95 + r * 0.8, z0 + 0.78, 6.6, 0.06, 0.1, main)
+		for k in 11:
+			o.box(x - 12.0 + k * 0.6, 1.02 + r * 0.8, z0 + 0.72, 0.32, 0.34 + (k % 3) * 0.1, 0.22, COLS[(k + r * 3) % 8])
+	_prop(x - 9.0, z0 + 0.5, 7.0, 0.8)
+	_text("العلاج", Vector3(x - 9.0, 4.2, z0 + 0.2), 0.75, Color(main))
+	# ثلاث أسرّة بستاير
+	for i in 3:
+		var bx: float = x + 5.0 + i * 4.4
+		o.box(bx, 0.35, z0 + 2.6, 1.5, 0.25, 3.4, "dfe9ea")
+		o.box(bx, 0.6, z0 + 2.7, 1.4, 0.18, 3.1, "ffffff")
+		o.box(bx, 0.78, z0 + 1.5, 1.0, 0.16, 0.6, "bfe6ee")
+		o.box(bx, 0.72, z0 + 3.3, 1.44, 0.12, 1.9, main)
+		for e in [-0.65, 0.65]:
+			for f in [-1.5, 1.5]:
+				o.box(bx + e, 0.12, z0 + 2.6 + f, 0.08, 0.3, 0.08, "9fb2b8")
+		_prop(bx, z0 + 2.6, 1.6, 3.5)
+		o.box(bx + 1.2, 0.12, z0 + 1.0, 0.06, 2.4, 0.06, "9fb2b8")
+		o.box(bx + 1.2, 2.2, z0 + 1.0, 0.28, 0.4, 0.12, "bfe6ee")
+		o.box(bx + 2.2, 0.5, z0 + 2.4, 0.05, 2.3, 4.0, "b9dfe0")
+		_strip(bx, 4.6, z0 + 2.6, 1.6, 0.2, "f4fbff")
+	# مراية الشخصية الجديدة
+	var mz: float = z0 + 13.0
+	o.box(x + w - 0.3, 0.3, mz, 0.12, 2.9, 2.6, "ffc93c")
+	o.box(x + w - 0.38, 0.42, mz, 0.08, 2.65, 2.35, "bfe6ee")
+	_text("شخصية جديدة", Vector3(x + w - 0.3, 3.7, mz), 0.5, Color(main), -PI / 2.0)
+	# الانتظار
+	for i in 5:
+		var cx: float = x - w + 3.0 + i * 1.5
+		_chair(cx, z1 - 2.2, PI, main)
+		cur["seats"].append({"x": cx, "z": z1 - 2.2, "h": PI, "by": null})
+	_prop(x - w + 6.0, z1 - 2.1, 7.4, 0.7)
+	_plant(x - w + 0.9, z0 + 10.0)
+	_plant(x + w - 0.9, z1 - 1.0)
+	cur["who"] = [x - 9.0, z0 + 3.4, 0.0, "m", "طالب الممرض"]
+	_mark(x - 9.0, z0 + 7.6, "clinic_heal", "علاج ولفافات")
+	_mark(x + w - 2.4, mz, "clinic_new", "شخصية جديدة، %s" % game.money(250))
 
 
 # ============ المزاد ============
@@ -1226,8 +1184,13 @@ func _people() -> void:
 				var w1: float = i * 4.0 - 6.0
 				todo.append(func() -> void:
 					_visitor(w1))
-		"barber":
-			_barber_people(n)
+		"clinic":
+			for i in mini(cur["seats"].size(), 1 + n / 2):
+				var s4: Dictionary = cur["seats"][i * 2 % cur["seats"].size()]
+				if s4["by"] == null:
+					s4["by"] = "x"
+					todo.append(func() -> void:
+						_seat(_rand_npc(s4["x"], s4["z"], s4["h"], "sit"), s4))
 		"auction":
 			for i in mini(cur["seats"].size(), n * 2 + 2):
 				var s2: Dictionary = cur["seats"][(i * 5) % cur["seats"].size()]
@@ -1268,134 +1231,6 @@ func _visitor(delay: float) -> void:
 		n["phase"] = "look"
 		n["wait"] = randf_range(3, 9)
 	cur["npcs"].append(n)
-
-
-func _list(l: String, men: bool) -> Array:
-	var out: Array = []
-	for q in cur[l]:
-		if q["men"] == men:
-			out.append(q)
-	return out
-
-
-# الحلاق: واحد على الكرسي والباقين ينتظرون دورهم
-func _barber_people(n: int) -> void:
-	bt = {}
-	for men in [true, false]:
-		var ch: Dictionary = _list("chairs", men)[0]
-		var wt: Array = _list("wait", men)
-		var se: Dictionary = cur["seller"]
-		if men:
-			se["x"] = ch["x"]
-			se["z"] = float(ch["z"]) + 0.95
-			se["h"] = PI
-			se["pose"] = "work"
-			se["role"] = "bar1"
-		else:
-			se = make_npc(People.random_look("f"), "ست زينة", ch["x"], float(ch["z"]) + 0.95, PI, "work")
-			se["role"] = "bar0"
-			cur["npcs"].append(se)
-		var st: Dictionary = {"men": men, "chair": ch, "by": se, "client": {}, "left": randf_range(14, 26), "me": false, "coming": true, "line": []}
-		bt[men] = st
-		todo.append(func() -> void:
-			var cu: Dictionary = _rand_npc(ch["x"], ch["z"], PI, "sit", 0 if men else 1)
-			_sit(cu, ch)
-			cur["npcs"].append(cu)
-			st["client"] = cu
-			st["coming"] = false)
-		for i in clampi(n - 2, 1, 3):
-			var s: Dictionary = wt[i + 1]
-			s["by"] = "x"
-			todo.append(func() -> void:
-				_seat(_rand_npc(s["x"], s["z"], s["h"], "sit", 0 if men else 1), s))
-
-
-func _sit(n: Dictionary, s: Dictionary) -> void:
-	n["x"] = s["x"]
-	n["z"] = s["z"]
-	n["h"] = s["h"]
-	n["pose"] = "sit"
-	n["sit"] = true
-	n["g"].position.y = game.sit_y(n["x"], n["z"])
-
-
-func _stand(n: Dictionary) -> void:
-	n.erase("sit")
-	n["pose"] = "idle"
-	n["g"].position.y = 0.12
-
-
-# دور الحلاقة يمشي وحده، وإذا اللاعب ينتظر يصير دوره
-func _turns(dt: float) -> void:
-	for men in bt:
-		var st: Dictionary = bt[men]
-		# لاعب بالدور طلع من المحل أو من العالم
-		for id in st["line"].duplicate():
-			if (int(id) == 0 and game.turn.is_empty()) or int(id) != 0 and (not game.net.players.has(id) or game.net.shop_of(id) != game.city.place_no(cur["p"]["id"])):
-				st["line"].erase(id)
-				if st["line"].is_empty():
-					next_client(men)
-		if st["client"].is_empty():
-			continue
-		st["left"] -= dt
-		if st["left"] > 0.0:
-			if not inside or randf() > dt * 0.6:
-				continue
-			game.sounds.hit("snip", randf_range(0.9, 1.15))
-			continue
-		var cu: Dictionary = st["client"]
-		st["client"] = {}
-		_stand(cu)
-		say(st["by"], Talk.fill("نعيماً {n}، <نورت/نورتي>!", fem_of(st["by"]), fem_of(cu), cu["n"]), "clap")
-		_leave(cu)
-		if st["line"].is_empty():
-			next_client(men)
-
-
-func _leave(n: Dictionary) -> void:
-	var d: Dictionary = cur["p"]["door"]
-	n["path"] = [[n["x"] + 1.0, float(n["z"]) + 1.2], [n["x"], float(cur["z0"]) + 9.5], [d["x"] + (1.4 if n["x"] > d["x"] else -1.4), float(d["z"]) - 4.0], [d["x"], d["z"] + 2.5], [d["x"] + randf_range(-14, 14), d["z"] + 16.0]]
-	n["after"] = func() -> void:
-		cur["npcs"].erase(n)
-		n["g"].queue_free()
-
-
-# أول واحد بالانتظار يروح للكرسي، وزبون جديد يدخل ويكعد مكانه
-func next_client(men: bool) -> void:
-	if cur.is_empty() or not bt.has(men):
-		return
-	if mirror:
-		bt[men]["me"] = false
-		bt[men]["coming"] = true
-		game.crowd.chair(men, "free")
-		return
-	var st: Dictionary = bt[men]
-	var ch: Dictionary = st["chair"]
-	st["me"] = false
-	st["line"].erase(0)
-	if not st["line"].is_empty() or not st["client"].is_empty() or st["coming"]:
-		return
-	for n in cur["npcs"]:
-		if n.has("seat") and n.get("sit", false) and n["seat"].get("men") == men:
-			var s: Dictionary = n["seat"]
-			n.erase("seat")
-			_stand(n)
-			st["coming"] = true
-			n["path"] = [[s["x"], float(s["z"]) - 1.6], [ch["x"] + 1.2, float(ch["z"]) + 2.4], [ch["x"] + 1.0, float(ch["z"])]]
-			n["after"] = func() -> void:
-				_sit(n, ch)
-				st["client"] = n
-				st["coming"] = false
-				st["left"] = randf_range(6, 9) if st["me"] else randf_range(22, 38)
-			var d: Dictionary = cur["p"]["door"]
-			var nw: Dictionary = _rand_npc(d["x"] + randf_range(-9, 9), d["z"] + 14.0, PI, "idle", 0 if men else 1)
-			nw["path"] = [[d["x"], d["z"] + 2.5], [d["x"] + (1.4 if men else -1.4), float(d["z"]) - 4.0], [s["x"], float(s["z"]) - 1.6], [s["x"], s["z"]]]
-			nw["after"] = func() -> void:
-				_sit(nw, s)
-				nw["seat"] = s
-				s["by"] = nw["n"]
-			cur["npcs"].append(nw)
-			return
 
 
 func _lot_people(n: int) -> void:
@@ -1443,6 +1278,60 @@ func _go(n: Dictionary, tx: float, tz: float, dt: float) -> bool:
 	return false
 
 
+# اللاعبين الي بالمحل
+func _solid() -> Array:
+	var out: Array = []
+	if not game.in_car and game.buddy.st == "":
+		out.append(Vector2(game.me_x, game.me_z))
+	for id in game.net.players:
+		var q: Dictionary = game.net.players[id]
+		if q["me"].visible:
+			out.append(Vector2(q["me"].position.x, q["me"].position.z))
+	return out
+
+
+# الزبون الماشي يلف من جنب الي بطريقه. وإذا انحصر أكثر من ثانيتين يعبر حتى ما يعلگ
+func _apart(n: Dictionary, solid: Array, dt: float) -> void:
+	if n.has("sit") or n.get("role", "") != "" or not n.get("moving", false) or not is_instance_valid(n["g"]):
+		return
+	n["thru"] = maxf(0.0, float(n.get("thru", 0.0)) - dt)
+	if n["thru"] > 0.0:
+		return
+	var p := Vector2(n["x"], n["z"])
+	var l: Array = solid.duplicate()
+	for o in cur["npcs"]:
+		if o != n and not (o.get("moving", false) and int(o["uid"]) > int(n["uid"])):
+			l.append(Vector2(o["x"], o["z"]))
+	var any: bool = false
+	for q in l:
+		var d: Vector2 = p - q
+		var r: float = d.length()
+		if r >= 0.66:
+			continue
+		any = true
+		if r < 0.02:
+			d = Vector2(1, 0)
+			r = 1.0
+		# شوية لبرّه وشوية على الجنب، فيدور حوله
+		var u: Vector2 = d / r
+		var fw := Vector2(sin(n["h"]), cos(n["h"]))
+		var side := Vector2(-u.y, u.x)
+		if side.dot(fw) < 0.0:
+			side = -side
+		p += u * (0.66 - minf(r, 0.66)) + side * dt * 1.3
+	if any:
+		n["x"] = p.x
+		n["z"] = p.y
+		n["g"].position.x = p.x
+		n["g"].position.z = p.y
+		n["stk"] = float(n.get("stk", 0.0)) + dt
+		if n["stk"] > 2.2:
+			n["stk"] = 0.0
+			n["thru"] = 1.6
+	else:
+		n["stk"] = maxf(0.0, float(n.get("stk", 0.0)) - dt * 0.5)
+
+
 func _npc(n: Dictionary, dt: float) -> void:
 	var g: Node3D = n["g"]
 	n["t"] += dt
@@ -1476,7 +1365,7 @@ func _npc(n: Dictionary, dt: float) -> void:
 	g.position.x = n["x"]
 	g.position.z = n["z"]
 	var h: float = n["h"]
-	if n["face"] and not n.has("sit") and not n["moving"]:
+	if n["face"] and not n.has("sit") and not n.get("moving", false):
 		h = atan2(pp.x - n["x"], pp.y - n["z"])
 	g.rotation.y = lerp_angle(g.rotation.y, h, minf(1.0, dt * 7.0))
 	if n["moving"]:
@@ -1491,6 +1380,11 @@ func _spot(n: Dictionary) -> Array:
 	for q in cur["npcs"]:
 		if q != n and q.has("spot"):
 			l.erase(q["spot"])
+	# لاعب واگف يم هذا المكان: نختار غيره
+	for p in _solid():
+		for s0 in l.duplicate():
+			if p.distance_to(Vector2(s0[0], s0[1])) < 1.1:
+				l.erase(s0)
 	var s: Array = l.pick_random() if not l.is_empty() else [cur["x"] + randf_range(-3, 3), float(cur["z1"]) - randf_range(3, 5), PI]
 	n["spot"] = s
 	return s

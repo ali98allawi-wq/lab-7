@@ -70,6 +70,9 @@ func fix(c: Dictionary) -> Dictionary:
 	for k in MOD_KEYS:
 		n["m"][k] = int(m.get(k, 0))
 	n["k"] = kind if Cars.DATA.has(kind) else "sedan"
+	var at: Variant = c.get("at")
+	if at is Array and at.size() >= 3 and is_finite(float(at[0])) and is_finite(float(at[1])) and is_finite(float(at[2])):
+		n["at"] = [float(at[0]), float(at[1]), float(at[2])]
 	n["paid"] = int(n["paid"])
 	n["offers"] = int(n["offers"])
 	return n
@@ -335,6 +338,7 @@ func _second() -> void:
 			game.garage.append(c)
 			game.sounds.hit("cash")
 			game.add_xp(30.0)
+			game.tasks.did("deal")
 			_host("مبروك %s!" % game.pname)
 		else:
 			game.sounds.hit("door")
@@ -439,6 +443,7 @@ func open_show() -> void:
 				_unstage()
 				game.take_car(game.garage.size() - 1)
 				game.add_xp(30.0)
+				game.tasks.did("deal")
 				game.close_now()
 				game.toast("مبروك! سيارتك برّه، والقديمة راحت لكراج حويدر")
 				_scene(true, title(s), price, cu.get("seller", {})))
@@ -474,6 +479,7 @@ func open_show() -> void:
 		game.garage.remove_at(game.cur)
 		game.sounds.hit("cash")
 		game.add_xp(30.0)
+		game.tasks.did("deal")
 		game.take_car(0)
 		game.close_now()
 		game.toast("انباعت! ووصلتلك سيارتك الثانية")
@@ -670,6 +676,7 @@ func _buy_lot(q: Dictionary, price: int) -> void:
 	if q.has("seller"):
 		game.shops.tell(q["seller"], ["مبروكة <عليك، تستاهل/عليج، تستاهلين>!"], "clap")
 	game.add_xp(35.0)
+	game.tasks.did("deal")
 	talk = {}
 	game.close_now()
 	game.take_car(game.garage.size() - 1, Vector2(q["x"], q["z"]), q["h"])
@@ -707,20 +714,23 @@ func open_fuel() -> void:
 		game.toast("البايسكل يمشي على رجليك، ما يحتاج بانزين")
 		return
 	var need: int = ceili((1.0 - c["f"]) * 10.0)
-	if need <= 0:
-		game.toast("الخزان مليان")
-		return
+	var it: Array = []
+	if need > 0:
+		it = [{"k": "a", "n": "تعبئة 10%", "p": 6, "max": need}, {"k": "full", "n": "فوّل الخزان", "p": need * 6, "max": 1}]
+	it.append({"k": "can", "n": "دبة تبقى وياك", "p": 12, "max": game.Kit.CANS - game.kit.cans, "info": "   عندك %d" % game.kit.cans})
 	game.cart.open({
 		"title": game.near_place["n"], "focus": {"t": "car", "d": 7.2, "h": 2.4, "yaw": 0.8, "look": 0.75},
 		"note": func() -> String:
-			return "الخزان %d%%. كل دبة تعبي 10%%" % roundi(c["f"] * 100.0),
+			return "الخزان %d%%. الدبة تستعملها لما يخلص البانزين بالطريق" % roundi(c["f"] * 100.0),
 		"one": "full",
-		"cats": [{"id": "fuel", "n": "بانزين", "kind": "qty", "items": [{"k": "a", "n": "دبة بانزين", "p": 6, "max": need}, {"k": "full", "n": "فوّل الخزان", "p": need * 6, "max": 1}]}],
+		"cats": [{"id": "fuel", "n": "بانزين", "kind": "qty", "items": it}],
 		"buy": func(_s: Dictionary, q: Dictionary) -> void:
+			game.kit.cans += int(q.get("can", 0))
+			game.tasks.did("fuel")
 			c["f"] = 1.0 if int(q.get("full", 0)) > 0 else minf(1.0, c["f"] + int(q.get("a", 0)) * 0.1)
 			game.sounds.hit("pour")
 			game.cart.finish()
-			game.toast("البانزين صار %d%%" % roundi(c["f"] * 100.0)),
+			game.toast("البانزين %d%%، ووياك %d دبة" % [roundi(c["f"] * 100.0), game.kit.cans]),
 	})
 
 
@@ -734,10 +744,15 @@ func open_fix() -> void:
 		var full: bool = c[k] >= 0.99
 		it.append({"id": k, "n": LBL[k], "kind": "pick", "items": [{"k": 0, "n": "خليه %d%%" % roundi(c[k] * 100.0), "p": 0, "own": true}] if full else [{"k": 0, "n": "خليه %d%%" % roundi(c[k] * 100.0), "p": 0, "own": true}, {"k": 1, "n": "تصليح نص", "p": maxi(30, cost(c, k) / 2)}, {"k": 2, "n": "تصليح كامل 100%", "p": cost(c, k)}]})
 	game.cart.open({
-		"title": "الفيتر حمودي بلايس", "focus": foc, "base": {"e": 0, "b": 0}, "cats": it, "busy": "حمودي يشتغل على السيارة...",
+		"title": "الفيتر حمودي بلايس", "focus": foc, "base": {"e": 0, "b": 0}, "cats": it + [{"id": "tools", "n": "عدة", "kind": "qty", "items": game.menus.items("fix")}], "busy": "حمودي يشتغل على السيارة...",
 		"note": func() -> String:
 			return "%s، قيمتها %s. %s" % [title(c), game.money(value(c)), cond(c)],
-		"buy": func(s: Dictionary, _q: Dictionary) -> void:
+		"buy": func(s: Dictionary, q: Dictionary) -> void:
+			game.menus.pack(q)
+			if int(s["e"]) == 0 and int(s["b"]) == 0:
+				game.cart.finish()
+				return
+			game.tasks.did("fix")
 			_weld(c, s),
 	})
 

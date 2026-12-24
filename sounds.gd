@@ -1,14 +1,14 @@
 extends Node
 # كل الأصوات. ثلاث قنوات: المؤثرات، الناس، الموسيقى
 
-var vol: Dictionary = {"fx": 0.8, "people": 0.7, "music": 0.6}
+var vol: Dictionary = {"all": 1.0, "fx": 0.8, "eng": 0.8, "people": 0.7, "music": 0.6}
 var loops: Dictionary = {}
 var shots: Dictionary = {}
 var now: Dictionary = {}
 
 
 func setup() -> void:
-	for b in ["fx", "people", "music"]:
+	for b in ["fx", "eng", "people", "music"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
@@ -25,7 +25,7 @@ func setup() -> void:
 			lp.db = AudioEffectFilter.FILTER_12DB
 			AudioServer.add_bus_effect(bi, lp)
 			AudioServer.set_bus_effect_enabled(bi, 0, b == "cars")
-	for q in [["engine", "fx"], ["rain", "fx"], ["city", "people"], ["radio", "car"]]:
+	for q in [["engine", "eng"], ["rain", "fx"], ["city", "people"], ["radio", "car"]]:
 		var s: AudioStreamWAV = load("res://snd/%s.wav" % q[0])
 		if q[0] == "engine":
 			s = _engine()
@@ -39,7 +39,7 @@ func setup() -> void:
 		p.volume_db = -60.0
 		add_child(p)
 		loops[q[0]] = p
-	for q in [["hit", "fx"], ["click", "fx"], ["door", "fx"], ["cash", "fx"], ["level", "fx"], ["horn", "fx"], ["eat", "fx"]]:
+	for q in [["hit", "fx"], ["click", "fx"], ["door", "fx"], ["cash", "fx"], ["level", "fx"], ["horn", "eng"], ["eat", "fx"]]:
 		var p := AudioStreamPlayer.new()
 		p.stream = load("res://snd/%s.wav" % q[0])
 		p.bus = q[1]
@@ -242,7 +242,7 @@ func muffle(open: float) -> void:
 
 func apply() -> void:
 	for b in vol:
-		var i: int = AudioServer.get_bus_index(b)
+		var i: int = (0 if b == "all" else AudioServer.get_bus_index(b))
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vol[b], 0.0001)))
 		AudioServer.set_bus_mute(i, vol[b] <= 0.01)
 

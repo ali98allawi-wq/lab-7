@@ -30,7 +30,7 @@ func shot(t: String) -> void:
 
 
 func find_btn(q: Node, t: String) -> Button:
-	if q is Button and q.is_visible_in_tree() and q.text.begins_with(t):
+	if q is Button and q.is_visible_in_tree() and not q.is_queued_for_deletion() and (q.text.begins_with(t) or q.name == t):
 		return q
 	for c in q.get_children():
 		if c.is_queued_for_deletion():
@@ -122,29 +122,41 @@ func _run() -> void:
 	await shot("ask_exit")
 	await tap("لا، رجوع")
 	check(await menu_drawn(), "menu after no")
-	await tap("الإعدادات")
+	await tap("gear")
 	check(g.dialog != null, "settings open")
 	await tap("رجوع")
 	check(await menu_drawn(), "menu after settings")
-	# لاعب جديد: الشخصية أول وبعدين البدء
-	await tap("بدء")
-	check(Rect2(Vector2.ZERO, g.ui.size).encloses(g.dialog.get_child(0).get_global_rect()), "side panel inside the screen")
+	# لاعب جديد: الشخصية أول وبعدين المدينة
+	await tap("ابدء")
+	t = 0.0
+	while not g.maker.on() and t < 12.0:
+		await sec(0.2)
+		t += 0.2
+	await sec(1.2)
+	check(g.maker.on() and Rect2(Vector2.ZERO, g.ui.size).encloses(g.dialog.get_child(0).get_global_rect()), "side panel inside the screen")
 	await shot("first_character")
 	await tap("أنثى")
-	check(g.gender == "f", "pick gender")
+	check(g.maker.g == "f", "pick gender")
 	await tap("ذكر")
-	await tap("تمام، يلا نلعب")
+	await tap("التالي")
+	await tap("رجوع")
+	check(not g.made and not g.maker.on() and await menu_drawn(), "menu after back from the character")
+	await tap("ابدء")
+	t = 0.0
+	while not g.maker.on() and t < 12.0:
+		await sec(0.2)
+		t += 0.2
+	await sec(0.8)
+	await tap("التالي")
+	await tap("التالي")
+	await tap("تمام")
 	check(g.made, "character made")
-	await shot("start_panel")
-	await back()
-	check(await menu_drawn(), "menu after back from start")
-	await tap("تغيير الشخصية")
-	await tap("حفظ")
-	check(await menu_drawn(), "menu after character")
-	await tap("بدء")
-	await tap("لعب جديد")
-	await sec(1.0)
-	check(g.mode == "play" and g.solo and g.dialog == null and g.stick.is_visible_in_tree(), "solo play")
+	t = 0.0
+	while (g.mode != "play" or g.front.busy()) and t < 25.0:
+		await sec(0.3)
+		t += 0.3
+	await sec(0.6)
+	check(g.mode == "play" and g.dialog == null and g.stick.is_visible_in_tree(), "play starts")
 	await shot("play")
 	await touch(g.b_chat.get_global_rect().get_center())
 	await sec(0.6)
@@ -172,15 +184,33 @@ func _run() -> void:
 	await tap("رجوع")
 	g.in_car = false
 	await sec(1.2)
-	await touch(g.b_job.get_global_rect().get_center())
+	await touch(g.b_menu.get_global_rect().get_center())
 	await sec(0.6)
+	await tap("tile_job")
 	check(find_btn(g.ui, "ابدي") != null, "jobs by touch")
 	await tap("رجوع")
+	for q in [["b_bag", "الجنطة"], ["b_bell", "الإشعارات"], ["b_list", "مهمات"], ["b_book", "دليل"]]:
+		await touch(g.get(q[0]).get_global_rect().get_center())
+		await sec(0.5)
+		check(g.dialog != null, q[1] + " by touch")
+		await back()
+		check(g.dialog == null, q[1] + " closes")
+	var ck: int = g.cam_kind
+	await touch(g.b_cam.get_global_rect().get_center())
+	check(g.cam_kind == ck + 1, "camera by touch")
+	await touch(g.b_cam.get_global_rect().get_center())
+	await touch(g.b_cam.get_global_rect().get_center())
+	await sec(0.4)
+	check(not g.b_menu.visible, "no buttons for photos")
+	await touch(g.ui.size / 2.0)
+	await sec(0.4)
+	check(g.cam_kind == 0 and g.b_menu.visible, "touch brings the buttons back")
 	await back()
-	check(g.dialog != null, "back opens the pause page")
+	check(g.dialog != null, "back opens the menu page")
+	await tap("gear")
 	await shot("pause")
 	# تعديل الأزرار بلمس حقيقي
-	await tap("التحكم")
+	await tap("tab_ctl")
 	await shot("controls")
 	await tap("تعديل كل زر")
 	await tap("أزرار السيارة")
@@ -210,6 +240,14 @@ func _run() -> void:
 	await touch(g.b_gas.get_global_rect().get_center(), Vector2.ZERO, 0.8)
 	check(g.v > 0.3 or g.car_z != 0.0, "drive with big pedal")
 	# الستيرن بلمس حقيقي: نمسكه من فوگ ونلفه يمين
+	check(g.b_dir[0].visible and not g.b_wheel.visible, "arrows in the car")
+	g.v = 8.0
+	var ha: float = g.car_h
+	await touch(g.b_dir[1].get_global_rect().get_center(), Vector2.ZERO, 0.6)
+	check(wrapf(g.car_h - ha, -PI, PI) < -0.08, "arrow turns right")
+	g.v = 0.0
+	g.steer_kind = 0
+	await sec(0.3)
 	check(g.b_wheel.visible and not g.stick.visible, "steering wheel in the car")
 	g.v = 8.0
 	var h0: float = g.car_h
@@ -226,42 +264,37 @@ func _run() -> void:
 	g.v = 0.0
 	g.in_car = false
 	await back()
-	await tap("اللعب")
-	await tap("القائمة الرئيسية")
+	await tap("العودة")
 	check(g.mode == "menu" and await menu_drawn(), "menu from play")
-	await tap("بدء")
-	await shot("start_again")
-	await tap("سوي عالم جديد")
-	await tap("افتح العالم")
+	await tap(g.Store.CITY_N)
+	await shot("city")
+	await tap("city")
 	t = 0.0
-	while g.mode != "play" and t < 25.0:
+	while (g.mode != "play" or g.front.busy()) and t < 25.0:
 		await sec(0.3)
 		t += 0.3
 	check(g.mode == "play" and not g.solo, "world play")
 	# قائمة الرقصات بلمس حقيقي
 	await sec(1.0)
-	await touch(g.b_dance.get_global_rect().get_center())
-	await sec(0.3)
-	check(g.dance_box.visible, "dance menu opens")
-	await shot("dance_menu")
-	var tiles: Array = g.dance_box.get_children().filter(func(c: Node) -> bool: return c is Button)
-	await touch(tiles[5].get_global_rect().get_center())
-	await sec(3.0)
-	check(g.me_pose == "d5" and not g.dance_box.visible, "sad sitting by touch")
-	await shot("sad")
-	await touch(g.b_dance.get_global_rect().get_center())
-	await sec(0.3)
-	await touch(tiles[5].get_global_rect().get_center())
-	await sec(0.3)
-	check(g.me_pose == "", "same tile again stands up")
-	await touch(g.b_set.get_global_rect().get_center())
+	await touch(g.b_dots.get_global_rect().get_center())
+	await sec(0.5)
+	await touch(g.ui.size / 2.0 + Vector2(134, 0))
 	await sec(0.8)
-	check(g.dialog != null, "gear by touch")
-	await tap("القائمة الرئيسية")
-	check(g.mode == "menu" and await menu_drawn(), "menu from world")
-	await tap("بدء")
-	await shot("start_world")
-	await tap("رجوع")
+	await shot("moves")
+	await tap("tile_sad")
+	await sec(2.5)
+	check(g.me_pose == "d5" and g.dialog == null, "sad sitting by touch")
+	await shot("sad")
+	await touch(g.b_dots.get_global_rect().get_center())
+	await sec(0.5)
+	await touch(g.ui.size / 2.0 + Vector2(134, 0))
+	await sec(0.8)
+	await tap("tile_sad")
+	check(g.me_pose == "", "same tile again stands up")
+	await touch(g.b_menu.get_global_rect().get_center())
+	await sec(0.6)
+	await tap("العودة")
+	check(g.mode == "menu" and await menu_drawn(), "menu from the city")
 	# نخفي القائمة عمداً: الفحص لازم يلاحظ ويجرّب الوضع الآمن
 	g.menu_ui.modulate.a = 0.0
 	g.gfx_ok = false

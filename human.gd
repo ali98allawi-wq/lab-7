@@ -1,4 +1,6 @@
 extends Node3D
+
+const Ragdoll = preload("res://ragdoll.gd")
 # إنسان بهيكل عظمي: ملابس وشعر ولحية وحركات. كل شخص مجسم واحد ومادة وحدة حتى يبقى خفيف
 
 const M3d = preload("res://m3d.gd")
@@ -337,10 +339,21 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 	ap.root_node = NodePath("..")
 	ap.add_animation_library("", _lib())
 	dye(l)
+	_build(str(l.get("body", "fit")))
 	_set_lod(fixed_lod if fixed_lod >= 0 else 1)
 	tm = randf() * 9.0
 	_play("idle_" + g, 0.0)
 	ap.seek(randf() * 2.0, true)
+
+
+# ضعيف، رياضي، أو عريض: نوسّع الجذع ونرجّع الرقبة والچتف لحجمهم
+func _build(b: String) -> void:
+	var k: float = {"slim": 0.93, "big": 1.11}.get(b, 1.0)
+	if k == 1.0 or av != "":
+		return
+	sk.set_bone_pose_scale(SPINE, Vector3(k, 1.0, k))
+	for i in [NECK, ARM_L - 1, ARM_R - 1]:
+		sk.set_bone_pose_scale(i, Vector3(1.0 / k, 1.0, 1.0 / k))
 
 
 # ألوان بس، بدون إعادة بناء
@@ -453,7 +466,11 @@ func step(dt: float) -> void:
 				_play("idle_" + g, 0.3)
 			_:
 				idle_t -= dt
-				if idle_t <= 0.0:
+				if calm:
+					# بالنوافذ يباوع علينا وما يلتفت
+					if clip != "idle_" + g:
+						_play("idle_" + g, 0.4)
+				elif idle_t <= 0.0:
 					idle_t = randf_range(7.0, 16.0)
 					_play(["idle_f", "idle2_f"].pick_random() if g == "f" else ["idle_m", "idle2_m", "idle3_m"].pick_random(), 0.6)
 				elif not clip.begins_with("idle"):
@@ -478,14 +495,127 @@ func step(dt: float) -> void:
 		mix_p = minf(1.0, mix_p + dt * 1.8)
 		_dance_pose(smoothstep(0.0, 1.0, dk))
 	_cig()
+	_phone()
 	_hands(dt)
+	_jump(dt)
+	_fall(dt)
+	_pack()
 
 
 var dk: float = 0.0
+# القفزة: يوطّي، يدفع، يطير حسب الجاذبية، ويمتص النزلة بركبه
+var hop_t: float = -1.0
+var hop_run: bool = false
+const DIP := 0.13
+const LAND := 0.24
+
+
+func hop(run: bool) -> void:
+	if hop_t >= 0.0 or rag != null:
+		return
+	hop_t = 0.0
+	hop_run = run
+
+
+func air_t() -> float:
+	return 2.0 * (3.7 if hop_run else 2.55) / 9.8
+
+
+func _jump(dt: float) -> void:
+	if hop_t < 0.0:
+		return
+	hop_t += dt * (1.0 if not hop_run or hop_t > DIP else 1.7)
+	var fly: float = air_t()
+	if hop_t >= DIP + fly + LAND or want == "down" or want == "board" or want == "drive":
+		hop_t = -1.0
+		foot_sh.scale = Vector3.ONE
+		return
+	var s: float = 0.965 if g == "f" else 1.0
+	var t: float = hop_t - DIP
+	var dip: float = 0.0
+	var y: float = 0.0
+	var a: float = 0.0
+	if t < 0.0:
+		dip = sin(PI / 2.0 * hop_t / DIP)
+	elif t < fly:
+		dip = 1.0 - smoothstep(0.0, 0.09, t)
+		y = (3.7 if hop_run else 2.55) * t - 4.9 * t * t
+		a = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(fly - 0.12, fly, t))
+	else:
+		dip = sin(PI * (t - fly) / LAND) * (0.8 if hop_run else 1.0)
+	var low: float = (0.10 if hop_run else 0.16) * dip
+	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) - Vector3(0, low, 0))
+	sk.position.y += y
+	foot_sh.scale = Vector3.ONE * lerpf(1.0, 0.72, clampf(y / 0.7, 0.0, 1.0))
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.30 * dip - (0.0 if hop_run else 0.12) * a), 1.0)
+	_twist(HEAD, Quaternion(Vector3.RIGHT, -0.20 * dip), 1.0)
+	var up := Vector3(0, y, 0)
+	if a > 0.01:
+		if hop_run:
+			# رجل لگدام مثنية ورجل ممدودة لورا، والإيدين عكسهم
+			_ik(LEG_R, Vector3(-0.11, 0.42, 0.42) * s + up, Vector3(-0.2, 1.0, 2.0) + up, a, true)
+			_ik(LEG_L, Vector3(0.11, 0.30, -0.42) * s + up, Vector3(0.2, 0.6, 1.6) + up, a, true)
+			_ik(ARM_L, Vector3(0.24, 1.28, 0.42) * s + up, Vector3(0.6, 0.5, -0.2) + up, a, false)
+			_ik(ARM_R, Vector3(-0.32, 1.12, -0.32) * s + up, Vector3(-0.8, 0.9, -1.0) + up, a, false)
+		else:
+			_ik(LEG_L, Vector3(0.12, 0.16, -0.06) * s + up, Vector3(0.2, 0.7, 1.6) + up, a, true)
+			_ik(LEG_R, Vector3(-0.12, 0.16, -0.06) * s + up, Vector3(-0.2, 0.7, 1.6) + up, a, true)
+	if dip > 0.01:
+		_ik(LEG_L, Vector3(0.12, 0.09, 0.02) * s + up, Vector3(0.25, 0.6, 1.6) + up, dip * (0.4 if hop_run else 1.0), true)
+		_ik(LEG_R, Vector3(-0.12, 0.09, 0.02) * s + up, Vector3(-0.25, 0.6, 1.6) + up, dip * (0.4 if hop_run else 1.0), true)
+	if not hop_run:
+		# الإيدين تنزل لورا بالدفعة، وتصعد فوگ الراس بالطيرة
+		var w: float = maxf(dip, a)
+		var hi: float = a if t >= 0.0 else 0.0
+		for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
+			var lo := Vector3(0.30 * q[1], 0.92 - low, -0.20) * s
+			var top := Vector3(0.26 * q[1], 1.98, 0.08) * s
+			_ik(q[0], lo.lerp(top, hi) + up, Vector3(0.9 * q[1], 1.2, -0.4) + up, w, false)
+
+
+# الوگعة الفيزيائية، موجودة بس وهو طايح
+var rag: Ragdoll = null
+var push := Vector3.ZERO
+static var wall: Callable = Callable()
+
+
+func _fall(dt: float) -> void:
+	if want == "down":
+		if rag == null:
+			rag = Ragdoll.new()
+			rag.start(self, push, wall)
+			push = Vector3.ZERO
+		if rag.up < 0.0:
+			rag.step(dt)
+	elif rag != null:
+		if rag.up < 0.0:
+			rag.rise()
+		rag.up += dt / 1.35
+		if rag.up >= 1.0:
+			drop_rag()
+	if rag != null:
+		rag.apply(self)
+		var at: Vector3 = sk.get_bone_global_pose(PELVIS).origin
+		foot_sh.position = Vector3(at.x, 0.035, at.z)
+
+
+func drop_rag() -> void:
+	if rag == null:
+		return
+	rag = null
+	# الحوض يرجع لحسابه الأصلي، والحركة العادية تكمل من نفس الوضعية
+	sk.set_bone_pose_position(PELVIS, rest[PELVIS])
+	sk.position = base_at
+	foot_sh.position = Vector3(0, 0.035, 0)
+
+
+var calm: bool = false
 
 
 func dance_on(i: int) -> void:
 	if dance != i:
+		if i >= IDLE or dance >= IDLE:
+			beat = 0.0
 		dance = i
 		# ننتقل للحركة الجديدة بنعومة
 		if dk > 0.05 and not now_p.is_empty():
@@ -572,6 +702,68 @@ func _cig() -> void:
 	puff.emitting = c5 > 2.9 and c5 < 4.1
 
 
+# الموبايل بإيده بحركة التصفح والمكالمة
+func _phone() -> void:
+	var on: bool = want == "dance" and (dance == 6 or dance == 12) and pw > 0.4
+	if not on:
+		if mob != null:
+			mob.queue_free()
+			mob = null
+		return
+	if mob == null:
+		mob = MeshInstance3D.new()
+		var b := BoxMesh.new()
+		b.size = Vector3(0.072, 0.15, 0.012)
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color("1b2126")
+		m.emission_enabled = dance == 6
+		m.emission = Color("6fb7d8")
+		m.emission_energy_multiplier = 0.35
+		b.material = m
+		mob.mesh = b
+		mob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mob)
+	var hb: Transform3D = sk.get_bone_global_pose(ARM_R + 2)
+	var out: Vector3 = (hb.basis * Vector3(-1, 0, 0)).normalized()
+	if dance == 6:
+		# الموبايل بالكف نفسه: ظهره على الصوابع وشاشته على العيون
+		var f: Vector3 = (hb.basis * Vector3(-1, 0, 0)).normalized()
+		var n: Vector3 = (hb.basis * Vector3(0, -1, 0)).normalized()
+		mob.transform = Transform3D(Basis(f.cross(n), f, n), sk.position + hb.origin + f * 0.10 + n * 0.028)
+	else:
+		mob.position = sk.position + hb.origin + out * 0.08 + Vector3(0.0, 0.03, 0.0)
+		mob.rotation = Vector3(0.1, PI / 2.0, 0.25)
+
+
+# الجنطة على الظهر
+func _pack() -> void:
+	if not look.get("pack", false):
+		return
+	if bp == null:
+		bp = MeshInstance3D.new()
+		var b: RefCounted = load("res://meshbuf.gd").new()
+		b.box(0, -0.20, -0.19, 0.30, 0.42, 0.16, "2f5d4a")
+		b.box(0, -0.17, -0.285, 0.23, 0.19, 0.06, "3b7560")
+		b.box(0, 0.16, -0.19, 0.27, 0.08, 0.17, "3b7560")
+		for s in [-1.0, 1.0]:
+			b.box(0.115 * s, -0.14, 0.115, 0.045, 0.36, 0.02, "24493a")
+			b.box(0.115 * s, 0.21, -0.02, 0.045, 0.02, 0.28, "24493a")
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = 0.9
+		bp.mesh = b.mesh(m)
+		bp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bp)
+	bp.visible = want != "drive" and want != "sit" and want != "eat" and want != "board" and want != "sleep"
+	if bp.visible:
+		bp.transform = sk.transform * Transform3D(sk.get_bone_global_pose(CHEST).basis.orthonormalized(), sk.get_bone_global_pose(CHEST).origin)
+
+
+var bp: MeshInstance3D = null
+var mob: MeshInstance3D = null
+# وزن الإيد بحركة الوگوف
+var pw: float = 0.0
 var cig: Node3D = null
 var puff: CPUParticles3D = null
 var was_p: Dictionary = {}
@@ -586,6 +778,9 @@ func _twist(b: int, q: Quaternion, w: float) -> void:
 # الرقصات: 0 هوسة، 1 هز الچتف، 2 نزول للگاع، 3 چوبي. كل وحدة وزنها محسوب بالدگات
 func _dance_pose(w: float) -> void:
 	var s: float = 0.965 if g == "f" else 1.0
+	if dance >= IDLE:
+		_idle_pose(w)
+		return
 	var b: float = beat * [2.0, 1.9, 1.9, 2.1, 1.0, 1.0][dance]
 	var ph: float = fposmod(b, 1.0)
 	var odd: bool = int(floor(b)) % 2 == 1
@@ -689,6 +884,126 @@ func _dance_pose(w: float) -> void:
 		_ik(ARM_L if i == 0 else ARM_R, hd[i] * s + Vector3(0, 0, q * 0.03 * o), hd[i] * s + Vector3(0.5 * o, -0.8, -0.35), w, false)
 
 
+const IDLE := 6
+# مكان الموبايل من الشخص: گدام الوجه وجوّه مستوى العين
+const PHONE := Vector3(-0.01, 1.385, 0.37)
+# طول الموبايل، ووجهه للعيون، واتجاه صابع الإيد الثانية
+const PH_UP := Vector3(0, 0.70, 0.714)
+const PH_EYE := Vector3(0, 0.714, -0.70)
+const PH_TAP := Vector3(-0.60, 0.46, 0.655)
+
+
+# حركات الوگوف: 6 موبايل، 7 ساعة، 8 إيد بالخصر، 9 تكتيف، 10 تمطّي، 11 ترتيب الشعر والهدوم، 12 مكالمة، 13 يباوع يمين ويسار
+# الرجلين والجسم يبقون على الوگفة العادية، والإيدين بس تتحرك
+# يدير الكف: f وين تمتد الصوابع، n وين يباوع باطن الكف
+func _palm(a: int, f: Vector3, n: Vector3, w: float) -> void:
+	var fx: Vector3 = f.normalized() * (1.0 if a == ARM_L else -1.0)
+	var y: Vector3 = -(n - f.normalized() * n.dot(f.normalized())).normalized()
+	var m := Basis(fx, y, fx.cross(y))
+	var q: Quaternion = (sk.get_bone_global_pose(a + 1).basis.orthonormalized().transposed() * m).get_rotation_quaternion()
+	sk.set_bone_pose_rotation(a + 2, sk.get_bone_pose_rotation(a + 2).slerp(q, w))
+
+
+func _idle_pose(w: float) -> void:
+	var s: float = 0.965 if g == "f" else 1.0
+	var l := Vector3(0.2, 0.9, 0.05)
+	var r := Vector3(-0.2, 0.9, 0.05)
+	var wl: float = 0.0
+	var wr: float = 0.0
+	var tap := Vector3.ZERO
+	var pl := Vector3(0.45, -0.8, -0.35)
+	var pr := Vector3(-0.45, -0.8, -0.35)
+	var nod: float = 0.0
+	var turn_h: float = 0.0
+	var tilt: float = 0.0
+	var bend: float = 0.0
+	var t: float = beat
+	match dance:
+		6:
+			# يتصفح: يمرر إصبعه وراسه نازل
+			# الموبايل گدام الوجه، والراس منحني عليه
+			wr = 1.0
+			wl = smoothstep(0.2, 0.7, fposmod(t, 5.0)) * (1.0 - smoothstep(3.6, 4.3, fposmod(t, 5.0)))
+			r = PHONE - PH_UP * 0.10 - PH_EYE * 0.028
+			tap = PHONE + PH_EYE * 0.022 + PH_UP * (0.022 * sin(t * 4.2) - 0.012)
+			l = tap - PH_TAP * 0.158
+			pr = Vector3(-0.35, -0.9, -0.15)
+			pl = Vector3(0.35, -0.9, -0.15)
+			bend = 0.05
+			nod = 0.50 + 0.02 * sin(t * 0.8)
+		7:
+			var c: float = fposmod(t, 6.0)
+			wl = smoothstep(0.1, 0.8, c) * (1.0 - smoothstep(2.9, 3.7, c))
+			wr = smoothstep(0.5, 1.1, c) * (1.0 - smoothstep(2.4, 3.0, c))
+			l = Vector3(-0.03, 1.25, 0.30)
+			r = Vector3(0.02, 1.19, 0.33)
+			pl = Vector3(0.9, -0.25, 0.05)
+			nod = 0.36 * wl
+			turn_h = 0.12 * wl + 0.3 * sin((c - 3.7) * 1.5) * smoothstep(3.7, 4.1, c) * (1.0 - smoothstep(5.4, 6.0, c))
+		8:
+			wr = 1.0
+			wl = smoothstep(3.0, 3.8, fposmod(t, 9.0)) * (1.0 - smoothstep(8.0, 8.8, fposmod(t, 9.0)))
+			r = Vector3(-0.185, 1.035, 0.07)
+			l = Vector3(0.185, 1.035, 0.07)
+			pr = Vector3(-1.2, 0.0, -0.7)
+			pl = Vector3(1.2, 0.0, -0.7)
+			turn_h = 0.22 * sin(t * 0.55)
+		9:
+			wl = 1.0
+			wr = 1.0
+			l = Vector3(-0.135, 1.24 + 0.006 * sin(t * 1.6), 0.215)
+			r = Vector3(0.135, 1.19 + 0.006 * sin(t * 1.6), 0.255)
+			pl = Vector3(0.8, -0.5, 0.25)
+			pr = Vector3(-0.8, -0.5, 0.25)
+			turn_h = 0.2 * sin(t * 0.5)
+			nod = 0.05
+		10:
+			var c: float = fposmod(t, 7.0)
+			var u: float = smoothstep(0.2, 1.6, c) * (1.0 - smoothstep(3.6, 4.8, c))
+			wl = u
+			wr = u
+			l = Vector3(0.16, 1.98, 0.02)
+			r = Vector3(-0.10, 1.94, 0.02)
+			pl = Vector3(0.8, 0.4, -0.1)
+			pr = Vector3(-0.8, 0.4, -0.1)
+			bend = -0.16 * u
+			nod = -0.22 * u
+			tilt = 0.10 * sin(t * 1.3) * u
+		11:
+			var c: float = fposmod(t, 8.0)
+			wr = smoothstep(0.2, 0.9, c) * (1.0 - smoothstep(6.4, 7.2, c))
+			wl = smoothstep(3.4, 4.1, c) * (1.0 - smoothstep(6.4, 7.2, c))
+			var dn: float = smoothstep(3.0, 3.9, c)
+			r = Vector3(-0.10 + 0.05 * sin(t * 3.2), 1.70, 0.11 - 0.04 * cos(t * 3.2)).lerp(Vector3(-0.13, 1.02 + 0.03 * sin(t * 5.0), 0.17), dn)
+			l = Vector3(0.13, 1.02 + 0.03 * sin(t * 5.0), 0.17)
+			pr = Vector3(-0.8, 0.2, -0.1).lerp(pr, dn)
+			nod = 0.10 * (1.0 - dn) + 0.34 * wl
+		12:
+			wr = 1.0
+			r = Vector3(-0.105, 1.575, 0.045)
+			pr = Vector3(-0.7, -0.7, 0.25)
+			wl = smoothstep(2.0, 2.6, fposmod(t, 6.0)) * (1.0 - smoothstep(4.6, 5.3, fposmod(t, 6.0)))
+			l = Vector3(0.22 + 0.05 * sin(t * 3.0), 1.16 + 0.05 * sin(t * 2.3), 0.32)
+			tilt = -0.10
+			turn_h = 0.25 * sin(t * 0.7)
+			nod = 0.06 + 0.05 * sin(t * 1.9)
+		13:
+			var c: float = fposmod(t, 7.0)
+			turn_h = 0.75 * smoothstep(0.3, 1.1, c) * (1.0 - smoothstep(2.4, 3.2, c)) - 0.75 * smoothstep(3.4, 4.2, c) * (1.0 - smoothstep(5.6, 6.5, c))
+	pw = wr * w
+	now_p = {}
+	_twist(SPINE, Quaternion(Vector3.RIGHT, bend) * Quaternion(Vector3.UP, turn_h * 0.25) * Quaternion(Vector3.BACK, tilt), w)
+	_twist(HEAD, Quaternion(Vector3.UP, turn_h * 0.8) * Quaternion(Vector3.RIGHT, nod) * Quaternion(Vector3.BACK, tilt * 0.8), w)
+	if wl > 0.01:
+		_ik(ARM_L, l * s, l * s + pl, wl * w, false)
+	if wr > 0.01:
+		_ik(ARM_R, r * s, r * s + pr, wr * w, false)
+	if dance == 6:
+		_palm(ARM_R, PH_UP, PH_EYE, w)
+		if wl > 0.01:
+			_palm(ARM_L, PH_TAP, -PH_EYE, wl * w)
+
+
 # من الوگفة للكعدة: رجل تدخل، الجسم ينزل وينحني، وبعدها الرجل الثانية
 func _board_pose() -> void:
 	# الشاحنة: التسلق أول، والماطور: يلزم الستيرن أول. وبعدها الكعدة
@@ -790,6 +1105,9 @@ func board(drv: Node3D, k: float, at: Vector3, h: float) -> void:
 			rail = [car * Vector3(sd * w, y + 1.38, z0 + 0.27), car * Vector3(sd * w, y + 1.22, z0 - 0.27)]
 	else:
 		var m1: float = smoothstep(0.10, 0.80, k)
+		# إيد تمسك حافة الباب المفتوح، والثانية تروح للستيرن
+		if k > 0.05 and k < 0.6:
+			rail = [car * Vector3(sd * (w + 0.42), 0.98, seat.z + 0.50), car * Vector3(sd * (absf(seat.x) + 0.05), 0.98, seat.z + 0.50)]
 		o = a.origin.lerp(to.origin, m1)
 		o.y = lerpf(a.origin.y, to.origin.y, smoothstep(0.25, 0.92, k))
 		turn_k = smoothstep(0.0, 0.5, k)

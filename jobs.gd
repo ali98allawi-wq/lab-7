@@ -298,8 +298,9 @@ func _pay(base: float, tip: float, k: String) -> void:
 	stat["sum"] = int(stat["sum"]) + a + t
 	game.sounds.hit("cash")
 	# الخبرة حسب طول المشوار، وزيادة إذا الزبون راضي
-	var xp: int = clampi(roundi(12.0 + far / 28.0), 14, 55) + (6 if t > 0 else 0)
-	game.add_xp(float(xp))
+	var xp: int = clampi(roundi(4.0 + far / 85.0), 5, 18) + (2 if t > 0 else 0)
+	game.add_xp(float(xp), true)
+	game.tasks.did(k)
 	game.toast("الأجرة %s%s، خبرة +%d" % [game.money(a), "، وإكرامية " + game.money(t) if t > 0 else "", xp])
 	_set_ring(Vector2.INF, true)
 	st = "rest"

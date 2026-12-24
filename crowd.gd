@@ -190,6 +190,18 @@ func _things() -> Array:
 	return out
 
 
+# اللاعبين الماشين
+func _walkers() -> Array:
+	var out: Array = []
+	if not game.in_car and game.mode == "play":
+		out.append(Vector2(game.me_x, game.me_z))
+	for id in game.net.players:
+		var s: PackedFloat32Array = game.net.players[id]["s"]
+		if s.size() >= 20 and s[3] < 0.5 and s[19] < 1.0:
+			out.append(Vector2(s[0], s[1]))
+	return out
+
+
 func _blocked(t: Dictionary, f: Vector2i, x: float, z: float, l: float) -> bool:
 	var dx: float = x - t["x"]
 	var dz: float = z - t["z"]
@@ -252,6 +264,7 @@ func _sim(dt: float) -> void:
 		t["z"] += dz
 		if absf(dx) + absf(dz) > 0.004:
 			t["h"] = lerp_angle(t["h"], atan2(dx, dz), minf(1.0, dt * 6.0))
+	var folk: Array = _walkers()
 	for q in peds:
 		q["hold"] = maxf(0.0, q["hold"] - dt)
 		if q["hold"] > 0.0:
@@ -261,12 +274,33 @@ func _sim(dt: float) -> void:
 					best = p
 			q["h"] = lerp_angle(q["h"], atan2(best.x - q["x"], best.y - q["z"]), minf(1.0, dt * 7.0))
 			continue
-		q["x"] += q["d"] * q["s"] * dt
+		# گدامه لاعب أو شخص: يحوّل على يمينه، وإذا لزگ بيه يوگف
+		var stop_p: bool = false
+		var pass_z: float = 0.0
+		for w in folk:
+			var ax: float = (w.x - float(q["x"])) * float(q["d"])
+			var az: float = w.y - (float(q["z"]) + float(q["oz"]))
+			if ax > -0.35 and ax < 2.6 and absf(az) < 0.85:
+				pass_z = 0.95 if az <= 0.0 else -0.95
+				stop_p = stop_p or (ax > 0.0 and ax < 0.62 and absf(az) < 0.5)
+		for o in peds:
+			if o == q or absf(float(o["x"]) - float(q["x"])) > 2.6:
+				continue
+			var bx: float = (float(o["x"]) - float(q["x"])) * float(q["d"])
+			var bz: float = float(o["z"]) + float(o["oz"]) - float(q["z"]) - float(q["oz"])
+			if absf(bz) > 0.7 or bx < 0.0:
+				continue
+			if float(o["d"]) * float(q["d"]) < 0.0:
+				pass_z = float(q["d"]) * 0.5
+			elif bx < 0.9 and (bx > 0.01 or int(o["id"]) > int(q["id"])):
+				stop_p = true
+		if not stop_p:
+			q["x"] += q["d"] * q["s"] * dt
 		var m2: float = fposmod(q["x"], C)
 		if m2 < 12.0 or m2 > C - 12.0:
 			q["d"] = 1.0 if m2 < C / 2.0 else -1.0
 		# يبتعد عن السيارة القريبة
-		var oz: float = 0.0
+		var oz: float = pass_z
 		if game.in_car and Vector2(q["x"] - game.car_x, q["z"] - game.car_z).length() < 4.6:
 			oz = 2.4 if q["z"] > game.car_z else -2.4
 		q["oz"] = lerpf(q["oz"], oz, minf(1.0, dt * 7.0))
@@ -545,11 +579,6 @@ func _share(dt: float) -> void:
 			a.append_array(PackedFloat32Array([n["uid"], n["x"], n["z"], n["g"].rotation.y, float(maxi(0, PLAY.find(ps))), 1.0 if n.get("moving", false) else 0.0, 1.0 if n.has("sit") else 0.0, 1.0 if n["g"].visible else 0.0]))
 		if a.size() > 0:
 			_play.rpc(a)
-		if not game.shops.mirror and not game.shops.bt.is_empty():
-			var f: Array = []
-			for men in [true, false]:
-				f.append(game.shops.chair_flag(men))
-			_chairs.rpc(f)
 
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -604,12 +633,6 @@ func _play(a: PackedFloat32Array) -> void:
 		else:
 			n.erase("sit")
 		n["seen"] = a[i + 7] > 0.5
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _chairs(f: Array) -> void:
-	if game.shops.mirror and f.size() == 2 and game.shops.boss == multiplayer.get_remote_sender_id():
-		game.shops.chairs_from(int(f[0]), int(f[1]))
 
 
 # نحرك ضيوفنا: الناس الي يديرهم لاعب ثاني
@@ -667,29 +690,3 @@ func _npc_said(owner_id: int, u: int, t: String, act: int) -> void:
 		n = guests[owner_id]["l"].get(u, {})
 	if not n.is_empty():
 		game.shops.say(n, t.substr(0, 110), PLAY[act] if act >= 0 and act < PLAY.size() else "", true)
-
-
-# كرسي الحلاق: نگول لمدير المحل إنه مشغول أو فرغ أو تخطى الدور
-func chair(men: bool, what: String) -> void:
-	if game.shops.mirror and game.net.players.has(game.shops.boss):
-		_chair.rpc_id(game.shops.boss, men, what)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _chair(men: bool, what: String) -> void:
-	var bt: Dictionary = game.shops.bt
-	if game.shops.mirror or not bt.has(men):
-		return
-	var id: int = multiplayer.get_remote_sender_id()
-	var st: Dictionary = bt[men]
-	match what:
-		"wait":
-			if not st["line"].has(id):
-				st["line"].append(id)
-			st["left"] = clampf(st["left"], 5.0, 9.0)
-		"skip":
-			st["left"] = 0.0
-		"free":
-			st["line"].erase(id)
-			if st["line"].is_empty():
-				game.shops.next_client(men)

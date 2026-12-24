@@ -14,11 +14,44 @@ const SHIRT := [["red", "أحمر", "e8432e", 0], ["blue", "أزرق", "1f7fd1",
 const ROBE_M := [["dish", "دشداشة بيضاء", "ece8de", 60], ["dish2", "دشداشة رصاصية", "7d858c", 60], ["dish3", "دشداشة كحلية", "22304a", 65]]
 const ROBE_F := [["abaya", "عباية سودة", "17181c", 60], ["abaya2", "عباية كحلية", "1c2745", 65], ["abaya3", "عباية بيج", "a89478", 65]]
 const PANTS := [["dark", "رصاصي", "2c3a42", 0], ["jeans", "جينز", "2f5d8a", 20], ["beige", "بيج", "c9b48a", 20], ["black", "أسود", "15191c", 25], ["olive", "زيتوني", "5b6b3a", 25], ["white", "أبيض", "e8e6df", 30]]
+# أشكال جاهزة لصنع الشخصية: كل واحد بشرته وشعره ولحيته وجسمه
+const PRE_M := [
+	{"skin": "cf9a72", "hair": "short", "hairc": "231815", "beard": "stubble", "mus": "none", "body": "fit"},
+	{"skin": "e9bd98", "hair": "quiff", "hairc": "4a2c1a", "beard": "none", "mus": "none", "body": "slim"},
+	{"skin": "a9744c", "hair": "curly", "hairc": "231815", "beard": "full", "mus": "thick", "body": "big"},
+	{"skin": "bb8660", "hair": "fade", "hairc": "231815", "beard": "goatee", "mus": "thin", "body": "fit"},
+	{"skin": "cf9a72", "hair": "side", "hairc": "9a9a9a", "beard": "none", "mus": "thick", "body": "big"},
+	{"skin": "7a4e30", "hair": "bald", "hairc": "231815", "beard": "short", "mus": "thin", "body": "fit"},
+]
+const PRE_F := [
+	{"skin": "e9bd98", "hair": "long", "hairc": "4a2c1a", "body": "slim"},
+	{"skin": "cf9a72", "hair": "bun", "hairc": "231815", "body": "fit"},
+	{"skin": "a9744c", "hair": "curly", "hairc": "231815", "body": "big"},
+	{"skin": "cf9a72", "hair": "bob", "hairc": "7a4a26", "body": "fit"},
+	{"skin": "bb8660", "hair": "braid", "hairc": "231815", "body": "slim"},
+	{"skin": "7a4e30", "hair": "pony", "hairc": "231815", "body": "fit"},
+]
+# ملابس البداية المجانية: القميص والبنطلون سوا
+const START_M := [["red", "jeans"], ["white", "dark"], ["yellow", "black"], ["blue", "beige"], ["navy", "black"], ["dish", "dark"]]
+const START_F := [["red", "jeans"], ["white", "black"], ["pink", "white"], ["blue", "dark"], ["purple", "black"], ["abaya", "dark"]]
+# حركات الوگوف بترتيب الأرقام بالهيكل (تبدي من 6)
+const MOVES := [["يتصفح الموبايل", "mv_phone"], ["يباوع الساعة", "mv_watch"], ["إيد بالخصر", "mv_hip"], ["يكتّف إيديه", "mv_arms"], ["يتمطّى", "mv_stretch"], ["يرتّب نفسه", "mv_fix"], ["مكالمة", "mv_call"], ["يباوع حواليه", "mv_look"]]
+
+
+static func presets(g: String) -> Array:
+	return PRE_F if g == "f" else PRE_M
+
+
+static func preset_face(p: Dictionary) -> Dictionary:
+	var f: Dictionary = {"hair": p["hair"], "hairc": p["hairc"], "beard": p.get("beard", "none"), "beardc": p["hairc"], "mus": p.get("mus", "none"), "musc": p["hairc"], "body": p["body"]}
+	return f
+
+
 const SKINS := ["e9bd98", "cf9a72", "a9744c", "7a4e30"]
 
 
 static func default_face(g: String) -> Dictionary:
-	return {"hair": "short" if g == "m" else "long", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815"}
+	return {"hair": "short" if g == "m" else "long", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "body": "fit"}
 
 
 # كل القمصان المتوفرة لهذا الجنس. ماكو خيار بدون ملابس
@@ -62,6 +95,7 @@ static func look(g: String, skin: String, wear: Dictionary, face: Dictionary) ->
 		"hair": find(hairs(g), str(face.get("hair", "short")))[0], "hairc": face.get("hairc", "231815"),
 		"beard": face.get("beard", "none") if g == "m" else "none", "beardc": face.get("beardc", "231815"),
 		"mus": face.get("mus", "none") if g == "m" else "none", "musc": face.get("musc", "231815"),
+		"body": face.get("body", "fit"),
 	}
 
 
@@ -70,7 +104,7 @@ const AV_M := ["m1", "m2", "m3", "m4", "m4", "m5", "m6", "m6", "m7", "m8", "m8",
 const AV_F := ["f1", "f1", "f1", "f2", "f2", "f2", "f3", "f4", "f5", "f6", "f7"]
 const AV_ALL := ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "m13", "m14", "m15", "m16", "f1", "f2", "f3", "f4", "f5", "f6", "f7"]
 # شخصية كل بايع حسب محله
-const JOB := {"fix": "m15", "tune": "m9", "paint": "m15", "food": "m13", "barber": "m8", "hotel": "m14", "auction": "m2", "show": "m10", "market": "m11", "wash": "m7", "fuel": "m5", "clothes": "f7", "home": "m4"}
+const JOB := {"fix": "m15", "tune": "m9", "paint": "m15", "food": "m13", "clinic": "m13", "hotel": "m14", "auction": "m2", "show": "m10", "market": "m11", "wash": "m7", "fuel": "m5", "clothes": "f7", "home": "m4"}
 
 
 # شخص عشوائي للشارع والمحلات
@@ -107,6 +141,7 @@ static func clean(l: Dictionary) -> Dictionary:
 		d["top"] = str(l["top"])
 	if AV_ALL.has(str(l.get("av", ""))):
 		d["av"] = str(l["av"])
-	for k in ["cover", "glass", "hair", "beard", "mus"]:
+	d["pack"] = bool(l.get("pack", false))
+	for k in ["cover", "glass", "hair", "beard", "mus", "body"]:
 		d[k] = str(l.get(k, d[k])).substr(0, 10)
 	return d

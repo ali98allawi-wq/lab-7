@@ -6,9 +6,12 @@ const SOLO := "user://solo.json"
 const OLD := "user://save.json"
 const DIR := "user://worlds"
 # كل ما نبدأ اللعبة من الصفر للكل نزيد هذا الرقم
-const ERA := "3"
+const ERA := "4"
 const ERA_FILE := "user://era"
-const KEEP := "user://old_save"
+const KEEP := "user://old_save_4"
+# عالم واحد عند الكل، فكل الي على نفس الشبكة يتشاوفون
+const CITY := "ba9dad0000000001"
+const CITY_N := "مدينة بغداد"
 
 
 # مرة وحدة: ننقل الحفظ القديم لمجلد احتياط ونبدأ من جديد. إعدادات الجهاز تبقى مثل ما هي
@@ -25,10 +28,12 @@ static func fresh_start() -> void:
 		for f in DirAccess.get_files_at(DIR):
 			DirAccess.rename_absolute(DIR + "/" + f, KEEP + "/worlds/" + f)
 	var now: Dictionary = {}
-	for k in ["q", "aq", "gfx2", "pads", "pall", "jf", "js", "fps", "vol"]:
+	for k in ["q", "aq", "gfx2", "pall", "jf", "js", "fps", "vol"]:
 		if old.has(k):
 			now[k] = old[k]
 	if not now.is_empty():
+		# نگول للاعب مرة وحدة إن الكل بدوا من جديد
+		now["fresh"] = true
 		write(SET, now)
 	var w := FileAccess.open(ERA_FILE, FileAccess.WRITE)
 	if w != null:
@@ -104,6 +109,14 @@ static func _fill(w: Dictionary) -> Dictionary:
 static func new_world(nm: String, by: String, id: String = "") -> Dictionary:
 	var t: float = Time.get_unix_time_from_system()
 	return {"id": id if ok_id(id) else new_id(), "name": nm.strip_edges().substr(0, 18), "by": by, "made": t, "last": t, "members": {}, "state": {}, "hour": 8.0, "weather": 0, "lot": randi() % 100000, "sold": []}
+
+
+static func city() -> Dictionary:
+	var w: Dictionary = world(CITY)
+	if w.is_empty():
+		w = new_world(CITY_N, "", CITY)
+	w["name"] = CITY_N
+	return w
 
 
 static func save_world(w: Dictionary) -> void:
