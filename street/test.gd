@@ -217,11 +217,27 @@ func _go() -> void:
 	await wait(0.4)
 	st.enter()
 	say("enter", st.mode == "enter", st.mode)
-	for k in 7:
+	for k in 16:
 		await wait(0.28)
-		await shot("30_enter_%d" % k)
-	await wait(1.0)
+		await shot("30_enter_%02d" % k)
+		if st.mode == "drive":
+			break
+	await wait(0.3)
 	say("seated", st.mode == "drive", st.mode)
+	# من الجهة الثانية: يلف حوالين السيارة
+	st.leave()
+	await wait(4.0)
+	me.global_position = c.global_transform * Vector3(-1.7, 0, 0.4)
+	st.enter()
+	var tin: float = 0.0
+	var through: bool = false
+	while st.mode != "drive" and tin < 9.0:
+		await wait(0.05)
+		tin += 0.05
+		var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
+		if me.ride_on == "" and absf(lp.x) < 0.95 and absf(lp.z) < 2.4:
+			through = true
+	say("enter far side", st.mode == "drive" and not through, "%.1f s" % tin)
 	# --- السياقة
 	st.bot = {"gas": 1.0}
 	var tm: float = 0.0
@@ -346,7 +362,13 @@ func _go() -> void:
 	st.bot = {"on": 1}
 	await wait(0.4)
 	st.leave()
-	await wait(1.6)
+	for k in 14:
+		await wait(0.28)
+		await shot("39_exit_%02d" % k)
+		if st.mode == "walk":
+			break
+	await wait(0.4)
+	say("out side", me.global_position.y < 0.3 and absf((c.global_transform.affine_inverse() * me.global_position).x) > 1.5, str(c.global_transform.affine_inverse() * me.global_position))
 	say("leave", st.mode == "walk", st.mode)
 	await shot("40_out")
 	# الأعمدة ترجع

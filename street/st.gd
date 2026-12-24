@@ -18,10 +18,6 @@ var pad: Pad
 var cam: Camera3D
 var snd: Sounds
 var mode: String = "walk"
-var seat_k: float = 0.0
-var seat_at := Vector3.ZERO
-var seat_h: float = 0.0
-var door_on: bool = false
 # الكاميرا
 var cy: float = 0.0
 var cp: float = -0.13
@@ -203,7 +199,7 @@ func _tap(k: String) -> void:
 
 func near_car() -> Car:
 	var best: Car = null
-	var bd: float = 3.1
+	var bd: float = 3.6
 	for c in fleet:
 		var d: float = c.global_position.distance_to(me.global_position)
 		if d < bd and c.linear_velocity.length() < 1.0:
@@ -218,30 +214,22 @@ func enter() -> void:
 		return
 	car = c
 	mode = "enter"
-	seat_k = -0.24
-	door_on = false
+	me.stop_t = -1.0
+	me.land_t = -1.0
+	me.lock = ""
 	c.wake()
-	seat_at = me.global_position
-	seat_h = me.yaw
-	me.vel = 0.0
 	pad.clear()
 
 
 func leave() -> void:
 	if mode != "drive" or absf(car.v) > 2.5:
 		return
-	var s: float = Cars.DATA[car.kind]["side"]
-	var sz: float = Cars.DATA[car.kind]["seat"][2]
-	seat_at = car.global_transform * Vector3(s, 0, sz + 0.1)
-	seat_at.y = _gy(seat_at)
-	seat_h = car.rotation.y
 	mode = "leave"
-	seat_k = 1.16
 	car.on = false
-	me.visible = true
 	pad.clear()
-	Cars.door(car.model, Cars.door_name(car.model, true), 1.0)
-	snd.hit("door_open")
+	me.visible = true
+	me.ride_start("exit_m")
+	_seat(0.0)
 
 
 func _gy(p: Vector3) -> float:
@@ -249,59 +237,93 @@ func _gy(p: Vector3) -> float:
 	return h["position"].y if not h.is_empty() else 0.0
 
 
-func _seat(dt: float) -> void:
+# مكان حوض السايق وهو كاعد
+func _hip() -> Vector3:
 	var drv: Node3D = car.model.get_meta("driver")
-	if mode == "enter":
-		seat_k += dt / 1.25
-		if seat_k < 0.0:
-			# يمشي ليم الباب بدل ما يقفز
-			var s: float = Cars.DATA[car.kind]["side"]
-			var to: Vector3 = car.global_transform * Vector3(s, 0, float(Cars.DATA[car.kind]["seat"][2]) + 0.1)
-			to.y = _gy(to)
-			var d: Vector3 = (to - me.global_position) * Vector3(1, 0, 1)
-			if d.length() < 0.55 and not door_on:
-				door_on = true
-				Cars.door(car.model, Cars.door_name(car.model, true), 1.0)
-				snd.hit("door_open")
-			if d.length() > 0.12:
-				me.yaw = lerp_angle(me.yaw, atan2(d.x, d.z), minf(1.0, dt * 10.0))
-				me.global_position += d.normalized() * minf(d.length(), 3.0 * dt)
-				seat_k = minf(seat_k, -0.16)
-			else:
-				me.yaw = lerp_angle(me.yaw, car.rotation.y, minf(1.0, dt * 10.0))
-			me.global_position.y = _gy(me.global_position)
-			me.rotation.y = me.yaw
-			me.state("walk")
-			seat_at = me.global_position
-			seat_h = me.yaw
+	return drv.get_parent().global_transform * (drv.position - me.Human_seat() * drv.scale.x)
+
+
+func _door(k: float) -> void:
+	var n: String = Cars.door_name(car.model, true)
+	var ds: Dictionary = car.model.get_meta("doors")
+	if not ds.has(n):
+		return
+	var d: Array = ds[n]
+	if k > 0.02 and d[2] <= 0.02:
+		snd.hit("door_open")
+	elif k <= 0.02 and d[2] > 0.02:
+		snd.hit("door_close")
+	d[2] = k
+	d[3] = k
+	d[0].quaternion = Quaternion(d[4], d[1] * k) * d[5]
+
+
+# يمشي لحد الباب، ويلف حوالين السيارة إذا جاي من الجهة الثانية
+func _approach(dt: float) -> bool:
+	var d: Dictionary = Cars.DATA[car.kind]
+	var iv: Transform3D = car.global_transform.affine_inverse()
+	var p: Vector3 = iv * me.global_position
+	var seat: Vector3 = iv * _hip()
+	var w: float = float(d["w"]) + 0.45
+	var l: float = float(d["l"]) + 0.65
+	var go := Vector3(seat.x + 1.70, 0, seat.z + 0.12)
+	var last: bool = true
+	if p.x < w - 0.05:
+		last = false
+		var sz: float = 1.0 if p.z > float(d.get("off", 0.0)) else -1.0
+		if absf(p.z) < l - 0.1:
+			go = Vector3(minf(p.x, -w) if p.x < 0.0 else w + 0.2, 0, sz * l)
+			if p.x > 0.0:
+				go.z = p.z
+		else:
+			go = Vector3(w + 0.5, 0, sz * l)
+	var to: Vector3 = (car.global_transform * go - me.global_position) * Vector3(1, 0, 1)
+	if last and to.length() < 0.75:
+		return true
+	me.vel = lerpf(me.vel, 2.9, minf(1.0, dt * 6.0))
+	me.yaw = lerp_angle(me.yaw, atan2(to.x, to.z), minf(1.0, dt * 11.0))
+	me.rotation.y = me.yaw
+	me.global_position += to.normalized() * minf(to.length(), me.vel * dt)
+	me.global_position.y = lerpf(me.global_position.y, _gy(me.global_position), minf(1.0, dt * 14.0))
+	me.state("walk")
+	return false
+
+
+func _seat(dt: float) -> void:
+	if mode == "enter" and me.ride_on == "":
+		if not _approach(dt):
 			return
-		me.board(drv, clampf(seat_k, 0.0, 1.0), seat_at, seat_h)
-		if seat_k >= 1.0:
-			me.off_board()
-			me.visible = false
-			mode = "drive"
-			car.on = true
-			car.wake()
-			pad.driving = true
-			pad.queue_redraw()
-			Cars.door(car.model, Cars.door_name(car.model, true), 0.0)
-			snd.hit("door_close")
-			snd.hit("start1")
+		me.ride_start("enter_m")
+	var drv: Node3D = car.model.get_meta("driver")
+	var f: Vector3 = car.global_transform.basis.z
+	var hp: Vector3 = _hip()
+	var gy: float = _gy(car.global_transform * Vector3(float(Cars.DATA[car.kind]["side"]) + 0.2, 0.3, float(Cars.DATA[car.kind]["seat"][2])))
+	var k: float = me.ride_step(dt, hp, atan2(f.x, f.z), drv.scale.x, gy)
+	_door(me.ride_door())
+	var dn: String = Cars.door_name(car.model, true)
+	var ds: Dictionary = car.model.get_meta("doors")
+	if ds.has(dn):
+		me.hand_at = ds[dn][0].global_transform * Vector3(ds[dn][6])
+		me.hand_w = me.ride_hand()
+	if k < 1.0:
+		return
+	var into: bool = mode == "enter"
+	me.ride_end()
+	_door(0.0)
+	if into:
+		me.visible = false
+		mode = "drive"
+		car.on = true
+		car.wake()
+		pad.driving = true
+		snd.hit("start1")
 	else:
-		seat_k -= dt / 1.1
-		me.board(drv, clampf(seat_k, 0.0, 1.0), seat_at, seat_h)
-		if seat_k <= 0.0:
-			me.off_board()
-			me.global_position = seat_at
-			me.yaw = seat_h
-			me.rotation = Vector3(0, seat_h, 0)
-			me.last = Vector3.INF
-			mode = "walk"
-			pad.driving = false
-			pad.queue_redraw()
-			Cars.door(car.model, Cars.door_name(car.model, true), 0.0)
-			snd.hit("door_close")
-			car = null
+		me.rotation = Vector3(0, me.yaw, 0)
+		me.global_position.y = _gy(me.global_position)
+		mode = "walk"
+		pad.driving = false
+		car = null
+	pad.queue_redraw()
 
 
 func _physics_process(_dt: float) -> void:
@@ -451,7 +473,7 @@ func _camera(dt: float) -> void:
 	var want_side: float = 0.0
 	var h: float
 	var tilt: float = 0.0
-	if mode == "walk" or mode == "enter" and seat_k < 0.0:
+	if mode == "walk" or mode == "enter" and me.ride_on == "":
 		h = 1.46
 		at = me.global_position + Vector3(0, h, 0)
 		var r: float = smoothstep(3.5, 6.0, me.vel)
@@ -473,7 +495,7 @@ func _camera(dt: float) -> void:
 		want_f = 56.0 + 14.0 * k
 		if mode != "drive":
 			var fs: Vector3 = ct.basis.z
-			cy = lerp_angle(cy, atan2(fs.x, fs.z) - 0.62, 1.0 - exp(-dt * 3.2))
+			cy = lerp_angle(cy, atan2(fs.x, fs.z) - 0.75, 1.0 - exp(-dt * 3.2))
 			want_d -= 0.9
 		elif idle_look > 1.2:
 			# تتأخر ورا اللفة فتشوف جنب السيارة

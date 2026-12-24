@@ -74,6 +74,93 @@ var cl: Dictionary = {}
 var clip_on: bool = false
 var poff: float = 0.0
 var land_t: float = -1.0
+# الصعود والنزول من السيارة: الحركة المسجلة، ومكان يدة الباب
+var rides: Dictionary = {}
+var ride_on: String = ""
+var ride_k: float = 0.0
+var hand_w: float = 0.0
+var hand_at := Vector3.ZERO
+var ride_p := Vector3.ZERO
+var ride_y: float = 0.0
+
+
+func _walk_clip() -> String:
+	return "walk_m" if g == "m" else super._walk_clip()
+
+
+func Human_seat() -> Vector3:
+	return seat_off(g == "f")
+
+
+func ride_start(k: String) -> void:
+	ride_on = k
+	ride_k = 0.0
+	ride_p = global_position
+	ride_y = yaw
+	stop_t = -1.0
+	land_t = -1.0
+	vel = 0.0
+	lock = k
+	_play(k, 0.18 if k == "enter_m" else 0.0)
+	ap.seek(0.0, false)
+
+
+func ride_end() -> void:
+	ride_on = ""
+	lock = ""
+	hand_w = 0.0
+	scale = Vector3.ONE
+	last = Vector3.INF
+	yaw_v = 0.0
+	dip = 0.0
+	dip_v = 0.0
+
+
+# at: الحوض وهو كاعد بالكرسي، h: اتجاه السيارة، sc: حجم السايق، gy: الگاع
+func ride_step(dt: float, at: Vector3, h: float, sc: float, gy: float) -> float:
+	var d: Dictionary = rides[ride_on]
+	ride_k = minf(1.0, ride_k + dt / float(d["len"]))
+	var was: Dictionary = cl
+	var wk: float = ck
+	cl = d
+	ck = ride_k
+	var o := Vector3(_arr("hx"), 0, _arr("hz"))
+	var hy: float = _arr("hy")
+	var yw: float = _arr("yw")
+	cl = was
+	ck = wk
+	var into: bool = ride_on == "enter_m"
+	var b: float = smoothstep(float(d["sit"][0]), float(d["sit"][1]), ride_k)
+	if not into:
+		b = 1.0 - b
+	var hs2: float = float(d["hy"][-1 if into else 0])
+	var base: float = h - (PI / 2.0 if into else 0.0)
+	var p: Vector3 = at + Basis(Vector3.UP, base) * o
+	p.y = lerpf(gy + hy, at.y + hy - hs2, b)
+	var k: float = lerpf(1.0, sc, b)
+	var y: float = base + yw
+	p.y -= float(was["hip"]) * k
+	if into:
+		var m: float = smoothstep(0.0, 0.17, ride_k)
+		p = ride_p.lerp(p, m)
+		y = lerp_angle(ride_y, y, m)
+	yaw = wrapf(y, -PI, PI)
+	rotation = Vector3(0, yaw, 0)
+	scale = Vector3.ONE * k
+	global_position = p
+	state("stop")
+	foot_sh.visible = b < 0.3
+	return ride_k
+
+
+func ride_door() -> float:
+	var d: Dictionary = rides[ride_on]
+	return smoothstep(float(d["open"][0]), float(d["open"][1]), ride_k) * (1.0 - smoothstep(float(d["close"][0]), float(d["close"][1]), ride_k))
+
+
+func ride_hand() -> float:
+	var q: Array = rides[ride_on]["hand"]
+	return smoothstep(float(q[0]), float(q[1]), ride_k) * (1.0 - smoothstep(float(q[2]), float(q[3]), ride_k))
 
 
 func _extra() -> void:
@@ -87,6 +174,8 @@ func _extra() -> void:
 	cl = h["climb_m"]
 	pace["run_m"] = float(h["run_m"]["v"])
 	pace["jog_m"] = float(h["jog_m"]["v"])
+	pace["walk_m"] = float(h["walk_m"]["v"])
+	rides = {"enter_m": h["enter_m"], "exit_m": h["exit_m"]}
 	if not lib.has_animation("climb_m"):
 		for k in h:
 			var q: Dictionary = h[k]
@@ -468,6 +557,13 @@ func _climb_step(dt: float) -> void:
 # كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
 func _climb_pose() -> void:
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
+	if ride_on != "":
+		sk.rotation = Vector3.ZERO
+		if hand_w > 0.01:
+			var hp: Vector3 = global_transform.affine_inverse() * hand_at
+			_ik(ARM_L, hp, hp + Vector3(0.5, -0.8, -0.3), hand_w, false)
+			_grip(ARM_L, 0.7 * hand_w, 0.8 * hand_w, 0.3 * hand_w)
+		return
 	if mode == "climb" and clip_on:
 		sk.rotation = Vector3.ZERO
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, poff, 0))

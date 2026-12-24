@@ -47,6 +47,18 @@ put('climb_m',Q,np.zeros((len(Q),3)),T/SP,py=fl(y),pz=fl(z),up=fl(ss(.22,.62,t))
 Ql,Pl,ll,_=mclip('Falling_To_Landing',30,.24,1.0); Pd=np.zeros_like(Pl); Pd[:,1]=(Pl[:,1]-.97)*K; put('land_m',Ql,Pd,ll/1.15)
 Qr,Pr,lr,_=mclip('Running',30); s_=np.linspace(0,1,len(Pr))[:,None]; v=(Pr[-1,2]-Pr[0,2])/lr*K; Pd=(Pr-Pr[0]-(Pr[-1]-Pr[0])*s_)*K; Pd[:,1]=(Pr[:,1]-.97)*K; Pd[:,2]-=Pd[:,2].mean(); Pd[:,0]-=Pd[:,0].mean(); put('run_m',Qr,Pd,lr,True,v=round(float(v),2)); print('run v',v)
 Qj,Pj,lj,_=mclip('Standard_Run',30); s_=np.linspace(0,1,len(Pj))[:,None]; vj=(Pj[-1,2]-Pj[0,2])/lj*K; Pk=(Pj-Pj[0]-(Pj[-1]-Pj[0])*s_)*K; Pk[:,1]=(Pj[:,1]-.97)*K; Pk[:,2]-=Pk[:,2].mean(); Pk[:,0]-=Pk[:,0].mean(); put('jog_m',Qj,Pk,lj,True,v=round(float(vj),2)); print('jog v',vj)
+Qw,Pw,lw,_=mclip('Walking',30); s_=np.linspace(0,1,len(Pw))[:,None]; vw=(Pw[-1,2]-Pw[0,2])/lw*K; Pk=(Pw-Pw[0]-(Pw[-1]-Pw[0])*s_)*K; Pk[:,1]=(Pw[:,1]-1.0)*K; Pk[:,2]-=Pk[:,2].mean(); Pk[:,0]-=Pk[:,0].mean(); put('walk_m',Qw,Pk,lw,True,v=round(float(vw),2)); print('walk v',vw)
+def car(k,n,t0,t1,sp,end,sit,**ev):
+    # الحركة نسبة للكرسي: اللفة تطلع من الحوض وتنحط على الجسم كله، حتى يلزگ ويه الوگفة
+    Q,P,l,x=mclip(n,30,t0,t1); yw=np.unwrap(Ro.from_quat(Q[:,0]).as_euler('yxz')[:,0]); w=np.hanning(11)[1:-1]; w/=w.sum(); yw=np.convolve(np.pad(yw,4,mode='edge'),w,'valid')
+    if end: yw+=np.linspace(0,1,len(yw))*0
+    Q=Q.copy(); Q[:,0]=(Ro.from_euler('y',-yw[:,None])*Ro.from_quat(Q[:,0])).as_quat()
+    for i in range(1,len(Q)):
+        if Q[i,0]@Q[i-1,0]<0: Q[i,0]*=-1
+    i0=-1 if end else 0; D=(P-P[i0])*K; t=np.linspace(0,1,len(Q)); T=lambda v:round((v-t0)/(t1-t0),4)
+    put(k,Q,np.zeros((len(Q),3)),l/sp,hx=fl(D[:,0]),hy=fl(P[:,1]*K),hz=fl(D[:,2]),yw=fl(yw),sit=[T(v) for v in sit],**{a_:[T(v) for v in b_] for a_,b_ in ev.items()}); print(k,'start',D[0],'end',D[-1],'yaw',yw[0],yw[-1])
+car('enter_m','Entering_Car',.30,4.75,1.5,True,(2.5,3.35),open=(1.05,1.75),close=(3.5,4.15),hand=(.75,1.0,1.45,1.7))
+car('exit_m','Exiting_Car',.45,5.3,1.6,False,(1.9,2.7),open=(1.0,1.6),close=(3.55,4.05),hand=(9.,9.5,10.,11.))
 pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
 if len(sys.argv)>1:
     ims=[]; a['T']=a['T'].convert('RGBA')
