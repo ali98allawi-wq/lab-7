@@ -78,6 +78,8 @@ var last: Vector3 = Vector3.INF
 var acc: float = 0.0
 var lod_t: float = 0.0
 var gap: float = 0.0
+# أقل وقت بين حركتين، للناس الهواية بمكان واحد
+var ease: float = 0.0
 var tm: float = 0.0
 # وزن حركة اليدين فوق الحركة الأساسية: [يسار، يمين]
 var hw: Array = [0.0, 0.0]
@@ -223,7 +225,7 @@ static func bones_of(pk: String) -> Array:
 # نقسم نقاط الكف على الأصابع مرة وحدة لكل مجسم قريب
 static func _fingers(pk: String, key: String, a: Array) -> PackedInt32Array:
 	if hands.has(key):
-		return hands[key]
+		return hands[key].duplicate()
 	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 	var bi: PackedInt32Array = a[Mesh.ARRAY_BONES]
 	var bw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
@@ -271,7 +273,7 @@ static func _fingers(pk: String, key: String, a: Array) -> PackedInt32Array:
 				for j in range(n * 4, n * 4 + 4):
 					if bi[j] == hb:
 						bi[j] = to
-	hands[key] = bi
+	hands[key] = bi.duplicate()
 	return bi
 
 
@@ -575,6 +577,7 @@ func _process(dt: float) -> void:
 		var cam: Camera3D = get_viewport().get_camera_3d()
 		var d: float = cam.global_position.distance_to(global_position) if cam != null else 5.0
 		gap = 0.0 if d < 20.0 else (0.045 if d < 45.0 else 0.11)
+		gap = maxf(gap, ease)
 		if fixed_lod < 0:
 			var k: int = 0 if d < 7.0 else (1 if d < 26.0 else 2)
 			_set_lod(clampi(k + bias, 0, 2))
@@ -883,7 +886,7 @@ func _cig() -> void:
 
 # الموبايل بإيده بحركة التصفح والمكالمة
 func _phone() -> void:
-	var on: bool = want == "dance" and (dance == 6 or dance == 12) and pw > 0.4
+	var on: bool = want == "dance" and (dance == 6 or dance == 12 or dance == 14) and pw > 0.4
 	if not on:
 		if mob != null:
 			mob.queue_free()
@@ -1178,6 +1181,12 @@ func _idle_pose(w: float) -> void:
 			tilt = -0.10
 			turn_h = 0.25 * sin(t * 0.7)
 			nod = 0.06 + 0.05 * sin(t * 1.9)
+		14:
+			# يصور: الموبايل مرفوع گدام عيونه
+			wr = 1.0
+			pr = Vector3(-0.6, -1.0, -0.2)
+			turn_h = 0.10 * sin(t * 0.6)
+			_grip(ARM_R, 0.05, 1.05, 1.15 if av == "" else 0.7)
 		13:
 			var c: float = fposmod(t, 7.0)
 			turn_h = 0.75 * smoothstep(0.3, 1.1, c) * (1.0 - smoothstep(2.4, 3.2, c)) - 0.75 * smoothstep(3.4, 4.2, c) * (1.0 - smoothstep(5.6, 6.5, c))
@@ -1200,12 +1209,18 @@ func _idle_pose(w: float) -> void:
 		hf = bs * Vector3(-0.05, 0.80, 0.62)
 		hf = (hf - eye * hf.dot(eye)).normalized()
 		r = (at - hf * 0.082 * hs - eye * 0.040 * hs) / s
+	elif dance == 14:
+		at = Vector3(-0.015, 1.57, 0.42) * s
+		up = Vector3(0, 0.985, 0.171)
+		eye = Vector3(0, 0.171, -0.985)
+		hf = (hf - eye * hf.dot(eye)).normalized()
+		r = (at - hf * 0.092 * hs - eye * 0.040 * hs) / s
 	if wl > 0.01:
 		_ik(ARM_L, l * s, l * s + pl, wl * w, false)
 	if wr > 0.01:
 		_ik(ARM_R, r * s, r * s + pr, wr * w, false)
 	match dance:
-		6, 12:
+		6, 12, 14:
 			_palm(ARM_R, hf, eye, w)
 			# مكان الموبايل بالنسبة للكف
 			var hy: Vector3 = -(eye - hf * eye.dot(hf)).normalized()

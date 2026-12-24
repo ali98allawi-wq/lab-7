@@ -26,6 +26,7 @@ var foot_l: Label
 
 
 func _ready() -> void:
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if full:
 		foot = Panel.new()

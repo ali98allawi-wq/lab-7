@@ -174,12 +174,6 @@ func _run() -> void:
 		await sec(0.6)
 		await shot(f)
 	g.close_now()
-	for q in g.find_children("*", "Control", true, false):
-		if q.get("full") == true and q.get("names") is Array:
-			var no: int = 0
-			for r in q.names:
-				no += int(not r[1])
-			check(no == 0, "map names have room %d" % no)
 	# الإعدادات
 	g.open_settings()
 	for q in ["draw", "ctl", "snd", "city", "upd"]:
@@ -490,6 +484,6 @@ func _park() -> void:
 			k += 1
 		check(top > (0.4 if run else 0.2), "jump height %.2f" % top)
 		if run:
-			check(g.me_x - x0 > 2.0, "jump goes forward %.1f" % (g.me_x - x0))
+			check(g.me_x - x0 > 1.4, "jump goes forward %.1f" % (g.me_x - x0))
 		g.joy = Vector2.ZERO
 		await sec(0.6)

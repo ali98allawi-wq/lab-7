@@ -17,6 +17,9 @@ var game: Variant = null
 var songs: Array = []
 var cur: int = -1
 var on: bool = false
+# الأغنية طالعة من سماعات دي جي الجامع مو من سيارتي
+var dj: bool = false
+const DJ_REACH := 75.0
 var share: bool = true
 var hear: bool = true
 # مستوى مسجل السيارة، من عُشر إلى عشرة
@@ -233,6 +236,7 @@ func play(i: int, at: float = 0.0) -> void:
 		return
 	cur = i
 	on = true
+	dj = game.feast != null and (not game.feast.near().is_empty() or (dj and not game.in_car))
 	game.radio_on = false
 	me.volume_db = -60.0
 	me.play(at)
@@ -248,6 +252,7 @@ func _load(p: Player, path: String, x: String) -> bool:
 
 func stop() -> void:
 	on = false
+	dj = false
 	me.stop()
 	tell()
 
@@ -306,6 +311,22 @@ func _vol(at: Vector2, v: float) -> float:
 	return pow(a, 1.4) * v * 0.55 * (0.5 if game.in_car or game.shops.inside else 1.0)
 
 
+# سماعات الجامع: تنسمع من بعيد
+func _dj_vol() -> float:
+	var d: float = game.feast.dj_at().distance_to(game.pos2())
+	return pow(clampf(1.0 - (d - 6.0) / DJ_REACH, 0.0, 1.0), 1.5) * 0.9 * (0.5 if game.in_car or game.shops.inside else 1.0)
+
+
+# أحد مشغل أغنية بالدي جي؟
+func dj_on() -> bool:
+	if on and dj:
+		return true
+	for id in game.net.players:
+		if bool(game.net.players[id].get("song", {}).get("dj", false)):
+			return true
+	return false
+
+
 # صوت سيارتي: جوّه كامل، برّه مكتوم ومن مكانها، والبايسكل ما بيه مسجل
 func from_car() -> float:
 	if str(game.my_car()["k"]) == "bike":
@@ -325,10 +346,10 @@ func _process(dt: float) -> void:
 	var two: bool = game.Cars.TWO.has(str(game.my_car()["k"]))
 	open_k = move_toward(open_k, 1.0 if game.in_car or two else (0.45 if game.door_k > 0.0 else 0.0), dt * 3.0)
 	game.sounds.muffle(open_k)
-	me.set_dull(open_k < 0.5, "car")
+	me.set_dull(open_k < 0.5 and not dj, "music" if dj else "car")
 	if on:
 		# الموسيقى من السيارة نفسها: نازل منها يسمعها تخفت كل ما يبعد
-		_loud(me, from_car() if play_on else 0.0, dt)
+		_loud(me, (_dj_vol() if dj else from_car()) if play_on else 0.0, dt)
 	for id in game.net.players:
 		var q: Dictionary = game.net.players[id]
 		if q.has("song") and is_instance_valid(q.get("mp")):
@@ -336,6 +357,10 @@ func _process(dt: float) -> void:
 			var with: bool = game.buddy.st == "sit" and game.buddy.drv == id
 			var fv: float = float(q["song"].get("v", 0.7))
 			var kd: String = str(q.get("kind", ""))
+			if bool(q["song"].get("dj", false)):
+				q["mp"].set_dull(false, "music")
+				_loud(q["mp"], _dj_vol() if hear and play_on else 0.0, dt)
+				continue
 			q["mp"].set_dull(not with and not game.Cars.TWO.has(kd), "cars" if not with and not game.Cars.TWO.has(kd) else "music")
 			_loud(q["mp"], (fv if with else _vol(game.net.car_at(id), fv)) if hear and play_on and kd != "bike" else 0.0, dt)
 	if not game.net.online():
@@ -363,7 +388,7 @@ func tell(to: int = 0) -> void:
 		return
 	var d: Dictionary = {"on": false}
 	if on and share and cur >= 0 and int(songs[cur]["z"]) <= MAX_SHARE:
-		d = {"on": true, "id": songs[cur]["id"], "x": songs[cur]["x"], "n": songs[cur]["n"], "z": songs[cur]["z"], "at": me.get_playback_position(), "v": lvl}
+		d = {"on": true, "id": songs[cur]["id"], "x": songs[cur]["x"], "n": songs[cur]["n"], "z": songs[cur]["z"], "at": me.get_playback_position(), "v": lvl, "dj": dj}
 	elif share and game.radio_on:
 		d = {"on": true, "id": "radio", "v": lvl, "st": game.radio_st}
 	if to > 0:
@@ -406,11 +431,12 @@ func _song(d: Dictionary) -> void:
 	var was: Dictionary = q.get("song", {})
 	if was.get("id", "") == sid:
 		was["v"] = v
+		was["dj"] = bool(d.get("dj", false))
 	if was.get("id", "") == sid and is_instance_valid(q.get("mp")) and q["mp"].playing:
 		if absf(q["mp"].get_playback_position() - at) > 1.5:
 			q["mp"].seek(at)
 		return
-	q["song"] = {"id": sid, "x": x, "n": str(d.get("n", "")).substr(0, 40), "at": at, "ms": Time.get_ticks_msec(), "v": v}
+	q["song"] = {"id": sid, "x": x, "n": str(d.get("n", "")).substr(0, 40), "at": at, "ms": Time.get_ticks_msec(), "v": v, "dj": bool(d.get("dj", false))}
 	if FileAccess.file_exists("%s/%s.%s" % [NET, sid, x]):
 		_hear(q)
 	elif not inbox.has(sid):
@@ -498,7 +524,9 @@ func gone(id: int, q: Dictionary) -> void:
 # ============ النافذة ============
 
 func open() -> void:
-	var box: VBoxContainer = game._open("الموسيقى", true, game.close_now)
+	# يم دي جي الجامع: نفس قائمة أغاني الموبايل بس الصوت من السماعات
+	var stage: bool = game.feast != null and not game.feast.near().is_empty()
+	var box: VBoxContainer = game._open("دي جي الجامع" if stage else "الموسيقى", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	if note != "":
 		game._label(pg, note, 21, game.GOLD)
@@ -515,7 +543,7 @@ func open() -> void:
 		game._button(r, "التالية", Color.WHITE, func() -> void:
 			next(1)
 			open())
-	if has():
+	if has() and not stage:
 		var vr: HBoxContainer = game._hbox(pg)
 		game._button(vr, "أنصي", Color.WHITE, func() -> void:
 			louder(-0.1)
@@ -525,7 +553,7 @@ func open() -> void:
 			louder(0.1)
 			open())
 	var fr: GridContainer = game._grid(pg, 7)
-	for i in game.sounds.FM.size():
+	for i in (0 if stage else game.sounds.FM.size()):
 		var k: int = i
 		var lit: bool = game.radio_on and not on and game.radio_st == i
 		var b: Button = game._button(fr, "", Color.WHITE, func() -> void:

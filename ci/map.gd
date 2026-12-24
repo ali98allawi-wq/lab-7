@@ -27,11 +27,11 @@ func _run() -> void:
 	g.set_physics_process(false)
 	g.env.fog_enabled = false
 	g.env.ambient_light_energy = 0.62
-	var keep: Array = [g.city.root, g.sun, g.sv]
 	for n in g.city.detail_nodes + g.city.cell_nodes:
 		n.visibility_range_end = 0.0
+	g.sky.visible = false
 	for n in g.get_children():
-		if n is Node3D and not keep.has(n) and n != g.city.root.get_parent():
+		if n.get_class() == "Node3D" and n != g.feast:
 			n.visible = false
 	g.sun.shadow_enabled = true
 	g.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL

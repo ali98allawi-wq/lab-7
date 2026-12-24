@@ -18,6 +18,25 @@ const ITEMS := [
 ]
 
 var game: Variant = null
+
+
+# القسم داخل الجنطة
+static func group(id: String) -> String:
+	return "heal" if id == "band" else ("car" if id == "tools" or id == "can" else "eat")
+
+
+func near_car() -> bool:
+	return game.in_car or (not game.garage.is_empty() and game.pos2().distance_to(Vector2(game.car_x, game.car_z)) < 7.0)
+
+
+# استخدام أي غرض، والدبة من ضمنها
+func put(id: String) -> void:
+	if id == "can":
+		pour()
+	else:
+		use(id)
+
+
 var has: bool = false
 var cans: int = 0
 
@@ -74,7 +93,7 @@ func use(id: String) -> void:
 	var q: Dictionary = item(id)
 	if id == "tools":
 		var c: Dictionary = game.my_car()
-		if not game.in_car and game.pos2().distance_to(Vector2(game.car_x, game.car_z)) > 7.0:
+		if not near_car():
 			game.toast("قرّب من سيارتك حتى تصلحها")
 			return
 		if float(c["b"]) > 0.95 and float(c["e"]) > 0.95:
@@ -103,13 +122,22 @@ func can_button() -> bool:
 
 
 func pour() -> void:
-	if not can_button():
+	if cans <= 0:
+		return
+	var c: Dictionary = game.my_car()
+	if c["k"] == "bike":
+		game.toast("البايسكل ما يحتاج بانزين")
+		return
+	if not near_car():
+		game.toast("قرّب من سيارتك حتى تعبّيها")
+		return
+	if float(c["f"]) > 1.0 - CAN_K:
+		game.toast("الخزان بعده مليان")
 		return
 	cans -= 1
-	var c: Dictionary = game.my_car()
-	c["f"] = CAN_K
-	game.sounds.hit("pour")
-	game.toast("تعبّى البانزين، يكفيك تقريباً %d كم. بقى عندك %d دبة" % [roundi(CAN_K * (90.0 if game.Cars.TWO.has(c["k"]) else 75.0)), cans])
+	c["f"] = float(c["f"]) + CAN_K
+	game.sounds.hit("click")
+	game.toast("تعبّى البانزين، يزيدك تقريباً %d كم. بقى عندك %d دبة" % [roundi(CAN_K * (90.0 if game.Cars.TWO.has(c["k"]) else 75.0)), cans])
 
 
 func save() -> Dictionary:

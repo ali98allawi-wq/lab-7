@@ -36,6 +36,8 @@ const Front = preload("res://front.gd")
 const Maker = preload("res://maker.gd")
 const Thumb = preload("res://thumb.gd")
 const Kit = preload("res://kit.gd")
+const Feast = preload("res://feast.gd")
+const JoyPad = preload("res://joypad.gd")
 const Life = preload("res://life.gd")
 const Tasks = preload("res://tasks.gd")
 const Panels = preload("res://panel.gd")
@@ -176,7 +178,7 @@ var km: float = 0.0
 
 # إعدادات التحكم
 var made: bool = false
-var joy_float: bool = false
+var joy_float: bool = true
 var joy_size: float = 1.0
 var radio_on: bool = false
 var radio_st: int = 0
@@ -307,8 +309,8 @@ var toast_lbl: Label
 var toast_t: float = 0.0
 var load_box: ColorRect
 var load_art: Splash
-var stick: Panel
-var knob: Panel
+var stick: Control
+var knob: Control
 var b_gas: IconPad
 var b_brake: IconPad
 var b_horn: IconPad
@@ -350,7 +352,7 @@ var b_copy: IconPad
 var dance_with: int = 0
 const DANCES := [["هوسة", "hosa"], ["هز الچتف", "shake"], ["نزول للگاع", "bow"], ["چوبي", "chobi"], ["يدخن مهموم", "cig"], ["گعدة حزينة", "sad"]]
 # أيقونة زر المكان حسب الي نسويه
-const ACT_ICON := {"fuel": "pump", "hint": "getout", "hotel": "bed", "hotel_bed": "bed", "hotel_up": "up", "hotel_down": "down", "hotel_phone": "phone", "hotel_wake": "stand", "lot": "tag", "skip": "skip", "stand": "stand", "tow_call": "truck", "wash_go": "hose", "wash_tide": "hose", "wash_water": "hose", "garage": "car", "auction": "gavel", "show": "car", "fix": "wrench", "paint": "paint", "tune": "tune", "food": "food", "market": "bag", "clothes": "shirt", "deal_see": "car", "deal_on": "tag", "deal_off": "cross", "clinic_heal": "band", "clinic_new": "face", "boat": "boat", "boat_with": "boat", "cab_in": "taxi", "ride_skip": "skip", "ride_out": "skip", "ride_go": "boat"}
+const ACT_ICON := {"fuel": "pump", "hint": "getout", "hotel": "bed", "hotel_bed": "bed", "hotel_up": "up", "hotel_down": "down", "hotel_phone": "phone", "hotel_wake": "stand", "lot": "tag", "skip": "skip", "stand": "stand", "tow_call": "truck", "wash_go": "hose", "wash_tide": "hose", "wash_water": "hose", "garage": "car", "auction": "gavel", "show": "car", "fix": "wrench", "paint": "paint", "tune": "tune", "food": "food", "market": "bag", "clothes": "shirt", "deal_see": "car", "deal_on": "tag", "deal_off": "cross", "clinic_heal": "band", "clinic_new": "face", "boat": "boat", "boat_with": "boat", "cab_in": "taxi", "dj": "dj", "ride_skip": "skip", "ride_out": "skip", "ride_go": "boat"}
 const TURN := 2.1
 var bubbles: Bubble
 var me_v: float = 0.0
@@ -421,6 +423,7 @@ var gfx_busy: bool = false
 var gfx_t: float = 0.0
 var gfx_note: String = ""
 var near_act: Dictionary = {}
+var feast: Feast
 var world_nm: String = ""
 var upd_lbl: Label
 var upd_row: HBoxContainer
@@ -519,6 +522,10 @@ func _build() -> void:
 	city.finish()
 	sounds.setup()
 	await get_tree().process_frame
+	feast = Feast.new()
+	feast.game = self
+	add_child(feast)
+	feast.setup()
 	map_tex = city.map_image()
 	nav = Nav.new(city)
 	menus = Menus.new()
@@ -1009,8 +1016,16 @@ func _make_ui() -> void:
 	dial.game = self
 	dial.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(dial)
-	stick = _pad("", Color(deep, 0.34), Vector2(200, 200), 100, 20)
-	knob = _pad("", Color.WHITE, Vector2(84, 84), 42, 20)
+	for i in 2:
+		var jp: Control = JoyPad.new()
+		jp.ball = i == 1
+		jp.size = Vector2(84, 84) if i == 1 else Vector2(200, 200)
+		jp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ui.add_child(jp)
+		if i == 0:
+			stick = jp
+		else:
+			knob = jp
 	b_gas = _icon("gas", Vector2(136, 136))
 	b_brake = _icon("brake", Vector2(104, 104))
 	b_side = _icon("side", Vector2(72, 72))
@@ -1034,7 +1049,7 @@ func _make_ui() -> void:
 	b_enter = _ctx("door", Color("d9860a"), 72.0, false)
 	b_place = _ctx("bag", Color("e8432e"), 92.0, true)
 	b_tow = _ctx("tie", Color("0c8f92"), 76.0, false)
-	b_lock = _icon("run", Vector2(76, 76))
+	b_lock = _icon("runner", Vector2(76, 76))
 	b_wheel = _icon("wheel", Vector2(236, 236))
 	b_wheel.pivot_offset = Vector2(118, 118)
 	for q in ["left", "right", "lift", "stand"]:
@@ -1297,7 +1312,9 @@ func _knob() -> void:
 	knob.scale = k
 	stick.position = stick_c - Vector2(100, 100) * joy_size
 	knob.position = stick_c + (joy * 70.0 - Vector2(42, 42)) * joy_size
-	var a: float = 0.4 if (joy_float and stick_id < 0) else 1.0
+	# العصا مخفية لحد ما تنلمس
+	var a: float = 0.0 if (joy_float and stick_id < 0) else 1.0
+	knob.set_hot(stick_id >= 0 and joy_run())
 	stick.modulate.a = a
 	knob.modulate.a = a
 	b_lock.scale = k
@@ -1306,6 +1323,11 @@ func _knob() -> void:
 		b_lock.lit = run_lock or lock_near
 		b_lock.queue_redraw()
 	_lock_show()
+
+
+# مسحوبة لفوگ كلها: يركض
+func joy_run() -> bool:
+	return joy.y < -0.78 and _can_lock()
 
 
 # عصا للماشي، ستيرن للسيارة، وأسهم للماطور والبايسكل
@@ -1422,7 +1444,7 @@ func _follow_dance(dt: float) -> void:
 
 func _lock_show() -> void:
 	_ctl_show()
-	b_lock.visible = mode == "play" and dialog == null and (run_lock or (stick_id >= 0 and _can_lock()))
+	b_lock.visible = mode == "play" and dialog == null and (run_lock or (stick_id >= 0 and joy_run()))
 
 
 # الركض التلقائي للماشي بس
@@ -1434,6 +1456,7 @@ func _unlock() -> void:
 	run_lock = false
 	lock_near = false
 	joy = Vector2.ZERO
+	_stick_home()
 	_knob()
 
 
@@ -2159,7 +2182,8 @@ func _input(event: InputEvent) -> void:
 				run_lock = lock_near and _can_lock()
 				lock_near = false
 				joy = Vector2(0, -1) if run_lock else Vector2.ZERO
-				_stick_home()
+				if not run_lock:
+					_stick_home()
 				_knob()
 			if i == wheel_id:
 				wheel_id = -1
@@ -2353,6 +2377,8 @@ func _enter_place() -> void:
 			menus.open_market()
 		"clothes":
 			maker.open("shop")
+		"dj":
+			music.open()
 		"clinic_heal":
 			menus.open_clinic()
 		"clinic_new":
@@ -3686,6 +3712,9 @@ func _people_near() -> Array:
 	for n in l:
 		if is_instance_valid(n["g"]) and n["g"].visible:
 			out.append([n["x"], n["z"], 1.0, 0])
+	if feast != null:
+		for f in feast.walkers():
+			out.append([f["x"], f["z"], 1.0, 0])
 	return out
 
 
@@ -4074,6 +4103,8 @@ func _slow() -> void:
 		near_act = jobs.near()
 	elif not deal.near().is_empty():
 		near_act = deal.near()
+	elif feast != null and not feast.near().is_empty():
+		near_act = feast.near()
 	elif not near_place.is_empty() and (in_car or Vector2(car_x - near_place["x"], car_z - near_place["z"]).length() < 12.0):
 		near_act = {"act": "fuel", "t": "عبّي بانزين"}
 	elif not buddy.rescue().is_empty():
@@ -4219,7 +4250,7 @@ func _save() -> void:
 
 
 func _save_settings() -> void:
-	Store.write(Store.SET, {"pid": pid, "made": made, "last": last_slot, "q": quality, "aq": auto_q, "gfx2": gfx_safe if (gfx_ok and gfx_seen == 3) else 0, "pads": pad_cfg, "pall": pad_all, "jf": joy_float, "js": joy_size, "fps": show_fps, "vol": sounds.vol, "opt": {"gfx": gfx, "names": names_on, "red": red_on, "arr": arrows_on, "vib": vibrate, "steer": steer_kind, "sx": sens.x, "sy": sens.y, "ra": radio_auto, "rs": radio_st, "mute": chat_off}, "who": {"name": pname, "g": gender, "skin": skin, "wear": wear, "face": face, "owned": owned, "age": age, "idle": idle_i}, "fresh": fresh})
+	Store.write(Store.SET, {"pid": pid, "made": made, "last": last_slot, "q": quality, "aq": auto_q, "gfx2": gfx_safe if (gfx_ok and gfx_seen == 3) else 0, "pads": pad_cfg, "pall": pad_all, "jf2": joy_float, "js": joy_size, "fps": show_fps, "vol": sounds.vol, "opt": {"gfx": gfx, "names": names_on, "red": red_on, "arr": arrows_on, "vib": vibrate, "steer": steer_kind, "sx": sens.x, "sy": sens.y, "ra": radio_auto, "rs": radio_st, "mute": chat_off}, "who": {"name": pname, "g": gender, "skin": skin, "wear": wear, "face": face, "owned": owned, "age": age, "idle": idle_i}, "fresh": fresh})
 
 
 # حالة آخر لعب، حتى تظهر آخر سيارة بالقائمة
@@ -4334,7 +4365,7 @@ func _load_settings() -> void:
 		for k in pd:
 			if pads.has(k) and pd[k] is Dictionary:
 				pad_cfg[k] = {"s": clampf(float(pd[k].get("s", 1.0)), 0.5, 2.0), "x": float(pd[k].get("x", 0.0)), "y": float(pd[k].get("y", 0.0))}
-	joy_float = bool(d.get("jf", false))
+	joy_float = bool(d.get("jf2", true))
 	joy_size = clampf(float(d.get("js", 1.0)), 0.7, 1.6)
 	show_fps = bool(d.get("fps", true))
 	var vd: Dictionary = d.get("vol", {})

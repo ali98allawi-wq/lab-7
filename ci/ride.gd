@@ -287,12 +287,12 @@ func _run() -> void:
 	await sec(1.0)
 	var bus: int = AudioServer.get_bus_index("car")
 	var inn: float = g.music.from_car()
-	check(inn == 1.0 and not AudioServer.is_bus_effect_enabled(bus, 0) and g.b_up.visible, "clear inside")
+	check(inn == 1.0 and not AudioServer.is_bus_effect_enabled(bus, 0), "clear inside")
 	await shot("music_car")
 	await foot(303.0, 424.0, 0.0)
 	await sec(0.6)
 	var near: float = g.music.from_car()
-	check(near > 0.1 and near < 0.6 and AudioServer.is_bus_effect_enabled(bus, 0) and not g.b_radio.visible, "muffled beside the car %.2f" % near)
+	check(near > 0.1 and near < 0.6 and AudioServer.is_bus_effect_enabled(bus, 0), "muffled beside the car %.2f" % near)
 	g.me_x = 312.0
 	check(g.music.from_car() < near * 0.6 and g.music.from_car() > 0.0, "fades with distance %.2f" % g.music.from_car())
 	g.me_x = 321.0

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: a
         run: |
-          W=$(cat ci/want.txt 2>/dev/null || echo all); [ "$W" = all ] && W="studio art flow look people ride duo smoke touch net net2 net3 net4 update perf coop boot"
+          W=$(cat ci/want.txt 2>/dev/null || echo all); [ "$W" = all ] && W="studio art flow look feast people ride duo smoke touch net net2 net3 net4 update perf coop boot"
           echo "k=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$W")" >> $GITHUB_OUTPUT
   t:
     needs: pick
@@ -51,6 +51,7 @@ jobs:
           case "${{ matrix.k }}" in
             studio) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/studio.gd > studio.log 2>&1 || true;;
             look) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/look.gd > look.log 2>&1 || true;;
+            feast) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/feast.gd > feast.log 2>&1 || true;;
             map) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/map.gd > map.log 2>&1 || true;;
             art) timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/art.gd > art.log 2>&1 || true;;
             flow) timeout 1500 xvfb-run -a -s "-screen 0 1280x720x24" $G --resolution 1280x720 -s ci/flow.gd > flow.log 2>&1 || true;;

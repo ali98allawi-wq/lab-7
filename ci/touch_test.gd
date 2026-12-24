@@ -41,6 +41,21 @@ func find_btn(q: Node, t: String) -> Button:
 	return null
 
 
+func ring() -> Control:
+	if g.dialog == null:
+		return null
+	for c in g.dialog.get_children():
+		if c.has_method("setup") and c.get("items") is Array:
+			return c
+	return null
+
+
+func fresh_ring() -> void:
+	if ring() == null:
+		await touch(g.b_dots.get_global_rect().get_center())
+		await sec(0.6)
+
+
 func touch(p: Vector2, move: Vector2 = Vector2.ZERO, hold: float = 0.0) -> void:
 	for down in [true, false]:
 		if not down:
@@ -164,24 +179,32 @@ func _run() -> void:
 	await shot("chat")
 	await tap("شلونكم")
 	check(g.dialog == null and g.chat_list.size() > 0, "chat sent")
-	check(not g.b_radio.visible, "no music icon on foot")
+	# دائرة النقاط بالسيارة: المفتاح واللايت والراديو
 	g.in_car = true
 	await sec(1.6)
-	check(g.b_radio.visible and not g.b_up.visible, "music icon in my car")
-	g.radio_on = true
-	await sec(1.6)
-	var l0: float = g.music.lvl
-	await touch(g.b_up.get_global_rect().get_center())
-	await touch(g.b_up.get_global_rect().get_center())
-	check(g.music.lvl > l0 + 0.15, "louder by touch %.1f" % g.music.lvl)
-	await touch(g.b_down.get_global_rect().get_center())
-	check(absf(g.music.lvl - l0 - 0.1) < 0.02, "quieter by touch %.1f" % g.music.lvl)
-	await shot("music_car")
-	g.radio_on = false
-	await touch(g.b_radio.get_global_rect().get_center())
+	await touch(g.b_dots.get_global_rect().get_center())
 	await sec(0.6)
-	check(find_btn(g.ui, "ضيف أغاني") != null, "music by touch")
-	await tap("رجوع")
+	var rg: Control = ring()
+	check(rg != null and rg.items.size() == 5, "five things in the car circle")
+	await shot("ring_car")
+	await touch(rg.pads[2].get_global_rect().get_center())
+	await sec(0.4)
+	check(g.eng_off, "key stops the engine")
+	await shot("ring_off")
+	await fresh_ring()
+	await touch(ring().pads[2].get_global_rect().get_center())
+	await sec(0.4)
+	check(not g.eng_off, "key starts the engine")
+	await fresh_ring()
+	await touch(ring().pads[4].get_global_rect().get_center())
+	await sec(0.6)
+	check(ring() != null and ring().mode == "radio" and ring().items.size() == 7, "seven stations")
+	await touch(ring().pads[3].get_global_rect().get_center())
+	await sec(0.8)
+	check(g.radio_on and g.radio_st == 3 and g.sounds.loops["radio"].stream != null, "station 4 plays")
+	await shot("ring_radio")
+	g.radio_on = false
+	g.close_now()
 	g.in_car = false
 	await sec(1.2)
 	await touch(g.b_menu.get_global_rect().get_center())

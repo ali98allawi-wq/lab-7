@@ -651,7 +651,34 @@ func _mosque(o: Buf, i: int, j: int, palms: Array) -> void:
 		add_col(i, j, cx + s - 2, z0 + 86, cx + s + 2, z0 + 90)
 	add_col(i, j, cx - 28, z0 + 35, cx + 28, z0 + 85)
 	for q in 8:
-		palms.append(_palm_t(i * C + 22 + q * 13.5, z0 + 114, 7))
+		palms.append(_palm_t(i * C + 22 + q * 13.5, z0 + 118, 7))
+	o.cyl(cx, 32, z0 + 60, 0.35, 0.05, 3.4, 6, "e8b93c")
+	# البوابة: طاق تركوازي وباب خشب، وشبابيك بأقواس
+	var fz: float = z0 + 85.0
+	o.box(cx, 0, fz + 0.5, 14, 13, 1.6, "f5ead4")
+	o.box(cx, 13, fz + 0.5, 14.6, 0.6, 2, "12a6a4")
+	for a in [[10.6, 11.2, 1.33, "0c7f86"], [9.4, 10.4, 1.36, "1b9fae"], [7.6, 9.0, 1.40, "f7efdc"], [5.2, 7.2, 1.44, "6a4326"]]:
+		_arch(o, cx, 0.0, fz + float(a[2]), a[0], a[1], Color(a[3]), Buf.PLAIN)
+	o.box(cx, 0, fz + 1.46, 0.1, 6.8, 0.05, "3e2614")
+	o.box(cx, 0, fz + 3.0, 14, 0.20, 3, "e2d6bd")
+	add_col(i, j, cx - 7, fz - 1.0, cx + 7, fz + 1.5)
+	for s in [-1.0, 1.0]:
+		for x in [9.6, 25.4]:
+			_arch(o, cx + s * x, 3.0, fz + 0.05, 3.0, 5.7, Color("12a6a4"), Buf.PLAIN)
+			_arch(o, cx + s * x, 3.2, fz + 0.08, 2.4, 5.2, Color("ffe6ae"), Buf.GLOW)
+
+
+# طاق بقمة مدورة على وجه الحايط
+func _arch(o: Buf, x: float, y: float, z: float, w: float, h: float, col: Color, uv: Vector2) -> void:
+	var r: float = w / 2.0
+	var s: float = h - r * 1.25
+	var p: Array = [Vector3(x - r, y, z), Vector3(x + r, y, z), Vector3(x + r, y + s, z)]
+	for i in range(1, 10):
+		var a: float = PI * i / 10.0
+		p.append(Vector3(x + r * cos(a), y + s + r * 1.25 * pow(sin(a), 0.8), z))
+	p.append(Vector3(x - r, y + s, z))
+	for i in range(1, p.size() - 1):
+		o.tri(p[0], p[i], p[i + 1], col, uv, uv, uv)
 
 
 func _blocks(o: Buf, i: int, j: int, palms: Array) -> void:

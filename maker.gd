@@ -24,6 +24,8 @@ var pre: int = 0
 var move: int = 0
 var age: int = 22
 var pick: String = ""
+# الجنطة ضمن الي اختاره
+var want_bag: bool = false
 var sc: ScrollContainer
 var sy: int = 0
 var was: Dictionary = {}
@@ -39,6 +41,7 @@ func open(k: String, cb: Callable = Callable()) -> void:
 	tab = "look" if k != "shop" else "shirt"
 	sy = 0
 	pick = ""
+	want_bag = false
 	g = game.gender
 	skin = game.skin
 	face = game.face.duplicate()
@@ -130,6 +133,10 @@ func show() -> void:
 		foc.merge({"d": 2.35, "h": 1.62, "look": 1.3}, true)
 	elif tab == "cover" or tab == "glass":
 		foc.merge({"d": 1.7, "h": 1.65, "look": 1.5}, true)
+	if kind != "first":
+		# وجهه للشاشة مو للبايع
+		foc["face"] = 0.0
+		foc["yaw"] = 0.12
 	var tt: String = {"first": "سوّي شخصيتك", "buy": "شخصية جديدة", "shop": "محل الملابس"}[kind]
 	var box: VBoxContainer = game._open(tt, true, close, foc)
 	game.menus.over = look()
@@ -145,8 +152,6 @@ func show() -> void:
 			tab = id
 			sy = 0
 			pick = ""
-			if kind == "shop":
-				wear = game.wear.duplicate()
 			_dress()
 			show())
 		b.custom_minimum_size.y = 52
@@ -338,22 +343,44 @@ func _mine(c: String, q: Array) -> bool:
 	return int(q[q.size() - 1]) == 0 or game.owned.has(c + ":" + str(q[0]))
 
 
+# القطع الي اختارها وتختلف عن لبسه: [القسم، القطعة]
+func _picked() -> Array:
+	var l: Array = []
+	for c in ["shirt", "pants", "cover", "glass"]:
+		if str(wear.get(c, "")) != str(game.wear.get(c, "")):
+			l.append([c, People.find(_list(c), str(wear[c]))])
+	return l
+
+
+# مجموع الي ما عنده
+func total() -> int:
+	var t: int = game.kit.PRICE if want_bag and not game.kit.has else 0
+	for q in _picked():
+		if not _mine(q[0], q[1]):
+			t += int(q[1][q[1].size() - 1])
+	return t
+
+
 func _page_shop(pg: VBoxContainer) -> void:
 	var gr: GridContainer = _tiles(pg, 3)
 	var cut: String = {"shirt": "top", "pants": "legs", "cover": "face", "glass": "face"}[tab]
 	for q in _list(tab):
 		var id: String = q[0]
-		var w: Dictionary = game.wear.duplicate()
+		var w: Dictionary = wear.duplicate()
 		w[tab] = id
 		if tab == "pants" and People.top_of(g, w["shirt"]) == "robe":
-			w["shirt"] = "white"
+			w["shirt"] = game.wear["shirt"] if People.top_of(g, game.wear["shirt"]) != "robe" else "white"
+		var see: Dictionary = w.duplicate()
 		if tab == "glass":
-			w["cover"] = "none" if g == "m" else w["cover"]
+			see["cover"] = "none" if g == "m" else w["cover"]
 		var own: bool = _mine(tab, q)
 		var txt: String = "لابسه" if game.wear[tab] == id else ("عندك" if own else game.money(int(q[q.size() - 1])))
-		_tile(gr, People.look(g, skin, w, face), "full" if People.top_of(g, id) == "robe" and tab == "shirt" else cut, txt, wear[tab] == id, func() -> void:
-			wear = game.wear.duplicate()
-			wear[tab] = id
+		_tile(gr, People.look(g, skin, see, face), "full" if People.top_of(g, id) == "robe" and tab == "shirt" else cut, txt, wear[tab] == id, func() -> void:
+			# ضغطة ثانية على نفس القطعة تلغيها
+			if wear[tab] == id:
+				wear[tab] = game.wear[tab]
+			else:
+				wear = w
 			pick = id
 			_dress()
 			show(), 176.0)
@@ -362,40 +389,39 @@ func _page_shop(pg: VBoxContainer) -> void:
 func _page_bag(pg: VBoxContainer) -> void:
 	var t: Label = game._label(pg, "تشيل %d غرض، وتبين على ظهرك. وبدونها تشيل ماي وغرض واحد بس." % game.kit.BIG, 23, TXT)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_icon_tile(_tiles(pg, 1), "pack", "عندك" if game.kit.has else game.money(game.kit.PRICE), true, func() -> void:
-		pass, 200.0)
+	_icon_tile(_tiles(pg, 1), "pack", "عندك" if game.kit.has else game.money(game.kit.PRICE), want_bag or game.kit.has, func() -> void:
+		want_bag = not want_bag and not game.kit.has
+		show(), 200.0)
 
 
 func _foot(box: VBoxContainer) -> void:
 	if kind == "shop":
 		var l: Label = game._label(box, "رصيدك %s" % game.money(game.cash), 21, SUB)
 		l.custom_minimum_size.y = 26
-		if tab == "bag":
-			var bb: Button = game._button(box, "اشتري الجنطة، %s" % game.money(game.kit.PRICE), RED, func() -> void:
-				if game.pay(game.kit.PRICE):
-					game.kit.get_bag()
-					game.toast("الجنطة صارت على ظهرك")
-					show())
-			bb.disabled = game.kit.has
-			return
-		var q: Array = People.find(_list(tab), pick) if pick != "" else []
-		var own: bool = pick != "" and _mine(tab, q)
-		var tx: String = "اختار قطعة حتى تجربها"
-		if pick != "":
-			tx = "البسها" if own else "اشتري، %s" % game.money(int(q[q.size() - 1]))
+		var n: int = _picked().size() + (1 if want_bag else 0)
+		var sum: int = total()
+		var tx: String = "اختار قطع وتجربها عليك"
+		if n > 0:
+			tx = "البسها" if sum == 0 else ("اشتري القطعة، %s" % game.money(sum) if n == 1 else "اشتري %d قطع، المجموع %s" % [n, game.money(sum)])
 		var b: Button = game._button(box, tx, RED, func() -> void:
-			if not own and not game.pay(int(q[q.size() - 1])):
+			if sum > 0 and not game.pay(sum):
 				return
-			if not own:
-				game.owned.append(tab + ":" + pick)
-				game.add_xp(8.0)
-				game.menus._thanks("مبروك {n}، <تلبسها/تلبسيها> بالعافية!")
+			for q in _picked():
+				if not _mine(q[0], q[1]):
+					game.owned.append(str(q[0]) + ":" + str(q[1][0]))
+					game.add_xp(8.0)
 			game.wear = wear.duplicate()
+			if want_bag:
+				game.kit.get_bag()
+				want_bag = false
 			game._save_settings()
+			if sum > 0:
+				game.menus._thanks("مبروك {n}، <تلبسها/تلبسيها> بالعافية!")
 			pick = ""
 			_dress()
 			show())
-		b.disabled = pick == "" or game.wear[tab] == pick
+		b.name = "buy_all"
+		b.disabled = n == 0
 		b.custom_minimum_size.y = 66
 		return
 	if kind == "buy":

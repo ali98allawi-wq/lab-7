@@ -4,6 +4,7 @@ extends RefCounted
 const People = preload("res://people.gd")
 const Pics = preload("res://pics.gd")
 const Kit = preload("res://kit.gd")
+const BagDrag = preload("res://bagdrag.gd")
 const Tasks = preload("res://tasks.gd")
 const TXT := Color("f3f7f7")
 const SUB := Color("9fc3c7")
@@ -16,8 +17,11 @@ const GUIDE := [
 	["البداية", "عندك سيارة ورصيد. اشتغل، بيع واشتري سيارات، وكبّر كراجك."],
 	["السياقة", "الأسهم على اليسار، والبانزين والبريك والهندبريك على اليمين. الستيرن موجود بالإعدادات."],
 	["الدم", "ينزل من الضربات ومن الوقت. الأكل والشرب واللفافة يرجّعوه. وإذا خلص تگعد بعيادة طالب الممرض وتدفع 50 ألف."],
-	["الجنطة", "من محل الملابس بـ50 ألف، تشيل 20 غرض. وبدونها تشيل ماي وغرض واحد."],
-	["البانزين", "الخزان يكفي 75 كم. اشتري دبات من المحطة تبقى وياك، ولما يخلص الخزان اضغط أيقونة البانزين يم العداد."],
+	["الجنطة", "من محل الملابس بـ50 ألف، تشيل 20 غرض. اختار الغرض واضغط استخدام، أو اسحبه عليك أو على سيارتك."],
+	["البانزين", "الخزان يكفي 75 كم. اشتري دبات من المحطة تبقى وياك، تنسكب من الجنطة وأنت يم سيارتك، أو من أيقونة البانزين يم العداد."],
+	["المشي", "المس يسار الشاشة تطلع العصا. اسحبها لفوگ تركض، ووصّلها للأيقونة يصير الركض وحده."],
+	["الخريطة", "قرّب بإصبعين. اضغط اسم الرمز يدليك على أقرب واحد، والعين تخفيه، والسلة تلغي الوجهة."],
+	["دائرة السيارة", "النقاط وأنت بالسيارة: المفتاح يطفي المحرك، واللايت، والراديو بسبع إذاعات."],
 	["المهمات", "ثلاث كل يوم. الرقم على الأيقونة يعني هدايا ما استلمتها."],
 	["الشغل", "تكسي أو توصيل طلبات. الأجرة حسب المسافة، والإكرامية حسب سياقتك ووقتك."],
 	["المزاد والمعارض", "افحص السيارة قبل ما تشتري، وصلّحها واغسلها قبل ما تبيع."],
@@ -34,6 +38,11 @@ var game: Variant = null
 # آخر الإشعارات
 var notes: Array = []
 var fresh_n: int = 0
+# الجنطة: القسم والغرض المختار، ومكان القائمة
+var bag_tab: int = 0
+var bag_id: String = ""
+var bag_y: int = 0
+const TABS := [["الكل", ""], ["أكل وشرب", "eat"], ["علاج", "heal"], ["عدة السيارة", "car"]]
 
 
 func note(t: String, go: String = "") -> void:
@@ -247,41 +256,85 @@ func guide() -> void:
 # الجنطة: كل شي حصلته، والمربع الفارغ يبين
 func bag() -> void:
 	var box: VBoxContainer = game._open("الجنطة", true, game.close_now)
+	# لوحة ضيقة على اليمين حتى تبين أنت وسيارتك
+	var pn: Panel = box.get_parent()
+	var w: float = minf(470.0, game.ui.size.x * 0.40)
+	pn.position.x = game.ui.size.x - w - 14.0
+	pn.size.x = w
 	var top: String = "%d من %d" % [game.kit.count(), Kit.BIG] if game.kit.has else "بدون جنطة: ماي وغرض واحد"
-	game._label(box, "%s   الدم %d%%" % [top, roundi(game.life.blood)], 22, SUB)
+	game._label(box, "%s   الدم %d%%" % [top, roundi(game.life.blood)], 19, SUB)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	box.add_child(tabs)
+	for i in TABS.size():
+		var n: int = i
+		var b: Button = game._button(tabs, TABS[i][0], GOLD if bag_tab == i else Color.WHITE, func() -> void:
+			bag_tab = n
+			bag_y = 0
+			bag())
+		b.name = "tab_%d" % i
+		b.custom_minimum_size = Vector2(0, 46)
+		b.add_theme_font_size_override("font_size", 18)
+		b.size_flags_stretch_ratio = [0.7, 1.15, 0.8, 1.35][i]
 	var pg: VBoxContainer = game._scroll(box)
 	var gr: GridContainer = game._grid(pg, 3)
-	var n: int = 0
+	var dr: Control = BagDrag.new()
+	dr.game = game
+	dr.size = game.ui.size
+	dr.zone = pg.get_parent()
+	dr.done = bag
+	game.dialog.add_child(dr)
+	dr.setup()
+	var list: Array = []
 	for q in Kit.ITEMS:
-		var id: String = q["id"]
-		var h: int = game.kit.have(id)
-		if h <= 0:
-			continue
-		n += 1
-		_tile(gr, q["ic"], q["n"], null, 146.0, func() -> void:
-			game.kit.use(id)
-			bag(), h)
+		if game.kit.have(q["id"]) > 0:
+			list.append([q["id"], q["ic"], q["n"], game.kit.have(q["id"]), Kit.group(q["id"])])
 	if game.kit.cans > 0:
-		n += 1
-		_tile(gr, "can", "دبة بانزين", null, 146.0, func() -> void:
-			if game.kit.can_button():
-				game.kit.pour()
-				bag()
-			else:
-				game.toast("تستعملها لما يخلص البانزين وأنت بالسيارة"), game.kit.cans)
-	while n < 6:
-		n += 1
+		list.append(["can", "can", "دبة بانزين", game.kit.cans, "car"])
+	var shown: int = 0
+	var name: String = ""
+	for q in list:
+		if TABS[bag_tab][1] != "" and TABS[bag_tab][1] != q[4]:
+			continue
+		shown += 1
+		var id: String = q[0]
+		if id == bag_id:
+			name = q[2]
+		var b: Button = _tile(gr, q[1], q[2], null, 112.0, func() -> void:
+			bag_id = id
+			bag_y = dr.zone.scroll_vertical
+			bag(), 0, id == bag_id)
+		b.name = "item_" + id
+		# العدد بالزاوية
+		var c: Label = game._label(b, str(q[3]), 19, Color.WHITE)
+		c.add_theme_color_override("font_outline_color", Color("0b2229"))
+		c.add_theme_constant_override("outline_size", 8)
+		c.position = Vector2(8, 2)
+		c.size = Vector2(34, 28)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dr.tiles.append([b, id, q[1]])
+	while shown < 9:
+		shown += 1
 		var e := Panel.new()
 		var st: StyleBoxFlat = game._style(Color(1, 1, 1, 0.04), 14, 2)
 		st.border_color = Color("2f6675")
 		e.add_theme_stylebox_override("panel", st)
-		e.custom_minimum_size = Vector2(0, 146)
+		e.custom_minimum_size = Vector2(0, 112)
 		e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		e.mouse_filter = Control.MOUSE_FILTER_PASS
 		gr.add_child(e)
-	game._label(pg, "اضغط الغرض حتى تستعمله", 20, SUB)
+	if bag_y > 0:
+		dr.zone.set_deferred("scroll_vertical", bag_y)
+	if name != "":
+		var u: Button = game._button(box, "استخدام: " + name, TEAL, func() -> void:
+			game.kit.put(bag_id)
+			bag_y = dr.zone.scroll_vertical
+			bag())
+		u.name = "bag_use"
+	elif not list.is_empty():
+		game._label(box, "اختار غرض، أو اسحبه عليك أو على سيارتك", 19, SUB)
 	if not game.kit.has:
-		game._button(box, "وين أشتري جنطة؟", TEAL, func() -> void:
+		game._button(box, "وين أشتري جنطة؟", TEAL if name == "" else game.LINE, func() -> void:
 			game._go_place("clothes")
 			game.close_now()
 			game.toast("محل الملابس، اتبع الأسهم الصفرة"))
