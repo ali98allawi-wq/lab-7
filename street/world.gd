@@ -251,9 +251,9 @@ func _light() -> void:
 	sun.light_color = Color("fff0d8")
 	sun.light_energy = 1.75
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 95.0
-	sun.directional_shadow_split_1 = 0.075
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 58.0
+	sun.directional_shadow_split_1 = 0.22
 	sun.directional_shadow_split_2 = 0.2
 	sun.directional_shadow_split_3 = 0.48
 	sun.directional_shadow_blend_splits = true
@@ -397,23 +397,56 @@ func _mesh_of(d: Dictionary) -> ArrayMesh:
 	return am
 
 
-func _flush(nm: String) -> MeshInstance3D:
+# نقسم الشارع قطع: الي ورا الكاميرا أو بعيد عن الظل ما ينرسم
+func _cells(d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in d:
+		var q: Array = d[k]
+		var where: Dictionary = {}
+		var n: int = q[0].size()
+		var i: int = 0
+		while i < n:
+			var c: Vector3 = (q[0][i] + q[0][i + 1] + q[0][i + 2]) / 3.0
+			var key := Vector2i(signi(int(c.x / 11.5)), int(floorf(c.z / 48.0)))
+			if absf(c.x) > 85.0 or absf(c.z) > 230.0:
+				key = Vector2i(9, int(floorf(c.z / 260.0)))
+			if not where.has(key):
+				where[key] = PackedInt32Array()
+			where[key].append(i)
+			i += 3
+		for key in where:
+			if not out.has(key):
+				out[key] = {}
+			var o: Array = [PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), PackedColorArray(), PackedFloat32Array()]
+			for t in where[key]:
+				for a in 4:
+					o[a].append_array(q[a].slice(t, t + 3))
+				o[4].append_array(q[4].slice(t * 4, t * 4 + 12))
+			out[key][k] = o
+	return out
+
+
+func _flush(nm: String) -> void:
 	var ao: Dictionary = {}
 	for k in ["ao", "paint"]:
 		if buf.has(k):
 			ao[k] = buf[k]
 			buf.erase(k)
-	var mi := MeshInstance3D.new()
-	mi.name = nm
-	mi.mesh = _mesh_of(buf)
-	add_child(mi)
-	if not ao.is_empty():
+	var l: Dictionary = _cells(buf)
+	for key in l:
+		var mi := MeshInstance3D.new()
+		mi.name = "%s_%d_%d" % [nm, key.x, key.y]
+		mi.mesh = _mesh_of(l[key])
+		if key.x == 9:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+	l = _cells(ao)
+	for key in l:
 		var m2 := MeshInstance3D.new()
-		m2.mesh = _mesh_of(ao)
+		m2.mesh = _mesh_of(l[key])
 		m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m2)
 	buf = {}
-	return mi
 
 
 func _take() -> ArrayMesh:
@@ -672,37 +705,60 @@ func _shop(s: float, z: float) -> void:
 	var d: float = 11.0
 	var c := Vector3(s * (HALF + WALK + 2.6 + d / 2.0), KERB, z)
 	var w: float = 17.0
-	var h: float = 7.4
+	var h: float = 7.9
 	var face: Vector3 = c + f * d / 2.0
 	var trim := Color("d8cfbd").srgb_to_linear()
 	box("brick", c, Vector3(d, h, w), 2.4, Color(1, 0.97, 0.93), true)
 	box("curb", c, Vector3(d + 0.18, 0.5, w + 0.18), 2.4, Color(0.62, 0.60, 0.57))
 	box("curb", c + Vector3(0, h, 0), Vector3(d + 0.7, 0.35, w + 0.7), 2.4, trim, true)
-	box("curb", c + Vector3(0, 3.55, 0), Vector3(d + 0.24, 0.24, w + 0.24), 2.4, trim)
+	box("curb", c + Vector3(0, 4.72, 0), Vector3(d + 0.24, 0.2, w + 0.24), 2.4, trim)
 	skirt(c.x - d / 2.0, c.z - w / 2.0, c.x + d / 2.0, c.z + w / 2.0, KERB, 1.2)
 	_slab("paver", s * (HALF + WALK), face.x, z - w / 2.0 - 1.0, z + w / 2.0 + 1.0, KERB + 0.012, Color.WHITE)
 	var yaw: float = -PI / 2.0 if s > 0.0 else PI / 2.0
-	var i: int = 0
+	# ثلاث محلات: كبنك بعرض المحل كله، وباب صغير للطابق الثاني
+	var nm: Array = ["أسواق النخلة", "حلويات الجوري", "كهربائيات السلام"]
+	var tint: Array = [Color("1f5d3a"), Color("8a1f3d"), Color("1d4470")]
+	for i in 3:
+		var o: float = -5.9 + i * 4.75
+		var sh: MeshInstance3D = still("sh_door_g" if (i + int(absf(z))) % 3 == 1 else "sh_door", face + g * o + f * 0.13 + Vector3(0, 0.02, 0), yaw)
+		sh.scale = Vector3(3.75, 1.24, 0.85)
+		# إطار وعتبة ولوحة
+		for q in [-1.0, 1.0]:
+			_bx("curb", face, f, g, 0.20, 0.0, 3.2, o + q * 2.18 - 0.17, o + q * 2.18 + 0.17, 0.1, trim)
+		_bx("curb", face, f, g, 0.75, 0.0, 0.10, o - 2.0, o + 2.0, 0.0, Color(0.8, 0.79, 0.76))
+		_bx("flat", face, f, g, 0.24, 3.82, 4.62, o - 2.15, o + 2.15, 0.1, tint[i].srgb_to_linear())
+		var lb := Label3D.new()
+		lb.text = nm[i]
+		lb.font = load("res://font.ttf")
+		lb.font_size = 96
+		lb.outline_size = 0
+		lb.pixel_size = 0.0050
+		lb.modulate = Color("f6efdf")
+		lb.double_sided = false
+		lb.shaded = true
+		lb.position = face + g * o + f * 0.27 + Vector3(0, 4.22, 0)
+		lb.rotation.y = yaw
+		lb.visibility_range_end = 70.0
+		add_child(lb)
+	_door(face + g * 7.85 + Vector3(0, -0.15, 0), f, g, trim, Color("3d2c22").srgb_to_linear())
 	for o in [-6.6, -3.3, 0.0, 3.3, 6.6]:
-		if i == 2:
-			still("sh_door", face + g * o + f * 0.15 + Vector3(0, 0.02, 0), yaw)
-		else:
-			still("sh_wind_g" if i == 1 or i == 4 else "sh_wind", face + g * o + f * 0.095 + Vector3(0, 0.95, 0), yaw)
-		_window(face + g * o + Vector3(0, 4.35, 0), f, g, 1.5, 1.7, trim, false)
-		i += 1
-	still("sh_door_g", c + g * w / 2.0 + Vector3(-s * 2.0, 0.02, 0.15), 0.0)
+		_window(face + g * o + Vector3(0, 5.15, 0), f, g, 1.5, 1.6, trim, false)
 	# مظلة فوگ الواجهة
 	for k in 9:
-		var a: Vector3 = face + g * (-w / 2.0 + 0.4 + k * 1.8) + Vector3(0, 3.35, 0)
+		var a: Vector3 = face + g * (-w / 2.0 + 0.4 + k * 1.8) + Vector3(0, 3.76, 0)
 		quad("flat", a, a + g * 1.8, a + g * 1.8 + f * 1.25 - Vector3(0, 0.55, 0), a + f * 1.25 - Vector3(0, 0.55, 0), 1.0, Color(0.34, 0.05, 0.05) if k % 2 == 0 else Color(0.72, 0.68, 0.60), Vector3.UP)
 		quad("flat", a - Vector3(0, 0.02, 0), a + g * 1.8 - Vector3(0, 0.02, 0), a + g * 1.8 + f * 1.25 - Vector3(0, 0.57, 0), a + f * 1.25 - Vector3(0, 0.57, 0), 1.0, Color(0.16, 0.05, 0.05), Vector3.DOWN)
-	for q in [["box", 1.2, -7.4, 0.2, 3.0, 0.0], ["box", 1.2, -6.7, 0.9, 3.0, 0.0], ["box", 1.2, -7.1, 0.5, 3.0, 0.345], ["crate", 0.8, 4.8, 0.1, 2.0, 0.0], ["crate", 0.8, 4.8, 0.3, 2.0, 0.26], ["gas", 0.7, 7.2, 0.0, 9.0, 0.0], ["truck", 0.9, 1.7, 2.6, 12.0, 0.0]]:
+	for q in [["box", 1.2, -7.4, 0.2, 3.0, 0.0], ["box", 1.2, -6.7, 0.9, 3.0, 0.0], ["box", 1.2, -7.1, 0.5, 3.0, 0.345], ["crate", 0.8, 4.8, 0.1, 2.0, 0.0], ["crate", 0.8, 4.8, 0.3, 2.0, 0.26], ["gas", 0.7, 7.2, 0.0, 9.0, 0.0], ["truck", 0.9, 1.15, 2.6, 12.0, 0.0]]:
 		thing(q[0], face + f * q[1] + g * q[2] + Vector3(0, 0.02 + q[5], 0), q[3], q[4])
 	still("table", c - g * (w / 2.0 + 2.4) + f * 3.0, PI / 2.0, true)
-	still("gnome", face + f * 0.5 + g * 1.05, yaw)
+
+
+var paved: Array = []
 
 
 func _slab(m: String, x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
+	if m == "paver" or m == "curb":
+		paved.append([minf(x0, x1), maxf(x0, x1), minf(z0, z1), maxf(z0, z1)])
 	quad(m, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), 3.0, c, Vector3.UP)
 
 
@@ -1146,21 +1202,29 @@ func _palm(seed_v: int, h: float) -> ArrayMesh:
 	return _take()
 
 
-func _many(m: ArrayMesh, l: Array, far: float = 0.0, sh: bool = true) -> void:
-	if l.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = m
-	mm.instance_count = l.size()
-	for i in l.size():
-		mm.set_instance_transform(i, l[i])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if far > 0.0:
+func _many(m: ArrayMesh, all: Array, far: float = 0.0, sh: bool = true, near: float = 0.0) -> void:
+	var g: Dictionary = {}
+	for t in all:
+		var k := Vector2i(int(floorf(t.origin.x / 40.0)), int(floorf(t.origin.z / 40.0)))
+		if not g.has(k):
+			g[k] = []
+		g[k].append(t)
+	for k in g:
+		var l: Array = g[k]
+		var c := Vector3((k.x + 0.5) * 40.0, 0, (k.y + 0.5) * 40.0)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = m
+		mm.instance_count = l.size()
+		for i in l.size():
+			mm.set_instance_transform(i, Transform3D(l[i].basis, l[i].origin - c))
+		var n := MultiMeshInstance3D.new()
+		n.multimesh = mm
+		n.position = c
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if sh else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.visibility_range_end = far
-	add_child(n)
+		n.visibility_range_begin = near
+		add_child(n)
 
 
 func _tf(p: Vector3, k: float) -> Transform3D:
@@ -1199,7 +1263,10 @@ func _plants() -> void:
 			for t in a[i]:
 				if (absf(t.origin.x) < 38.0) == (q == 0):
 					near.append(t)
-			_many(props.mesh(["oak", "jaca"][i]) if q == 0 else props.mesh(["oak", "jaca"][i], 1), near, 0.0, q == 0)
+			# القريب كامل، والبعيد بدون أغصان وبدون ظل
+			if q == 0:
+				_many(props.mesh(["oak", "jaca"][i]), near, 85.0, true)
+			_many(props.mesh(["oak", "jaca"][i], 1), near, 0.0, false, 85.0 if q == 0 else 0.0)
 	_many(_palm(2, 8.5), pa[0])
 	_many(_palm(4, 10.5), pa[1])
 	# شجيرات يم البيوت
@@ -1235,17 +1302,20 @@ func _plants() -> void:
 			var s3: float = 1.0 if part % 2 == 0 else -1.0
 			var z0: float = -LEN + (part / 2) * LEN * 0.5
 			var q3 := Vector3(s3 * (HALF + WALK + 0.15 + pow(rng.randf(), 1.8) * 28.0), KERB, z0 + rng.randf() * LEN * 0.5)
-			if absf(q3.z) > CROSS + 4.5 and _free(q3, 0.2):
+			if absf(q3.z) > CROSS + 4.5 and _free(q3, 0.32):
 				gl.append(_tf(q3, rng.randf_range(0.5, 1.25)))
 		for v in 4:
 			var part_l: Array = []
 			for i in range(v, gl.size(), 4):
 				part_l.append(gl[i])
-			_many(gms[v], part_l, 75.0, false)
+			_many(gms[v], part_l, 58.0, false)
 
 
 # ماكو بناية أو حايط بهاي النقطة
 func _free(p: Vector3, r: float) -> bool:
+	for q in paved:
+		if p.x > q[0] - r and p.x < q[1] + r and p.z > q[2] - r and p.z < q[3] + r:
+			return false
 	for c in body.get_children():
 		var sh: Shape3D = c.shape
 		if sh is BoxShape3D and c.position.y + sh.size.y * 0.5 > KERB + 0.1:

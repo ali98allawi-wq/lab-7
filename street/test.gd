@@ -32,6 +32,7 @@ func wait(s: float) -> void:
 
 
 func put(c: Node3D, p: Vector3, h: float, v: float) -> void:
+	c.wake()
 	c.global_transform = Transform3D(Basis(Vector3.UP, h), p)
 	c.linear_velocity = Vector3(sin(h), 0, cos(h)) * v
 	c.angular_velocity = Vector3.ZERO
@@ -66,7 +67,7 @@ func _go() -> void:
 	st = load("res://st.tscn").instantiate()
 	root.add_child(st)
 	st.bot = {"on": true}
-	await wait(1.6)
+	await wait(3.0)
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
 	# الأزرار: كلها داخل الشاشة، واللمس عليها يشتغل
 	var pad: Control = st.pad
@@ -108,11 +109,11 @@ func _go() -> void:
 	print("DRAW calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	var c: Node3D = st.fleet[0]
 	var u: float = c.global_transform.basis.y.y
-	say("rest", absf(c.global_position.y) < 0.05 and u > 0.999 and c.linear_velocity.length() < 0.05, "y %.3f up %.4f v %.3f" % [c.global_position.y, u, c.linear_velocity.length()])
+	say("rest", absf(c.global_position.y) < 0.05 and u > 0.999 and c.freeze and c.linear_velocity.length() < 0.05, "y %.3f up %.4f v %.3f" % [c.global_position.y, u, c.linear_velocity.length()])
 	# لقطات ثابتة للشارع
 	var fc := Camera3D.new()
 	root.add_child(fc)
-	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0], ["09_inlot", Vector3(13, 2.0, 92), Vector3(20, 0.8, 104), 62.0], ["09_shop", Vector3(3, 1.8, 46), Vector3(18, 2.4, 53), 62.0], ["09_man", Vector3(9.2, 1.75, 12.6), Vector3(9.8, 1.35, 14.0), 45.0], ["09_man_b", Vector3(10.6, 1.6, 12.2), Vector3(9.8, 1.0, 14.0), 60.0], ["09_tree", Vector3(-3, 1.7, 60), Vector3(-14, 4, 78), 60.0]]:
+	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0], ["09_inlot", Vector3(13, 2.0, 92), Vector3(20, 0.8, 104), 62.0], ["09_shop", Vector3(3, 1.8, 46), Vector3(18, 2.4, 53), 62.0], ["09_shop2", Vector3(9.4, 1.7, 47), Vector3(14, 1.9, 53), 62.0], ["09_man", Vector3(9.2, 1.75, 12.6), Vector3(9.8, 1.35, 14.0), 45.0], ["09_man_b", Vector3(10.6, 1.6, 12.2), Vector3(9.8, 1.0, 14.0), 60.0], ["09_tree", Vector3(-3, 1.7, 60), Vector3(-14, 4, 78), 60.0]]:
 		fc.fov = q[3]
 		fc.look_at_from_position(q[1], q[2])
 		fc.make_current()
@@ -257,6 +258,11 @@ func _go() -> void:
 	fc.make_current()
 	await shot("33_marks")
 	st.cam.make_current()
+	# بدون بانزين ولا بريك: تنزلق مو توگف
+	put(c, Vector3(2.0, 0.02, -100.0), 0.0, 60.0 / 3.6)
+	st.bot = {"on": 1}
+	await wait(2.0)
+	say("coast", c.v * 3.6 > 53.0, "60 -> %.0f after 2 s" % (c.v * 3.6))
 	# لفة على 60
 	put(c, Vector3(-2.0, 0.02, -110.0), 0.0, 60.0 / 3.6)
 	st.bot = {"gas": 0.35, "steer": 1.0}

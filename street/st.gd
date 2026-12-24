@@ -21,6 +21,7 @@ var mode: String = "walk"
 var seat_k: float = 0.0
 var seat_at := Vector3.ZERO
 var seat_h: float = 0.0
+var door_on: bool = false
 # الكاميرا
 var cy: float = 0.0
 var cp: float = -0.13
@@ -44,6 +45,12 @@ var slow_t: float = 0.0
 
 func _ready() -> void:
 	randomize()
+	# بدون قفل على 30: يرسم شگد ما يگدر لحد 60
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+	Engine.max_fps = 60
+	var hpx: float = float(DisplayServer.window_get_size().y)
+	get_viewport().scaling_3d_scale = clampf(1080.0 / maxf(hpx, 1.0), 0.6, 1.0)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	world = World.new()
 	add_child(world)
 	var t0: int = Time.get_ticks_msec()
@@ -211,13 +218,13 @@ func enter() -> void:
 		return
 	car = c
 	mode = "enter"
-	seat_k = -0.6
+	seat_k = -0.24
+	door_on = false
+	c.wake()
 	seat_at = me.global_position
 	seat_h = me.yaw
 	me.vel = 0.0
 	pad.clear()
-	Cars.door(car.model, Cars.door_name(car.model, true), 1.0)
-	snd.hit("door_open")
 
 
 func leave() -> void:
@@ -229,7 +236,7 @@ func leave() -> void:
 	seat_at.y = _gy(seat_at)
 	seat_h = car.rotation.y
 	mode = "leave"
-	seat_k = 1.35
+	seat_k = 1.16
 	car.on = false
 	me.visible = true
 	pad.clear()
@@ -252,10 +259,14 @@ func _seat(dt: float) -> void:
 			var to: Vector3 = car.global_transform * Vector3(s, 0, float(Cars.DATA[car.kind]["seat"][2]) + 0.1)
 			to.y = _gy(to)
 			var d: Vector3 = (to - me.global_position) * Vector3(1, 0, 1)
+			if d.length() < 0.55 and not door_on:
+				door_on = true
+				Cars.door(car.model, Cars.door_name(car.model, true), 1.0)
+				snd.hit("door_open")
 			if d.length() > 0.12:
 				me.yaw = lerp_angle(me.yaw, atan2(d.x, d.z), minf(1.0, dt * 10.0))
-				me.global_position += d.normalized() * minf(d.length(), 2.6 * dt)
-				seat_k = minf(seat_k, -0.02)
+				me.global_position += d.normalized() * minf(d.length(), 3.0 * dt)
+				seat_k = minf(seat_k, -0.16)
 			else:
 				me.yaw = lerp_angle(me.yaw, car.rotation.y, minf(1.0, dt * 10.0))
 			me.global_position.y = _gy(me.global_position)
@@ -270,6 +281,7 @@ func _seat(dt: float) -> void:
 			me.visible = false
 			mode = "drive"
 			car.on = true
+			car.wake()
 			pad.driving = true
 			pad.queue_redraw()
 			Cars.door(car.model, Cars.door_name(car.model, true), 0.0)
@@ -296,6 +308,9 @@ func _physics_process(_dt: float) -> void:
 	if car == null or not car.on:
 		return
 	# عمود أو حنفية بطريق السيارة: ينكسر قبل ما يوگفها
+	for c in fleet:
+		if c != car and c.freeze and c.global_position.distance_to(car.global_position) < 6.5 + car.linear_velocity.length() * 0.12:
+			c.wake()
 	var v: Vector3 = car.linear_velocity
 	if v.length() < 6.5:
 		return
@@ -357,7 +372,8 @@ func _process(dt: float) -> void:
 	fps_t += dt
 	if fps_t > 0.5:
 		fps_t = 0.0
-		pad.info = "FPS %d" % int(Engine.get_frames_per_second())
+		var vr: RID = get_viewport().get_viewport_rid()
+		pad.info = "FPS %d  |  C %.0f  P %.0f  R %.0f  G %.0f  |  %d%%" % [int(Engine.get_frames_per_second()), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.viewport_get_measured_render_time_cpu(vr) + RenderingServer.get_frame_setup_time_cpu(), RenderingServer.viewport_get_measured_render_time_gpu(vr), int(get_viewport().scaling_3d_scale * 100.0)]
 		pad.queue_redraw()
 	# إذا الجهاز تعب: ينزل دقة الرسم شوي بدل ما يقطّع
 	if bot.is_empty() and t > 6.0:
@@ -365,11 +381,7 @@ func _process(dt: float) -> void:
 		if slow_t > 3.0 and low_n < 3:
 			low_n += 1
 			slow_t = 0.0
-			if low_n == 2:
-				world.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-				world.sun.directional_shadow_max_distance = 60.0
-			else:
-				get_viewport().scaling_3d_scale = 0.85 if low_n == 1 else 0.7
+			get_viewport().scaling_3d_scale *= 0.87
 
 
 var _pc: bool = false
@@ -402,9 +414,21 @@ func _audio() -> void:
 			rpm = 1.05
 	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
 	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
-	if run and car.skid > 3.4 and t - _sk > 0.9:
-		_sk = t
-		snd.hit("skid%d" % (1 + randi() % 2), randf_range(0.92, 1.08))
+	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
+	var sl: float = clampf((car.skid - 3.6) / 9.0, 0.0, 1.0) * smoothstep(6.0, 13.0, absf(car.v)) if run else 0.0
+	var sq: AudioStreamPlayer = snd.shots["skid1"]
+	if sl > 0.04:
+		if sk_off > 0.5:
+			sq.pitch_scale = randf_range(0.86, 0.95)
+			sq.volume_db = -60.0
+			sq.play()
+		sk_off = 0.0
+	else:
+		sk_off += get_process_delta_time()
+	sk_v = lerpf(sk_v, sl * 0.30, 0.16)
+	sq.volume_db = linear_to_db(maxf(sk_v, 0.0005))
+	if sk_v < 0.004 and sk_off > 0.3 and sq.playing:
+		sq.stop()
 	if car != null and car.hit > 0.0:
 		var h: float = car.hit
 		car.hit = 0.0
@@ -415,7 +439,8 @@ func _audio() -> void:
 				snd.hit("crash" if h > 3.2 else "bump", randf_range(0.92, 1.05))
 
 
-var _sk: float = -9.0
+var sk_off: float = 9.0
+var sk_v: float = 0.0
 var _hs: float = -9.0
 
 
@@ -446,7 +471,11 @@ func _camera(dt: float) -> void:
 		var k: float = smoothstep(4.0, 34.0, absf(car.v))
 		want_d = float(d["l"]) + 3.3 + 0.7 * k
 		want_f = 56.0 + 14.0 * k
-		if idle_look > 1.2:
+		if mode != "drive":
+			var fs: Vector3 = ct.basis.z
+			cy = lerp_angle(cy, atan2(fs.x, fs.z) - 0.62, 1.0 - exp(-dt * 3.2))
+			want_d -= 0.9
+		elif idle_look > 1.2:
 			# تتأخر ورا اللفة فتشوف جنب السيارة
 			var vel: Vector3 = car.linear_velocity * Vector3(1, 0, 1)
 			var f: Vector3 = ct.basis.z

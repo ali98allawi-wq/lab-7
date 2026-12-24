@@ -3,12 +3,18 @@ import sys,os; sys.path.insert(0,'/home/claude/conv'); os.chdir('/home/claude/co
 from rb import *; import pickle, pathlib, cv2, pack
 O='/home/claude/repo/mazad/street/'; D='/home/claude/as/rb/av/Male_Adult_10.m024_'
 a=avatar('Male_Adult_10',1024); T=np.asarray(a['T']).copy(); print(T.shape)
-cv2.imwrite(O+'tex/hq_m5.png',cv2.cvtColor(T,cv2.COLOR_RGBA2BGRA)); W=T.shape[1]; N=np.full((1024,W,3),(255,128,128),np.uint8); S=np.full((1024,W),40,np.uint8)
+def inset(A):
+    # حافة 16 نقطة مكررة حوالين كل قطعة، حتى لون القطعة الجيران ما يتسرب
+    R=A.copy()
+    for x0,w in ((0,1024),(1024,1024),(2048,512)):
+        t=cv2.resize(A[:,x0:x0+w],(w-32,A.shape[0]),interpolation=cv2.INTER_AREA); R[:,x0:x0+w]=cv2.copyMakeBorder(t,0,0,16,16,cv2.BORDER_REPLICATE)
+    return R
+cv2.imwrite(O+'tex/hq_m5.png',inset(cv2.cvtColor(T,cv2.COLOR_RGBA2BGRA))); W=T.shape[1]; N=np.full((1024,W,3),(255,128,128),np.uint8); S=np.full((1024,W),40,np.uint8)
 for i,k in enumerate(('body','head')):
     n=cv2.resize(cv2.imread(D+k+'_normal.tga') if cv2.imread(D+k+'_normal.tga') is not None else np.asarray(Image.open(D+k+'_normal.tga').convert('RGB'))[...,::-1].copy(),(1024,1024),interpolation=3); N[:,i*1024:i*1024+1024]=n
     S[:,i*1024:i*1024+1024]=cv2.resize(np.asarray(Image.open(D+k+'_specular.tga').convert('L')).copy(),(1024,1024),interpolation=3)
-print('spec',S[:,:1024].mean(),S[:,1024:2048].mean()); N=np.dstack([S,N[...,1],N[...,2]]) # أحمر=X أخضر=Y أزرق=لمعة
-cv2.imwrite(O+'tex/hq_m5_x.png',N)
+S[:,2048:]=6; print('spec',S[:,:1024].mean(),S[:,1024:2048].mean()); N=np.dstack([S,N[...,1],N[...,2]]) # أحمر=X أخضر=Y أزرق=لمعة
+cv2.imwrite(O+'tex/hq_m5_x.png',inset(N))
 for f in ('hq_m5.png','hq_m5_x.png'): pathlib.Path(O+'tex/'+f+'.import').write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=%s\ncompress/normal_map=2\nmipmaps/generate=true\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'%('true'))
 # الراس ملفوف بالصورة: نقسم القطعة من نصها حتى حافة ورا الراس ما تاخذ لون الوجه (الخط الي بالشعر)
 u=a['uv'][:,:,0].mean(1)*2.5; a['ch']=a['ch']*2+((u>1.5)&(u<2)).astype(a['ch'].dtype)

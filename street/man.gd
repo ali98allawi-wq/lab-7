@@ -35,6 +35,12 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D xt : filter_linear_mipmap_anisotropic;
+void vertex() {
+	float w = UV.x * 2560.0;
+	float a = w < 1024.0 ? 0.0 : (w < 2048.0 ? 1024.0 : 2048.0);
+	float z = w < 2048.0 ? 1024.0 : 512.0;
+	UV.x = (a + 16.0 + (w - a) / z * (z - 32.0)) / 2560.0;
+}
 void fragment() {
 	vec4 c = texture(tex, UV);
 	vec4 x = texture(xt, UV);
@@ -174,7 +180,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	var m: float = minf(1.0, to.length())
 	var want_v: float = 0.0
 	if m > 0.08:
-		want_v = 6.1 if fast else (3.3 if m > 0.62 else 1.55)
+		want_v = 6.1 if fast else (3.9 if m > 0.62 else 1.55)
 	landed = maxf(0.0, landed - dt)
 	if landed > 0.0:
 		want_v *= 0.45

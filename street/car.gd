@@ -40,7 +40,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	marks = mk
 	var d: Dictionary = Cars.DATA[k]
 	var c: Dictionary = {"k": k, "c": hex, "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
-	model = cars.make_player(c, look, 0 if k == "royal" else 1)
+	model = cars.make_player(c, look, 1)
 	add_child(model)
 	for n in model.get_children():
 		if n is MeshInstance3D and n.mesh is PlaneMesh:
@@ -72,6 +72,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	linear_damp = 0.0
 	angular_damp = 0.25
 	can_sleep = false
+	freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
 	continuous_cd = true
 	contact_monitor = true
 	max_contacts_reported = 4
@@ -131,7 +132,23 @@ func _probe(sp: PhysicsDirectSpaceState3D, q: Dictionary, up: Vector3, f: Vector
 	return best > -INF
 
 
+# الواگفة ما تاكل من شغل الجهاز: تتجمد لحد ما تقرب منها سيارة أو تركبها
+var calm_t: float = 0.0
+
+
+func wake() -> void:
+	calm_t = 0.0
+	if freeze:
+		freeze = false
+
+
 func _physics_process(dt: float) -> void:
+	if freeze:
+		return
+	calm_t = calm_t + dt if not on and linear_velocity.length() < 0.06 and angular_velocity.length() < 0.06 else 0.0
+	if calm_t > 1.5:
+		freeze = true
+		return
 	var b: Basis = global_transform.basis
 	var up: Vector3 = b.y
 	var fwd: Vector3 = b.z
@@ -228,7 +245,7 @@ func _physics_process(dt: float) -> void:
 			fx = -clampf(vl / 0.5, -1.0, 1.0) * minf(grip * 0.92, absf(vl) * m4 / dt * 0.5)
 			lock = absf(vl) > 1.0
 		if idle:
-			fx -= vl * m4 * (0.10 if absf(vl) > 1.0 or on else 6.0)
+			fx -= vl * m4 * (0.012 if absf(vl) > 1.0 or on else 6.0)
 		var over: float = absf(fx) / maxf(grip, 1.0)
 		var spinup: bool = want != 0.0 and over > 1.0
 		fx = clampf(fx, -grip, grip)
@@ -250,7 +267,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			q["w"] = lerpf(q["w"], free_w, minf(1.0, dt * 18.0))
 		q["spin"] = fposmod(q["spin"] + q["w"] * dt, TAU)
-		var sl: float = absf(q["w"] * r - vl) * 0.8 + maxf(0.0, absf(vs) - 1.6) * 1.1
+		var sl: float = absf(q["w"] * r - vl) * 0.8 + maxf(0.0, absf(vs) - 1.8) * 1.1 * smoothstep(5.0, 10.0, absf(v))
 		q["slip"] = sl
 		skid = maxf(skid, sl)
 		if spinup:
