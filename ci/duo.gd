@@ -54,10 +54,12 @@ func _run() -> void:
 	g.auto_q = false
 	g.set_quality(1)
 	if who == "a":
+		g.account.asked = true
 		g.front.enter()
 	else:
 		await wait(5.0)
 		await wait(2.0)
+		g.account.asked = true
 		g.front.enter()
 	await hold(func() -> bool: return g.mode == "play" and g.net.players.size() == 1, 90.0)
 	check(g.net.players.size() == 1, "two players")
@@ -65,10 +67,11 @@ func _run() -> void:
 	var fr: int = g.net.players.keys()[0]
 	var d: Dictionary = g.city.docks[0]
 	g.in_car = false
-	g.me_x = d["x"] + (2.6 if who == "a" else 0.4)
-	g.me_z = d["z"]
-	g.me_h = PI / 2.0
-	g.cam_h = PI / 2.0
+	g.me_x = d["x"] + d["s"].x * (1.5 if who == "a" else -1.0)
+	g.me_z = d["z"] + d["s"].y * (1.5 if who == "a" else -1.0)
+	g.me_g = g.City.RAFT
+	g.me_h = atan2(d["o"].x, d["o"].y)
+	g.cam_h = g.me_h
 	flag("at_" + who)
 	await until("at_a")
 	await until("at_b")
@@ -76,7 +79,7 @@ func _run() -> void:
 	if who == "a":
 		g._slow()
 		check(g.near_act.get("act", "") == "boat", "boat button")
-		g._enter_place()
+		g.rides._board(false, 1)
 		await hold(func() -> bool: return g.rides.bst == "wait", 6.0)
 		check(g.rides.bst == "wait", "boat waits for the friend")
 		flag("a_in")
@@ -102,17 +105,20 @@ func _run() -> void:
 		g.yaw_hold = 5.0
 		await wait(0.6)
 		await pic("b_ride_side")
+	if who == "a":
+		await wait(4.0)
+		g.rides.bs = g.rides.blen - 60.0
 	await hold(func() -> bool: return not g.rides.on_boat(), 70.0)
 	check(g.city.pier_at(g.pos2()) == 1, "both land")
 	flag("land_" + who)
 	await until("land_a")
 	await until("land_b")
 	# الاثنين بنفس النقطة بالضبط، وسياراتهم بنفس المكان
-	g.car_x = 1400.0
-	g.car_z = 480.0
+	g.car_x = 2580.0
+	g.car_z = 1410.6
 	g.car_h = 0.0
-	g.me_x = 1398.0
-	g.me_z = 440.0
+	g.me_x = 2578.0
+	g.me_z = 1413.6
 	g.tick = 0.0
 	await wait(4.0)
 	far = g.pos2().distance_to(Vector2(g.net.players[fr]["me"].position.x, g.net.players[fr]["me"].position.z))
@@ -125,10 +131,10 @@ func _run() -> void:
 	await until("ap_b")
 	# التكسي
 	g.me_pose = ""
-	g.me_x = 1400.0 + (0.0 if who == "a" else 5.0)
-	g.me_z = 420.0 + 9.8
-	g.car_x = 1400.0
-	g.car_z = 480.0
+	g.me_x = 2580.0 + (0.0 if who == "a" else 5.0)
+	g.me_z = 1413.6
+	g.car_x = 2580.0
+	g.car_z = 1410.6
 	g.tick = 0.0
 	await wait(2.0)
 	if who == "a":
@@ -139,7 +145,7 @@ func _run() -> void:
 		g.rides.order(to)
 		check(await hold(func() -> bool: return g.rides.cst == "here", 40.0), "taxi here")
 		g.me_x = g.rides.cab.position.x
-		g.me_z = g.rides.cab.position.z + (3.0 if g.rides.cab.position.z > 420.0 else -3.0)
+		g.me_z = g.rides.cab.position.z + (3.0 if g.rides.cab.position.z > 1404.0 else -3.0)
 		await wait(1.0)
 		flag("cab_here")
 		g.buddy.board_cab()
@@ -168,7 +174,7 @@ func _run() -> void:
 		var gap: float = Vector2(o["me"].global_position.x - o["car"].position.x, o["me"].global_position.z - o["car"].position.z).length()
 		check(gap < 1.8, "friend sits inside the moving taxi %.2f" % gap)
 		g.me_x = o["car"].position.x
-		g.me_z = o["car"].position.z + (6.0 if o["car"].position.z < 420.0 else -6.0)
+		g.me_z = o["car"].position.z + (6.0 if o["car"].position.z < 1404.0 else -6.0)
 		g.cam_h = 0.0 if g.me_z < o["car"].position.z else PI
 		await wait(0.3)
 		await pic("c_taxi_go")
@@ -177,8 +183,8 @@ func _run() -> void:
 		check(g.net.players[fr]["kind"] != "taxi" and not g.net.players[fr].has("ghost"), "his own car is back")
 	# الموسيقى: صاحبي يسمع سيارتي إذا عالية وقريب
 	if who == "a":
-		g.car_x = 1400.0
-		g.car_z = 424.0
+		g.car_x = 2580.0
+		g.car_z = 1407.4
 		g.in_car = true
 		g.music.lvl = 1.0
 		g.radio_on = true
@@ -192,15 +198,15 @@ func _run() -> void:
 		await until("heard2")
 	else:
 		await until("loud")
-		g.me_x = 1408.0
-		g.me_z = 424.0
+		g.me_x = 2588.0
+		g.me_z = 1407.4
 		await wait(2.5)
 		var pl: Node = g.net.players[fr].get("mp")
 		check(pl != null and pl.playing and pl.volume_db > -30.0 and pl.gd.bus == "cars", "hears the car at 8 m %.0f dB" % (pl.volume_db if pl != null else -99.0))
-		g.me_x = 1423.0
+		g.me_x = 2603.0
 		await wait(2.5)
 		check(pl.volume_db < -50.0, "silent at 23 m %.0f dB" % pl.volume_db)
-		g.me_x = 1408.0
+		g.me_x = 2588.0
 		flag("heard")
 		await until("low")
 		await wait(2.5)
@@ -225,11 +231,11 @@ func _new_things(fr: int) -> void:
 	g.music.stop()
 	g.radio_on = false
 	g.in_car = false
-	g.me_x = 1396.0 if who == "a" else 1399.0
-	g.me_z = 440.0
+	g.me_x = 2576.0 if who == "a" else 2579.0
+	g.me_z = 1413.6
 	g.me_h = 0.0 if who == "a" else -PI / 2.0
-	g.car_x = 1390.0 if who == "a" else 1408.0
-	g.car_z = 424.0
+	g.car_x = 2570.0 if who == "a" else 2588.0
+	g.car_z = 1407.4
 	g.car_h = PI / 2.0
 	g.cash = 10000
 	g.life.reset()
@@ -357,13 +363,13 @@ func _new_things(fr: int) -> void:
 	await until("sold_b")
 	g.scene.mute = true
 	g.cash = 13000 if who == "a" else 7000
-	g.me_x = 1396.0 if who == "a" else 1399.0
-	g.me_z = 440.0
-	g.car_x = 1390.0 if who == "a" else 1408.0
+	g.me_x = 2576.0 if who == "a" else 2579.0
+	g.me_z = 1413.6
+	g.car_x = 2570.0 if who == "a" else 2588.0
 	g.car_h = PI / 2.0
 	# سباق
 	g.in_car = true
-	g.car_z = 424.0
+	g.car_z = 1407.4
 	g.tick = 0.0
 	flag("r_" + who)
 	await until("r_a")

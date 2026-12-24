@@ -121,8 +121,8 @@ func _run() -> void:
 	for car in [false, true]:
 		g.in_car = car
 		if car:
-			g.car_x = 900.0
-			g.car_z = 843.4
+			g.car_x = 2330.0
+			g.car_z = 1407.4
 			g.car_h = PI / 2.0
 		await sec(1.2)
 		var bad: Array = []
@@ -150,7 +150,7 @@ func _run() -> void:
 		await shot("cam_%d" % g.cam_kind)
 	g.in_car = false
 	# القائمة
-	await foot(1302.0, 849.8, PI / 2.0)
+	await foot(2482.0, 1413.8, PI / 2.0)
 	g.panels.menu()
 	await sec(1.0)
 	await shot("menu_panel")
@@ -292,10 +292,10 @@ func _shops() -> void:
 
 func _life() -> void:
 	# ينضرب وهو رايح لسيارته: ما يعلگ
-	await foot(906.0, 847.5, PI)
+	await foot(2336.0, 1411.5, PI)
 	g.in_car = false
-	g.car_x = 900.0
-	g.car_z = 843.4
+	g.car_x = 2330.0
+	g.car_z = 1407.4
 	g.car_h = PI / 2.0
 	g._toggle_car()
 	await sec(0.3)
@@ -307,7 +307,7 @@ func _life() -> void:
 	await hold(func() -> bool: return g.in_car and g.ent.is_empty(), 15.0)
 	check(g.in_car, "gets in after the fall")
 	g.in_car = false
-	await foot(1302.0, 849.8, PI / 2.0)
+	await foot(2482.0, 1413.8, PI / 2.0)
 	g.life.blood = 100.0
 	g.life.hurt(9.0, true, Vector2(1, 0))
 	check(g.life.blood < 95.0 and g.life.busy(), "hit by a car hurts")
@@ -342,8 +342,8 @@ func _rest() -> void:
 	# الدبة
 	g.kit.cans = 2
 	g.in_car = true
-	g.car_x = 900.0
-	g.car_z = 843.4
+	g.car_x = 2330.0
+	g.car_z = 1407.4
 	g.car_h = PI / 2.0
 	g.my_car()["f"] = 0.0
 	await sec(1.0)
@@ -398,8 +398,8 @@ func _park() -> void:
 	await foot(s0["p"].x + 5.0, s0["p"].y + 6.0, PI + 0.6)
 	await sec(0.6)
 	await shot("park_mark")
-	g.car_x = 900.0
-	g.car_z = 843.4
+	g.car_x = 2330.0
+	g.car_z = 1407.4
 	g.me_x = s0["p"].x
 	g.me_z = s0["p"].y
 	await hold(func() -> bool: return g.dialog != null, 5.0)
@@ -412,13 +412,13 @@ func _park() -> void:
 	await tap("summon")
 	await sec(1.2)
 	check(g.garage[g.cur]["k"] == "sport" and g.cash == 4950 and g.pos2().distance_to(Vector2(g.car_x, g.car_z)) < 12.0, "car comes for 50")
-	check(g.garage[0].has("at") and absf(g.garage[0]["at"][0] - 900.0) < 1.0, "the old car stays in the street")
+	check(g.garage[0].has("at") and absf(g.garage[0]["at"][0] - 2330.0) < 1.0, "the old car stays in the street")
 	g.yaw = 0.9
 	g.yaw_hold = 5.0
 	await sec(0.6)
 	await shot("park_came")
 	# سيارتي الأولى واگفة بالشارع: أروحلها وأصعد
-	await foot(900.0, 846.8, PI)
+	await foot(2330.0, 1410.8, PI)
 	await sec(1.6)
 	check(g.park.near() == 0 and g.b_enter.visible, "my other car waits, door button")
 	await shot("park_street")
@@ -462,7 +462,7 @@ func _park() -> void:
 	g.my_car()["f"] = 1.0
 	g.in_car = false
 	# القفز
-	await foot(1302.0, 849.8, PI / 2.0)
+	await foot(2482.0, 1413.8, PI / 2.0)
 	for run in [false, true]:
 		g.cam_h = PI / 2.0
 		g.yaw = PI / 2.0

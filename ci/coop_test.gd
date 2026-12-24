@@ -68,10 +68,12 @@ func _run() -> void:
 	g.set_quality(0)
 	var t: float = 0.0
 	if who == "p1":
+		g.account.asked = true
 		g.front.enter()
 	else:
 		await wait(4.0 + float(who.substr(1)) * 0.6)
 		await wait(2.0)
+		g.account.asked = true
 		g.front.enter()
 	t = 0.0
 	while (g.mode != "play" or g.net.players.size() < 5) and t < 120.0:
@@ -84,31 +86,31 @@ func _run() -> void:
 	g.garage[0]["f"] = 1.0
 	g.cur = 0
 	g._make_car()
-	var z0: float = 4 * 140.0 + 3.6
-	var z1: float = 6 * 140.0 + 3.6
+	var z0: float = 1404.0 + 4.6
+	var z1: float = 1404.0 - 4.6
 	match who:
 		"p1":
-			car(470.0, z0, PI / 2.0)
+			car(2400.0, z0, PI / 2.0)
 			g.in_car = true
 		"p2":
-			car(400.0, z0 + 9.0, PI / 2.0)
+			car(2330.0, z0 + 9.0, PI / 2.0)
 			g.in_car = false
-			g.me_x = 470.0
+			g.me_x = 2400.0
 			g.me_z = z0 + 3.5
 		"p3":
-			car(380.0, z0 + 9.0, PI / 2.0)
+			car(2310.0, z0 + 9.0, PI / 2.0)
 			g.in_car = false
-			g.me_x = 468.0
+			g.me_x = 2398.0
 			g.me_z = z0 - 3.5
 		"p4":
-			car(500.0, z1, PI / 2.0)
+			car(2430.0, z1, PI / 2.0)
 			g.garage[0]["f"] = 0.0
 			g.in_car = true
 		"p5":
-			car(500.0 + 2.75 + 3.3 + 2.4, z1, PI / 2.0)
+			car(2430.0 + 2.75 + 3.3 + 2.4, z1, PI / 2.0)
 			g.in_car = true
 		"p6":
-			car(560.0, z0 + 8.6, PI / 2.0)
+			car(2490.0, z0 + 8.6, PI / 2.0)
 			g.in_car = true
 	flag("ready_" + who)
 	for k in NAMES:
@@ -172,8 +174,8 @@ func _rider() -> void:
 		g.stop_dance()
 	else:
 		var hx := Vector2(g.me_x, g.me_z)
-		g.me_x = 472.0
-		g.me_z = 4 * 140.0 + 7.6
+		g.me_x = 2402.0
+		g.me_z = 1404.0 + 7.6
 		var w8: int = 0
 		for k in 60:
 			await wait(0.2)

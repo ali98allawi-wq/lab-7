@@ -101,6 +101,7 @@ func _run() -> void:
 	g.set_quality(0)
 	var t: float = 0.0
 	if who == "host":
+		g.account.asked = true
 		g.front.enter()
 		while g.mode != "play" and t < 30.0:
 			await wait(0.2)
@@ -142,6 +143,7 @@ func _run() -> void:
 		return
 	await wait(3)
 	await wait(3.0)
+	g.account.asked = true
 	g.front.enter()
 	while (g.mode != "play" or not names().has("حويدر")) and t < 90.0:
 		await wait(0.2)

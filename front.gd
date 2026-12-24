@@ -71,6 +71,20 @@ func menu() -> void:
 	ic.size = Vector2(70, 70)
 	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.add_child(ic)
+	# الحساب بصف الإعدادات
+	var a: Button = game._button(game.menu_ui, "", game.CARD, func() -> void:
+		game.account.show())
+	a.name = "account"
+	a.size = Vector2(70, 70)
+	a.position = Vector2(s.x - 174.0, 20)
+	var ai: Control = game.IconPad.new()
+	ai.kind = "face"
+	ai.bare = true
+	ai.lit = game.account.on()
+	ai.tone = game.CARD
+	ai.size = Vector2(70, 70)
+	ai.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	a.add_child(ai)
 	var v: Label = game._label(game.menu_ui, "النسخة %s" % Version.NAME, 18, TXT)
 	v.position = Vector2(22, s.y - 38.0)
 	v.add_theme_color_override("font_outline_color", Color("0b2f38"))
@@ -162,6 +176,11 @@ func worlds() -> void:
 
 func enter() -> void:
 	if busy():
+		return
+	if game.account.ask_first():
+		return
+	if game.account.st == "out":
+		game.account.show()
 		return
 	game.close_now()
 	if game.made:

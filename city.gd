@@ -141,6 +141,8 @@ func _init(r: Node3D, m: Material, f: Font) -> void:
 			p.append(Vector2(v[0], v[1]))
 		boats[k] = p
 	ships = d["ships"]
+	for q in d["parks"]:
+		parks.append(Rect2(q[0], q[1], q[2] - q[0], q[3] - q[1]))
 	MOSQUE = Vector2(float(d["mosque"][0]), float(d["mosque"][1]) - 43.0)
 	_make_palm()
 	flags = Flags.new()

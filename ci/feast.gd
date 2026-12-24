@@ -220,7 +220,7 @@ func _run() -> void:
 	await sec(1.5)
 	check(g.feast.folk.is_empty(), "people go when far")
 	# ===== الحركات من قريب =====
-	await foot(1412.0, 851.0, 0.0)
+	await foot(2592.0, 1415.0, 0.0)
 	for q in [[0, 0.35, "phone"], [1, 0.3, "watch"], [2, -0.6, "hip"], [3, 0.2, "cross"], [6, -0.9, "call"]]:
 		g.idle_i = q[0]
 		g.still = 0.0
@@ -235,7 +235,7 @@ func _run() -> void:
 	g.idle_show = 0.0
 	g.idle_i = 0
 	# ===== العصا =====
-	await foot(1412.0, 851.0, 0.0)
+	await foot(2592.0, 1415.0, 0.0)
 	await sec(0.4)
 	check(g.stick.modulate.a == 0.0, "stick hidden")
 	var p := Vector2(230, 500)
@@ -263,9 +263,9 @@ func _run() -> void:
 	g.kit.has = true
 	g.bag = {"water": 3, "chips": 4, "band": 2, "tools": 1, "dates": 2, "cola": 1}
 	g.kit.cans = 2
-	await foot(1412.0, 849.0, PI / 2.0)
-	g.car_x = 1417.0
-	g.car_z = 846.0
+	await foot(2592.0, 1413.0, PI / 2.0)
+	g.car_x = 2597.0
+	g.car_z = 1410.0
 	g.car_h = 0.4
 	g.life.blood = 40.0
 	g.my_car()["f"] = 0.4
@@ -318,10 +318,10 @@ func _run() -> void:
 	g.close_now()
 	# ===== فوگ السيارة =====
 	g.car_h = 0.0
-	g.car_x = 1412.0
-	g.car_z = 851.0
+	g.car_x = 2592.0
+	g.car_z = 1415.0
 	g.v = 0.0
-	await foot(1412.0, 854.2, PI)
+	await foot(2592.0, 1418.2, PI)
 	g.me_v = 0.0
 	g.joy = Vector2(0, -1)
 	await sec(0.35)
@@ -331,7 +331,7 @@ func _run() -> void:
 	await sec(0.7)
 	check(g.me_y > 0.5, "on the car %.2f" % g.me_y)
 	await shot("on_car")
-	await foot(1430.0, 851.0, PI)
+	await foot(2610.0, 1415.0, PI)
 	# ===== الخريطة =====
 	g.open_map()
 	await sec(0.8)

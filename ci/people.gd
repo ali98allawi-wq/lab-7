@@ -51,9 +51,9 @@ func gap(x: float, z: float) -> float:
 # التكسي يلف من جنب سيارة واگفة بدربه
 func cab() -> void:
 	g.in_car = false
-	g.car_x = 60.0
-	g.car_z = 60.0
-	await foot(400.0, 280.0 + 9.8, 0.0, 2.0)
+	g.car_x = 2700.0
+	g.car_z = 1411.0
+	await foot(2360.0, 1413.4, 0.0, 2.0)
 	g.rides.order(place("wash"))
 	var t: float = 0.0
 	var put: bool = false
@@ -150,7 +150,7 @@ func _run() -> void:
 	g.hello()
 	check(se["say"] <= 0.0, "nobody behind me answers")
 	# الشارع: الناس تلف من جنبي
-	await foot(400.0, 280.0 + 9.8, 0.0, 6.0)
+	await foot(2360.0, 1413.4, 0.0, 6.0)
 	var pd: Dictionary = {}
 	for i in 60:
 		if not g.crowd.peds.is_empty():
@@ -177,18 +177,18 @@ func _run() -> void:
 	# البانزين: سيارة تمشي 4 كم تصرف العُشر
 	var c: Dictionary = g.my_car()
 	c["f"] = 1.0
-	g.car_x = 420.0
-	g.car_z = 300.0
-	g.car_h = 0.0
+	g.car_x = 2340.0
+	g.car_z = 1404.0
+	g.car_h = PI / 2.0
 	g.in_car = true
 	g.v = 15.0
-	var z0: float = g.car_z
+	var z0: float = g.car_x
 	g.gas_id = 5
-	while absf(g.car_z - z0) < 90.0:
+	while absf(g.car_x - z0) < 90.0:
 		await process_frame
 	g.gas_id = -1
 	g.v = 0.0
-	var used: float = (1.0 - c["f"]) / absf(g.car_z - z0) * 1000.0
+	var used: float = (1.0 - c["f"]) / absf(g.car_x - z0) * 1000.0
 	check(used > 0.012 and used < 0.0145, "a tank lasts %.0f km" % (1.0 / used))
 	check(g.xp_need() == 150.0, "level 1 needs %.0f" % g.xp_need())
 	await cab()

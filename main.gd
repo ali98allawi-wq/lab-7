@@ -3,6 +3,7 @@ extends Node3D
 
 const City = preload("res://city.gd")
 const Rides = preload("res://rides.gd")
+const Account = preload("res://account.gd")
 const Posts = preload("res://posts.gd")
 const Ships = preload("res://ships.gd")
 const Spots = preload("res://spots.gd")
@@ -341,6 +342,7 @@ var rides: Rides
 var ships: Ships
 var spots: Spots
 var posts: Posts
+var account: Account
 var scene: Scene
 var b_skip: IconPad
 var b_tow: IconPad
@@ -599,6 +601,11 @@ func _build() -> void:
 	posts.game = self
 	add_child(posts)
 	posts.setup()
+	account = Account.new()
+	account.game = self
+	account.name = "Account"
+	add_child(account)
+	account.setup()
 	scene = Scene.new()
 	scene.game = self
 	add_child(scene)
@@ -4554,6 +4561,8 @@ func _notification(what: int) -> void:
 			_ask_exit(close_now)
 	elif what == NOTIFICATION_APPLICATION_PAUSED and ready_ok:
 		_save()
+		if account.on() and mode == "play":
+			account.push()
 
 
 func _dist_text(d: float) -> String:

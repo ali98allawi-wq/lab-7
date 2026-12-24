@@ -142,6 +142,7 @@ func _run() -> void:
 	await tap("رجوع")
 	check(await menu_drawn(), "menu after settings")
 	# لاعب جديد: الشخصية أول وبعدين المدينة
+	g.account.asked = true
 	await tap("ابدء")
 	t = 0.0
 	while not g.maker.on() and t < 12.0:

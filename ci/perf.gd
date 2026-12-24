@@ -24,6 +24,7 @@ func _run() -> void:
 	g._begin()
 	g.auto_q = false
 	var food: Dictionary = {}
+	var home: Dictionary = g.city.places[0]
 	var show: Dictionary = {}
 	for p in g.city.places:
 		if p["id"] == "food":
@@ -32,7 +33,7 @@ func _run() -> void:
 			show = p
 	for q in 3:
 		g.set_quality(q)
-		for s in [["street", 900.0, 843.4, PI / 2.0, true], ["center", 1263.0, 700.0, 0.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", 1470.0, 537.0, PI, false]]:
+		for s in [["street", home["x"] + 60.0, home["rz"] + 3.4, PI / 2.0, true], ["center", home["x"] - 60.0, home["rz"] - 3.4, -PI / 2.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", g.city.MOSQUE.x, g.city.MOSQUE.y + 26.0, PI, false], ["hill", 1850.0, 400.0, 0.0, false]]:
 			if g.get("feast") != null:
 				# أثقل حالة: الكل يهوس
 				g.music.on = s[0] == "mosque"

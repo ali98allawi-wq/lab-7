@@ -63,9 +63,15 @@ func tone(path: String, sec_n: int) -> void:
 # نسوق السيارة لنقطة الشغل ونوگف
 func park(q: Vector2) -> void:
 	g.in_car = true
-	g.car_x = q.x
-	g.car_z = roundf(q.y / 140.0) * 140.0 + (3.4 if q.y > roundf(q.y / 140.0) * 140.0 else -3.4)
-	g.car_h = PI / 2.0
+	var e: Dictionary = g.nav.snap_road(q.x, q.y)
+	var f: Vector2 = e["f"]
+	var o := Vector2(-f.y, f.x) * g.city.lane(e["e"])
+	if (q - Vector2(e["p"])).dot(o) < 0.0:
+		f = -f
+		o = -o
+	g.car_x = e["p"].x + o.x
+	g.car_z = e["p"].y + o.y
+	g.car_h = atan2(f.x, f.y)
 	g.cam_h = g.car_h
 	g.v = 0.0
 
@@ -90,7 +96,7 @@ func extra() -> void:
 	g.music.play(0)
 	await sec(0.8)
 	check(g.music.me.playing and g.music.on, "music plays")
-	await foot(1300.0, 849.8, PI / 2.0)
+	await foot(2480.0, 1413.8, PI / 2.0)
 	g.music.open()
 	await sec(0.8)
 	await shot("music")
@@ -129,7 +135,7 @@ func extra() -> void:
 		c["c"] = {"bike": "d9a21a", "scooter": "31566e", "chopper": "8e1220", "tour": "0e2742", "race": "17432f"}[k]
 		g.garage.append(c)
 		g.take_car(g.garage.size() - 1)
-		park(Vector2(900.0, 843.0))
+		park(Vector2(2330.0, 1407.0))
 		await sec(1.2)
 		g.gas_id = 5
 		await sec(2.5)
@@ -227,7 +233,7 @@ func extra() -> void:
 	# خلص البانزين: سطحة بفلوس
 	var fu: float = g.my_car()["f"]
 	g.my_car()["f"] = 0.0
-	park(Vector2(700.0, 5 * 140.0 + 3.6))
+	park(Vector2(2420.0, 1407.4))
 	g.in_car = true
 	g.v = 0.0
 	g._slow()
@@ -375,7 +381,7 @@ func cars_test() -> void:
 		g.garage = [c]
 		g.take_car(0)
 		g.crowd.cars = []
-		park(Vector2(900.0, 843.0))
+		park(Vector2(2330.0, 1407.0))
 		await sec(0.8)
 		g.gas_id = 5
 		var top: float = 0.0
@@ -752,7 +758,7 @@ func _run() -> void:
 	await cars_test()
 	await hotel_test()
 	# ساحة العلم والجسر
-	await foot(1330.0, 860.0, 0.0)
+	await foot(2510.0, 1424.0, 0.0)
 	await shot("plaza")
 	g.weather = 2
 	g._sky_update(1.0)

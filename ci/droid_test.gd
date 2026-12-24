@@ -63,7 +63,7 @@ func _run() -> void:
 	# النهر والبلم: ماي بشادر جديد، لازم ينرسم على أندرويد
 	g.set_quality(0)
 	g.in_car = false
-	g.me_x = g.city.docks[0]["x"] + 3.0
+	g.me_x = g.city.docks[0]["e"].x + 1.0
 	g.me_z = g.city.docks[0]["z"]
 	g.me_h = PI / 2.0
 	g.cam_h = PI / 2.0
@@ -77,8 +77,8 @@ func _run() -> void:
 	for q in [0, 2]:
 		g.set_quality(q)
 		g.in_car = true
-		g.car_x = 900.0
-		g.car_z = 843.4
+		g.car_x = 2330.0
+		g.car_z = 1407.4
 		g.car_h = PI / 2.0
 		g.cam_h = g.car_h
 		g.yaw = 0.6
@@ -99,8 +99,8 @@ func _run() -> void:
 	await sec(8.0)
 	# جديد 3.8 على أندرويد: الوگعة، القفزة، البارك وصور السيارات
 	g.hotel.reset() if g.hotel.has_method("reset") else null
-	g.me_x = 1302.0
-	g.me_z = 849.8
+	g.me_x = 2482.0
+	g.me_z = 1413.8
 	g.cam_h = 1.5
 	await sec(3.0)
 	g._hop()

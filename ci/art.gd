@@ -85,11 +85,11 @@ func _run() -> void:
 	g.hour = 10.0
 	g.weather = 0
 	c = Camera3D.new()
-	c.far = 900.0
+	c.far = 2330.0
 	g.sv.add_child(c)
 	# شاشة التحميل: الجماعة والسيارات على شارع النهر
-	var x: float = 7 * 140.0
-	var z: float = 770.0
+	var x: float = 2360.0
+	var z: float = 1408.0
 	g.in_car = false
 	g.me_x = x
 	g.me_z = z - 40.0
@@ -152,8 +152,8 @@ func _run() -> void:
 	look(Vector3(960, 150, 1000), Vector3(1040, 0, 760), 50.0)
 	await sec(0.6)
 	await shot("map")
-	var pk: int = g.city.parks[0]
-	look(Vector3((pk / 100) * 140.0 + 70.0, 60, (pk % 100) * 140.0 + 175.0), Vector3((pk / 100) * 140.0 + 70.0, 0, (pk % 100) * 140.0 + 72.0), 50.0)
+	var pk: Rect2 = g.city.parks[0]
+	look(Vector3(pk.get_center().x, 60, pk.end.y + 40.0), Vector3(pk.get_center().x, 0, pk.get_center().y), 50.0)
 	await sec(0.6)
 	await shot("tasks")
 	g.env.fog_enabled = true
@@ -176,13 +176,13 @@ func _run() -> void:
 	await sec(3.5)
 	await shot("auction")
 	# نفس الشارع بالجودات الثلاثة
-	g.me_x = 1300.0
-	g.me_z = 849.0
+	g.me_x = 2480.0
+	g.me_z = 1413.0
 	for q in 3:
 		g.set_quality(q)
 		g.show_cars = 0
-		car("sedan", "1f7fd1", 1309.5, 844.4, PI / 2.0 + 0.5)
-		look(Vector3(1303.0, 1.9, 843.0), Vector3(1312.0, 1.5, 841.5), 60.0)
+		car("sedan", "1f7fd1", 1309.5, 1408.4, PI / 2.0 + 0.5)
+		look(Vector3(2483.0, 1.9, 1407.0), Vector3(2492.0, 1.5, 1405.5), 60.0)
 		await sec(1.5)
 		await shot("q%d" % q)
 		clean()

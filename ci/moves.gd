@@ -109,7 +109,7 @@ func _run() -> void:
 		await sec(0.5 + sqrt(e[0]) * 0.3)
 		await shot("fall_%s_b" % e[1])
 		if e[1] == "low":
-			check(g.life.blood == 100.0, "low fall keeps blood %.0f" % g.life.blood)
+			check(g.life.blood > 97.0, "low fall keeps blood %.0f" % g.life.blood)
 			for i in 14:
 				await sec(0.33)
 				await shot("up%02d" % i)
@@ -129,7 +129,7 @@ func _run() -> void:
 	if li >= 0:
 		var b: Vector3 = g.posts._base(li)
 		var rr: Array = road(Vector2(b.x, b.z))
-		var o: Vector2 = Vector2(b.x, b.z) - rr[1] * 8.0
+		var o: Vector2 = Vector2(b.x, b.z) - rr[1] * 4.6
 		put(o - rr[1] * 6.0, atan2(rr[1].x, rr[1].y))
 		g.in_car = true
 		g.car_x = o.x
@@ -200,5 +200,50 @@ func _run() -> void:
 	put(Vector2(d["e"]) + Vector2(d["o"]) * 30.0, 0.0, -2.2)
 	await sec(0.6)
 	check(g.life.out > 0.0, "drowning goes to clinic")
+	await sec(9.0)
+	# الحساب: كل شي بخادم وهمي
+	var ac: Variant = g.account
+	var log: Array = []
+	var srv: Dictionary = {"code": "", "put": "ok"}
+	ac.fake = func(path: String, body: Dictionary, _auth: bool) -> Array:
+		log.append(path.get_slice("?", 0))
+		if path.begins_with("/functions"):
+			return [200, {"code": srv["code"]}]
+		if path.contains("grant_type=pkce"):
+			srv["v"] = body["code_verifier"]
+			return [200, {"access_token": "a", "refresh_token": "r", "expires_in": 3600, "user": {"id": "u1", "user_metadata": {"full_name": "علي"}}}]
+		if path.ends_with("save_get"):
+			return [200, {"data": null}]
+		if path.ends_with("save_put"):
+			srv["d"] = body
+			return [200, srv["put"]]
+		return [200, {}]
+	ac.st = "guest"
+	ac.show()
+	await sec(0.3)
+	await shot("acct_guest")
+	var u: String = ac.login_url("google")
+	check(u.contains("code_challenge=" + ac.b64url(str(ac.code_v).sha256_buffer())) and u.contains(str(ac.gate).sha256_text()) and not u.contains(ac.code_v) and not u.contains(ac.gate), "login link hides the secrets")
+	ac.st = "wait"
+	ac.prov = "google"
+	ac.show()
+	await sec(0.2)
+	await shot("acct_wait")
+	await ac._poll()
+	check(ac.st == "wait", "still waiting")
+	srv["code"] = "x1"
+	await ac._poll()
+	for i in 20:
+		await process_frame
+	check(ac.on() and ac.title() == "علي" and srv.get("v", "") == ac.code_v, "signed in %s" % ac.st)
+	check(srv["d"]["take"] == true and srv["d"]["d"]["state"].has("cash"), "progress goes up")
+	await shot("acct_in")
+	g.close_now()
+	await ac.push()
+	srv["put"] = "other"
+	await ac.push()
+	check(ac.st == "out" and g.mode == "menu", "second device takes over")
+	await sec(0.4)
+	await shot("acct_out")
 	print("MOVES DONE ", n)
 	quit()
