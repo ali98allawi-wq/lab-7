@@ -10,6 +10,9 @@ for i,k in enumerate(('body','head')):
 print('spec',S[:,:1024].mean(),S[:,1024:2048].mean()); N=np.dstack([S,N[...,1],N[...,2]]) # أحمر=X أخضر=Y أزرق=لمعة
 cv2.imwrite(O+'tex/hq_m5_x.png',N)
 for f in ('hq_m5.png','hq_m5_x.png'): pathlib.Path(O+'tex/'+f+'.import').write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=2\ncompress/high_quality=%s\ncompress/normal_map=2\nmipmaps/generate=true\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'%('true'))
+# الراس ملفوف بالصورة: نقسم القطعة من نصها حتى حافة ورا الراس ما تاخذ لون الوجه (الخط الي بالشعر)
+u=a['uv'][:,:,0].mean(1)*2.5; a['ch']=a['ch']*2+((u>1.5)&(u<2)).astype(a['ch'].dtype)
+a['T']=a['T'].resize((640,256)); save(a,'av_m5'); os.replace('out/av_m5.m3d',O+'av_m5.m3d')
 _,R0,R1=pickle.load(open('clips.pkl','rb')); pk=pack.Pack(); H={}
 for k,n,fps,sp in (('stop_m','m_run_stop',30,1.45),):
     Q,P,ln,v=clip(n,fps,True,R0); leg=R0[3]['thigh_l'][1]-R0[3]['foot_l'][1]; z=P[:,2]; s=np.convolve(np.pad(z,6,mode='reflect',reflect_type='odd'),np.hanning(15)[1:-1]/np.hanning(15).sum(),'valid'); s=s[:len(z)]; vz=np.gradient(s)*leg*(len(z)-1)/ln*sp; P=P.copy(); P[:,2]-=s; P[:,0]-=np.linspace(P[0,0],P[-1,0],len(P)); e=np.linspace(0,1,len(P)); 

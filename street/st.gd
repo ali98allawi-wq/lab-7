@@ -481,9 +481,9 @@ func _camera(dt: float) -> void:
 	var hit: Dictionary = me._ray(piv, e + b.z * 0.25, 1)
 	if not hit.is_empty() and not (hit["collider"] is RigidBody3D):
 		tight = piv.distance_to(hit["position"]) < 2.3
-		e = piv.lerp(e, clampf((piv.distance_to(hit["position"]) - 0.25) / piv.distance_to(e), 0.12, 1.0))
+		e = piv.lerp(e, clampf((piv.distance_to(hit["position"]) - 0.25) / piv.distance_to(e), 0.42, 1.0))
 	# الحايط لازگ وراه: الكاميرا تصعد وتباوع من فوگ بدل ما تدخل بظهره
-	lift = lerpf(lift, 0.75 if tight else 0.0, 1.0 - exp(-dt * (5.0 if tight else 1.2)))
+	lift = lerpf(lift, 0.42 if tight else 0.0, 1.0 - exp(-dt * (5.0 if tight else 1.2)))
 	e.y = maxf(e.y, _low(e) + 0.25)
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
