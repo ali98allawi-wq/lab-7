@@ -322,6 +322,18 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			want_v *= smoothstep(0.05, 0.25, jl)
 			if jl > (0.16 if m > 0.08 else ap.current_animation_length - float(moves["jump_m"]["down"]) - 0.05):
 				lock = ""
+	if lock.begins_with("leap"):
+		var dn: float = float(moves[lock]["down"])
+		if fly:
+			if ap.current_animation_position > dn - 0.02:
+				ap.seek(dn - 0.02, false)
+		elif m <= 0.08 or jl > float(moves[lock]["len"]) - dn - 0.03:
+			lock = ""
+			if m > 0.08:
+				# يرجع لدورة الركض من نفس الخطوة
+				var rc: String = "run_m" if vel > 4.2 else "jog_m"
+				_play(rc, 0.12)
+				ap.seek(fposmod(float(phase0[rc]) - 0.15 + (0.0 if jside > 0.0 else 0.5), 1.0) * ap.get_animation(rc).length, false)
 	var da: float = 0.0
 	if m > 0.08:
 		da = angle_difference(yaw, atan2(to.x, to.z))
@@ -381,8 +393,8 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			jl = 0.0
 			if jk == 1:
 				ap.seek(float(moves["jump_m"]["down"]), false)
-			if jk == 2 and _loco(clip) and ap.current_animation == clip:
-				ap.seek(fposmod(float(phase0.get(clip, 0.0)) + (0.0 if jside > 0.0 else 0.5), 1.0) * ap.get_animation(clip).length, false)
+			if jk == 2 and lock.begins_with("leap"):
+				ap.seek(float(moves[lock]["down"]), false)
 			if hard_v > 4.6:
 				land_t = 0.0
 				stop_t = -1.0
@@ -391,9 +403,11 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 				ap.seek(0.0, false)
 				vel *= 0.3
 			else:
-				dip_v -= 0.0 if jk == 1 else clampf(hard_v * 0.42, 0.5, 2.6)
-			landed = 0.30 if hard_v > 4.0 else 0.12
-			vel *= 0.55 if hard_v > 4.0 else 0.85
+				dip_v -= 0.0 if jk > 0 else clampf(hard_v * 0.42, 0.5, 2.6)
+			# الي يطفر وهو يركض يكمل بنفس سرعته
+			if jk != 2 or hard_v > 4.6:
+				landed = 0.30 if hard_v > 4.0 else 0.12
+				vel *= 0.55 if hard_v > 4.0 else 0.85
 			vy = 0.0
 			landing.emit(hard_v)
 	elif gy < p.y - 0.42:
@@ -405,7 +419,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
 	ground = gy
 	global_position = p
-	state("walk" if stop_t < 0.0 and land_t < 0.0 and lock != "jump_m" else "stop")
+	state("walk" if stop_t < 0.0 and land_t < 0.0 and lock != "jump_m" and not lock.begins_with("leap") else "stop")
 	if gait == 2 and vel > 5.0 and not fly:
 		_trip()
 
@@ -452,7 +466,10 @@ func jump() -> void:
 		return
 	jk = 2
 	jside = 1.0 if sk.get_bone_global_pose(LEG_L + 2).origin.z > sk.get_bone_global_pose(LEG_R + 2).origin.z else -1.0
-	_launch(4.1)
+	lock = "leap_m" if jside > 0.0 else "leapr_m"
+	_play(lock, 0.09)
+	ap.seek(0.0, false)
+	_launch(float(moves[lock]["vy"]))
 
 
 # يعثر بشي واطي وهو يركض بسرعة: لازم الشي جوّه الركبة، والگاع وراه فاضية تكفي وگعته
@@ -889,11 +906,11 @@ func _climb_pose() -> void:
 		fo = [0.0, 0.0]
 		pel = lerpf(pel, 0.0, minf(1.0, dt * 8.0))
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
-		if jk != 1:
+		if jk == 0:
 			_fly_pose(fw)
 		return
 	_ground_pose(dt)
-	if fw > 0.0 and jk != 1:
+	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
 
 
@@ -931,18 +948,6 @@ func _ground_pose(dt: float) -> void:
 
 
 func _fly_pose(a: float) -> void:
-	var s: float = clampf(vy / maxf(jv, 0.1), -1.0, 1.0)
-	if jk == 2:
-		# رجل لگدام ورجل لورا والإيدين عكسهم، وقبل النزلة الگدامية تنزل للگاع
-		var dn: float = smoothstep(0.1, 1.0, -s)
-		var le: int = LEG_L if jside > 0.0 else LEG_R
-		var tr: int = LEG_R if jside > 0.0 else LEG_L
-		_ik(le, Vector3(0.10 * jside, lerpf(0.36, 0.13, dn), lerpf(0.40, 0.30, dn)), Vector3(0.18 * jside, 1.0, 2.0), a, true)
-		_ik(tr, Vector3(-0.10 * jside, lerpf(0.30, 0.34, dn), lerpf(-0.44, -0.36, dn)), Vector3(-0.18 * jside, 0.6, 1.6), a, true)
-		_twist(tr + 2, Quaternion(Vector3.RIGHT, 0.7), a)
-		_ik(ARM_L if jside < 0.0 else ARM_R, Vector3(-0.24 * jside, 1.24, 0.36), Vector3(-0.7 * jside, 0.5, -0.4), a * 0.9, false)
-		_ik(ARM_R if jside < 0.0 else ARM_L, Vector3(0.36 * jside, 1.10, -0.24), Vector3(0.8 * jside, 0.9, -1.0), a * 0.9, false)
-		return
 	var w: float = clampf(absf(vy) / 3.0, 0.35, 1.0) * a
 	_ik(LEG_L, Vector3(0.12, 0.20, 0.10), Vector3(0.2, 0.8, 1.6), w * 0.8, true)
 	_ik(LEG_R, Vector3(-0.12, 0.13, -0.10), Vector3(-0.2, 0.7, 1.5), w * 0.8, true)

@@ -162,6 +162,8 @@ func _go() -> void:
 	for k in 6:
 		await wait(0.11)
 		await shot("14_leap_%02d" % k)
+	await wait(0.25)
+	say("leap runs on", not me.fly and me.vel > 5.4 and me.clip.begins_with("run"), "v %.2f %s" % [me.vel, me.clip])
 	st.bot = {"stick": Vector2(1, 0), "fast": true}
 	await wait(0.25)
 	await shot("13_turn")
@@ -194,6 +196,7 @@ func _go() -> void:
 	st.cy = 1.2
 	st.piv = me.global_position + Vector3(0, 1.46, 0)
 	st.bot = {"stick": Vector2(0, -1).rotated(st.cy)}
+	st.idle_look = -30.0
 	for k in 90:
 		await wait(0.03)
 		if me.mode == "fall":

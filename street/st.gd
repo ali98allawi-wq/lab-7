@@ -489,6 +489,9 @@ var sk_v: float = 0.0
 var _hs: float = -9.0
 
 
+var cam_low: float = 0.0
+
+
 func _camera(dt: float) -> void:
 	var at: Vector3
 	var want_d: float
@@ -497,7 +500,14 @@ func _camera(dt: float) -> void:
 	var h: float
 	var tilt: float = 0.0
 	if mode == "walk" or mode == "enter" and me.ride_on == "":
-		h = 1.46
+		# من يوگع الكاميرا تنزل وياه
+		var dn: float = 0.0
+		if me.mode == "rag":
+			dn = 0.75
+		elif me.mode == "fall":
+			dn = 0.75 * (1.0 - smoothstep(0.55, 0.95, me.fk))
+		cam_low = lerpf(cam_low, dn, 1.0 - exp(-dt * 3.0))
+		h = 1.46 - cam_low
 		at = me.global_position + Vector3(0, h, 0)
 		var r: float = smoothstep(3.5, 6.0, me.vel)
 		want_d = 3.0 + 0.45 * r
