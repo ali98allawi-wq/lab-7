@@ -3794,6 +3794,8 @@ func _cars_near() -> Array:
 	if not in_car:
 		var cd: Dictionary = Cars.DATA[my_car()["k"]]
 		out.append([car_x, car_z, car_h, cd["l"], cd["w"], 0.0, my_car()["k"]])
+	if ships != null and not ships.crew.is_empty():
+		out += ships.block()
 	for t in traffic:
 		if t["id"] >= 0 and absf(t["x"] - me_x) < 6.0 and absf(t["z"] - me_z) < 6.0:
 			var td: Dictionary = Cars.DATA[t["k"]]
@@ -4146,7 +4148,7 @@ func _focus_view(dt: float) -> void:
 	if f.is_empty():
 		f = {"t": "me", "d": 3.9, "h": 1.4, "yaw": 0.04, "look": 0.6, "mid": true}
 	# النافذة على اليمين تزيح الصورة لليسار، والشاشة الرئيسية بالنص
-	var push: float = 0.0 if f.get("mid", false) else 0.5
+	var push: float = 0.0 if f.get("mid", false) else 0.42
 	var at: Vector3 = Vector3.ZERO
 	var h: float = 0.0
 	if f["t"] is Vector3:
@@ -4188,7 +4190,7 @@ func _focus_view(dt: float) -> void:
 		cam.set_perspective(60.0, 0.3, 4200.0)
 		cam.h_offset = half / 0.3 * ui.size.x / maxf(ui.size.y, 1.0) * push * float(f["d"]) * smoothstep(0.0, 1.0, fc_k)
 		return
-	cam.set_frustum(half * 2.0, Vector2(half * ui.size.x / maxf(ui.size.y, 1.0) * push * smoothstep(0.0, 1.0, fc_k), 0.0), 0.3, 620.0)
+	cam.set_frustum(half * 2.0, Vector2(half * ui.size.x / maxf(ui.size.y, 1.0) * push * smoothstep(0.0, 1.0, fc_k), 0.0), 0.3, 4200.0)
 
 
 # الكاميرا جوّه سيارة عالية؟ نقربها من اللاعب بدل ما تشوف من داخلها
@@ -4273,7 +4275,7 @@ func _view(dt: float) -> void:
 	if fc_k > 0.0:
 		fc_k = 0.0
 		cam.h_offset = 0.0
-		cam.set_perspective(60.0, 0.3, 620.0)
+		cam.set_perspective(60.0, 0.3, 4200.0)
 	if scene.on:
 		scene.view(dt)
 		return

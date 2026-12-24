@@ -87,30 +87,30 @@ func _run() -> void:
 	g.cur = 0
 	g._make_car()
 	var z0: float = 1404.0 + 4.6
-	var z1: float = 1404.0 - 4.6
+	var z1: float = 1404.0 + 4.6
 	match who:
 		"p1":
-			car(2400.0, z0, PI / 2.0)
+			car(2507.0, z0, PI / 2.0)
 			g.in_car = true
 		"p2":
-			car(2330.0, z0 + 9.0, PI / 2.0)
+			car(2437.0, z0 + 9.0, PI / 2.0)
 			g.in_car = false
-			g.me_x = 2400.0
+			g.me_x = 2507.0
 			g.me_z = z0 + 3.5
 		"p3":
-			car(2310.0, z0 + 9.0, PI / 2.0)
+			car(2417.0, z0 + 9.0, PI / 2.0)
 			g.in_car = false
-			g.me_x = 2398.0
+			g.me_x = 2505.0
 			g.me_z = z0 - 3.5
 		"p4":
-			car(2430.0, z1, PI / 2.0)
+			car(2700.0, z1, PI / 2.0)
 			g.garage[0]["f"] = 0.0
 			g.in_car = true
 		"p5":
-			car(2430.0 + 2.75 + 3.3 + 2.4, z1, PI / 2.0)
+			car(2700.0 + 2.75 + 3.3 + 2.4, z1, PI / 2.0)
 			g.in_car = true
 		"p6":
-			car(2490.0, z0 + 8.6, PI / 2.0)
+			car(2600.0, z0 + 2.4, PI / 2.0)
 			g.in_car = true
 	flag("ready_" + who)
 	for k in NAMES:

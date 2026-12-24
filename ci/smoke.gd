@@ -65,7 +65,7 @@ func park(q: Vector2) -> void:
 	g.in_car = true
 	var e: Dictionary = g.nav.snap_road(q.x, q.y)
 	var f: Vector2 = e["f"]
-	var o := Vector2(-f.y, f.x) * g.city.lane(e["e"])
+	var o: Vector2 = Vector2(-f.y, f.x) * g.city.lane(e["e"])
 	if (q - Vector2(e["p"])).dot(o) < 0.0:
 		f = -f
 		o = -o

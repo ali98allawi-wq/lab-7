@@ -187,7 +187,7 @@ func _boat(nm: String, look_id: int, trail: bool) -> Node3D:
 	# البلّام كاعد ورا وإيده على ذراع المكينة
 	var man: Node3D = game.cars.person(People.seeded(700 + look_id * 13, "m"))
 	n.add_child(man)
-	man.position = Vector3(-0.06, DECK - City.WATER, -2.30)
+	man.position = Vector3(-0.06, DECK, -2.30)
 	man.state("sit")
 	n.set_meta("man", man)
 	var tag: Label3D = game.make_tag(nm, 1.75, Color.WHITE, 0.0036, 16.0)

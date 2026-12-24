@@ -1074,11 +1074,11 @@ func _lamps() -> void:
 # ضوا العمود عالگاع بالليل
 func _pools(g: Dictionary) -> void:
 	var s := Shader.new()
-	s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\nuniform float night = 0.0;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) * night * smoothstep(150.0, 90.0, length(VERTEX)); ALBEDO = vec3(1.0, 0.76, 0.46) * a * 0.62; }"
+	s.code = "shader_type spatial;\nrender_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;\nuniform float night = 0.0;\nvoid fragment() { float r = length(UV - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - r), 1.6) * night * smoothstep(150.0, 90.0, length(VERTEX)); ALBEDO = vec3(1.0, 0.76, 0.46) * a * 0.75; }"
 	pool_mat = ShaderMaterial.new()
 	pool_mat.shader = s
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(17.0, 17.0)
+	pm.size = Vector2(24.0, 24.0)
 	pm.material = pool_mat
 	for key in g:
 		var b := PackedFloat32Array()

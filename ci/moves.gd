@@ -110,9 +110,19 @@ func _run() -> void:
 		await shot("fall_%s_b" % e[1])
 		if e[1] == "low":
 			check(g.life.blood > 97.0, "low fall keeps blood %.0f" % g.life.blood)
+			g.yaw = 1.45
 			for i in 14:
 				await sec(0.33)
+				var c3: Camera3D = Camera3D.new()
+				c3.fov = 42.0
+				g.sv.add_child(c3)
+				var mp: Vector3 = g.me_node.global_position
+				c3.look_at_from_position(mp + Vector3(1.9, 1.7, 2.6), mp + Vector3(0, 0.45, 0), Vector3.UP)
+				c3.make_current()
+				await process_frame
 				await shot("up%02d" % i)
+				g.cam.make_current()
+				c3.queue_free()
 		elif e[1] == "mid":
 			check(g.life.blood < 95.0 and g.life.blood > 20.0, "mid fall hurts %.0f" % g.life.blood)
 			await sec(5.0)
@@ -206,7 +216,6 @@ func _run() -> void:
 	var log: Array = []
 	var srv: Dictionary = {"code": "", "put": "ok"}
 	ac.fake = func(path: String, body: Dictionary, _auth: bool) -> Array:
-		log.append(path.get_slice("?", 0))
 		if path.begins_with("/functions"):
 			return [200, {"code": srv["code"]}]
 		if path.contains("grant_type=pkce"):

@@ -319,9 +319,9 @@ func _run() -> void:
 	# ===== فوگ السيارة =====
 	g.car_h = 0.0
 	g.car_x = 2592.0
-	g.car_z = 1415.0
+	g.car_z = 1407.4
 	g.v = 0.0
-	await foot(2592.0, 1418.2, PI)
+	await foot(2592.0, 1410.6, PI)
 	g.me_v = 0.0
 	g.joy = Vector2(0, -1)
 	await sec(0.35)

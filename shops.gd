@@ -639,9 +639,14 @@ func _clothes() -> void:
 	for i in 6:
 		var mx: float = x + [-17.0, -12.0, -7.0, 7.0, 12.0, 17.0][i]
 		o.cyl(mx, 0.12, z1 - 1.4, 0.6, 0.6, 0.12, 12, "ffffff")
-		o.box(mx, 0.24, z1 - 1.4, 0.34, 0.85, 0.24, "2c3a42")
-		o.box(mx, 1.05, z1 - 1.4, 0.48, 0.62, 0.28, COLS[i])
-		o.dome(mx, 1.85, z1 - 1.4, 0.17, 8, 6, "f4f1e8", true)
+		var av: String = ["m3", "f3", "m12", "m5", "f1", "m10"][i]
+		var lk: Dictionary = People.look(av[0], "cf9a72", {}, {})
+		lk["av"] = av
+		var dn: Node3D = game.cars.person(lk)
+		cur["node"].add_child(dn)
+		dn.position = Vector3(mx, 0.24, z1 - 1.4)
+		dn.rotation.y = [0.25, -0.2, 0.15, -0.15, 0.2, -0.25][i]
+		dn.doll()
 		_prop(mx, z1 - 1.4, 1.0, 1.0)
 	_counter(x, z0 + 3.4, 5.0, 0.9, "a63d73", "ffffff")
 	o.box(x + 1.5, 1.15, z0 + 3.4, 0.6, 0.4, 0.4, "26363c")

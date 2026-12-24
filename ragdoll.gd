@@ -116,6 +116,8 @@ func _sub() -> void:
 			if k < 0.015:
 				p[q[1]] += fw * (0.015 - k) * 0.6 * q[3]
 				p[q[2]] -= fw * (0.015 - k) * 0.3 * q[3]
+		if it == 0:
+			_relax()
 		# الأطراف برّه الجذع
 		for i in [4, 5, 7, 8, 10, 13]:
 			_out(i, 0.175 if i < 9 else 0.15)
@@ -139,6 +141,40 @@ func _sub() -> void:
 				p[i] += out * 0.5
 				o[i] = p[i] - (p[i] - o[i]) * 0.3
 	still = still + H if mv < 0.35 else 0.0
+
+
+# من ينطرح عالگاع العضلات ترتخي: الرجلين تنمد والركب تنزل، وما يبقى نايم ورجليه مرفوعة
+func _relax() -> void:
+	var lie: float = clampf((0.52 - (p[0].y - fl[0])) * 5.0, 0.0, 1.0) * clampf((0.60 - (p[1].y - fl[1])) * 4.0, 0.0, 1.0)
+	if lie <= 0.0:
+		return
+	var d: Vector3 = p[0] - p[1]
+	d.y = 0.0
+	if d.length() < 0.1:
+		return
+	d = d.normalized()
+	var s := Vector3(-d.z, 0, d.x)
+	if s.dot(p[9] - p[12]) < 0.0:
+		s = -s
+	for q in [[9, 10, 11, 1.0, 0.10, 0.985], [12, 13, 14, -1.0, 0.17, 0.955]]:
+		var l1: float = p[q[0]].distance_to(p[q[1]])
+		var l2: float = p[q[1]].distance_to(p[q[2]])
+		var k: Vector3 = p[q[0]] + (d + s * float(q[3]) * float(q[4])).normalized() * l1
+		k.y = R[q[1]] + fl[q[1]] + 0.01
+		var a: Vector3 = p[q[0]] + (d + s * float(q[3]) * float(q[4])).normalized() * (l1 + l2) * float(q[5])
+		a.y = R[q[2]] + fl[q[2]]
+		for e in [[q[1], k, 0.050], [q[2], a, 0.062]]:
+			var m: Vector3 = (Vector3(e[1]) - p[e[0]]) * float(e[2]) * lie
+			p[e[0]] += m
+			# بدون ما تنضاف سرعة: يرتخي مو يرفس
+			o[e[0]] += m
+	# الإيدين تطيح يم الجسم، مو معلگة بالهوا
+	for q in [[4, 1.0], [5, 1.0], [7, -1.0], [8, -1.0]]:
+		var h: float = p[q[0]].y - R[q[0]] - fl[q[0]]
+		if h > 0.10:
+			var m := Vector3(0, -h * 0.05, 0) + s * float(q[1]) * 0.004
+			p[q[0]] += m * lie
+			o[q[0]] += m * lie
 
 
 # يدفع النقطة برّه أسطوانة الجذع

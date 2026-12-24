@@ -178,6 +178,41 @@ static func _av_mat(pk: String) -> ShaderMaterial:
 	return m
 
 
+# مليكان المحل: نفس المجسم، بس الوجه والأيادي لون واحد مثل البلاستك
+static var doll_sh: Shader = null
+
+
+func doll() -> void:
+	if doll_sh == null:
+		doll_sh = Shader.new()
+		doll_sh.code = """
+shader_type spatial;
+render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float top = 1.8;
+varying vec3 p;
+void vertex() { p = VERTEX; }
+void fragment() {
+	vec4 c = texture(tex, UV);
+	vec3 s = pow(c.rgb, vec3(1.0 / 2.2));
+	bool skin = s.r > s.b * 1.35 && s.r > 0.35 && s.g > s.b * 1.05;
+	if (p.y > top - 0.30 || (abs(p.x) > 0.24 && p.y < 1.0 && p.y > 0.6) || (skin && p.y > top - 0.42)) { c = vec4(0.79, 0.72, 0.60, 1.0); ROUGHNESS = 0.45; } else { ROUGHNESS = 0.85; }
+	ALBEDO = c.rgb;
+	ALPHA = c.a;
+	ALPHA_SCISSOR_THRESHOLD = 0.45;
+	SPECULAR = 0.3;
+	if (!FRONT_FACING) { NORMAL = -NORMAL; }
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = doll_sh
+	m.set_shader_parameter("tex", mi.material_override.get_shader_parameter("tex"))
+	m.set_shader_parameter("top", 1.80 if g == "m" else 1.68)
+	mi.material_override = m
+	ap.advance(0.0)
+	set_process(false)
+
+
 static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
 	var key: String = pk + str(lv)
 	if meshes.has(key):
