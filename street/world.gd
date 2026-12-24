@@ -17,7 +17,8 @@ var rng := RandomNumberGenerator.new()
 var poles: Array = []
 var glass_m: StandardMaterial3D
 var sun: DirectionalLight3D
-var wind: Array = []
+var props: Props
+const Props = preload("res://props.gd")
 
 
 func tx(n: String) -> Texture2D:
@@ -179,7 +180,9 @@ func build() -> void:
 	leaf("leaf", "leaf", 0.06, 0.42)
 	leaf("bush", "bush", 0.02, 0.42)
 	leaf("frond", "frond", 0.10, 0.35)
-	leaf("grass", "grass", 0.05, 0.4)
+	leaf("grass", "grass4", 0.05, 0.4)
+	props = Props.new()
+	props.leafy = mats["_l"]
 	plain("flat", Color.WHITE, 0.75, 0.0)
 	plain("steel", Color.WHITE, 0.45, 0.6)
 	glass_m = plain("glass", Color("1c262c"), 0.06, 0.55)
@@ -542,7 +545,9 @@ func _lots() -> void:
 			while z < LEN - 14.0:
 				var k: int = i % 7
 				var c := Vector3(s * (HALF + WALK + 14.0 + rng.randf_range(0.0, 3.0)), KERB, t * z)
-				if k == 3:
+				if k == 1 and t > 0.0:
+					_shop(s, t * z)
+				elif k == 3:
 					_empty_lot(s, t * z)
 				else:
 					_house(c, s, k)
@@ -660,6 +665,43 @@ func _house(c: Vector3, s: float, k: int) -> void:
 		skirt(nc.x - 12, nz - 0.11, nc.x + 12, nz + 0.11, KERB, 0.7)
 
 
+# محل طابوگ بأبواب رول شتر وسلم حريق وأغراض گدامه
+func _shop(s: float, z: float) -> void:
+	var f := Vector3(-s, 0, 0)
+	var g := Vector3(0, 0, 1)
+	var d: float = 11.0
+	var c := Vector3(s * (HALF + WALK + 2.6 + d / 2.0), KERB, z)
+	var w: float = 17.0
+	var h: float = 7.4
+	var face: Vector3 = c + f * d / 2.0
+	var trim := Color("d8cfbd").srgb_to_linear()
+	box("brick", c, Vector3(d, h, w), 2.4, Color(1, 0.97, 0.93), true)
+	box("curb", c, Vector3(d + 0.18, 0.5, w + 0.18), 2.4, Color(0.62, 0.60, 0.57))
+	box("curb", c + Vector3(0, h, 0), Vector3(d + 0.7, 0.35, w + 0.7), 2.4, trim, true)
+	box("curb", c + Vector3(0, 3.55, 0), Vector3(d + 0.24, 0.24, w + 0.24), 2.4, trim)
+	skirt(c.x - d / 2.0, c.z - w / 2.0, c.x + d / 2.0, c.z + w / 2.0, KERB, 1.2)
+	_slab("paver", s * (HALF + WALK), face.x, z - w / 2.0 - 1.0, z + w / 2.0 + 1.0, KERB + 0.012, Color.WHITE)
+	var yaw: float = -PI / 2.0 if s > 0.0 else PI / 2.0
+	var i: int = 0
+	for o in [-6.6, -3.3, 0.0, 3.3, 6.6]:
+		if i == 2:
+			still("sh_door", face + g * o + f * 0.02 + Vector3(0, 0.02, 0), yaw)
+		else:
+			still("sh_wind_g" if i == 1 or i == 4 else "sh_wind", face + g * o + f * 0.02 + Vector3(0, 0.95, 0), yaw)
+		_window(face + g * o + Vector3(0, 4.35, 0), f, g, 1.5, 1.7, trim, false)
+		i += 1
+	still("sh_door_g", c + g * w / 2.0 + Vector3(-s * 2.0, 0.02, 0.02), 0.0)
+	# مظلة فوگ الواجهة
+	for k in 9:
+		var a: Vector3 = face + g * (-w / 2.0 + 0.4 + k * 1.8) + Vector3(0, 3.35, 0)
+		quad("flat", a, a + g * 1.8, a + g * 1.8 + f * 1.25 - Vector3(0, 0.55, 0), a + f * 1.25 - Vector3(0, 0.55, 0), 1.0, Color(0.34, 0.05, 0.05) if k % 2 == 0 else Color(0.72, 0.68, 0.60), Vector3.UP)
+		quad("flat", a - Vector3(0, 0.02, 0), a + g * 1.8 - Vector3(0, 0.02, 0), a + g * 1.8 + f * 1.25 - Vector3(0, 0.57, 0), a + f * 1.25 - Vector3(0, 0.57, 0), 1.0, Color(0.16, 0.05, 0.05), Vector3.DOWN)
+	for q in [["box", 1.2, -7.4, 0.2, 3.0, 0.0], ["box", 1.2, -6.7, 0.9, 3.0, 0.0], ["box", 1.2, -7.1, 0.5, 3.0, 0.345], ["crate", 0.8, 4.8, 0.1, 2.0, 0.0], ["crate", 0.8, 4.8, 0.3, 2.0, 0.26], ["gas", 0.7, 7.2, 0.0, 9.0, 0.0], ["truck", 0.9, 1.7, 2.6, 12.0, 0.0]]:
+		thing(q[0], face + f * q[1] + g * q[2] + Vector3(0, 0.02 + q[5], 0), q[3], q[4])
+	still("table", face + f * 2.9 + g * -2.6, 0.0, true)
+	still("gnome", face + f * 0.5 + g * 1.05, yaw)
+
+
 func _slab(m: String, x0: float, x1: float, z0: float, z1: float, y: float, c: Color) -> void:
 	quad(m, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1), 3.0, c, Vector3.UP)
 
@@ -773,11 +815,34 @@ func _empty_lot(s: float, z: float) -> void:
 	box("curb", p + Vector3(s * 3.4, 2.7, -5.0), Vector3(6.3, 0.14, 5.3), 2.4, Color(0.9, 0.88, 0.85))
 	skirt(p.x - 3.5, p.z - 2.5, p.x + 3.5, p.z + 2.5, KERB)
 	skirt(p.x + s * 3.4 - 3.0, p.z - 7.5, p.x + s * 3.4 + 3.0, p.z - 2.5, KERB)
-	for k in 4:
-		var bp := Vector3(s * (HALF + WALK + 4.0 + k * 0.75), KERB, z - 8.0 + (k % 2) * 0.5)
-		tube("steel", bp, bp + Vector3(0, 0.9, 0), 0.30, 0.30, 16, [Color(0.05, 0.12, 0.25), Color(0.30, 0.07, 0.04)][k % 2])
-		cap("steel", bp + Vector3(0, 0.9, 0), 0.30, 16, Color(0.12, 0.10, 0.09))
-		hard(bp + Vector3(0, 0.45, 0), Vector3(0.55, 0.9, 0.55))
+	for q in [["barrel", 4.0, -8.0, 0.0, 22.0], ["barrel", 4.6, -7.6, 1.0, 22.0], ["barrel", 5.3, -8.1, 2.0, 22.0], ["gas", 6.2, -8.0, 0.5, 9.0], ["can", 6.7, -7.7, 0.3, 5.0], ["comp", 9.0, -7.0, 0.7, 180.0], ["shelf", 13.0, -3.0, 0.0, 70.0], ["truck", 7.4, -2.0, 0.6, 12.0], ["box", 8.6, 0.6, 0.2, 3.0], ["box", 8.5, 1.2, 1.1, 3.0], ["crate", 5.5, 5.0, 0.4, 2.0], ["crate", 5.6, 5.6, 0.1, 2.0], ["bags", 3.4, 7.0, 0.3, 30.0]]:
+		thing(q[0], Vector3(s * (HALF + WALK + q[1]), KERB + 0.01, z + q[2]), q[3] + (0.0 if s > 0.0 else PI), q[4])
+	var sm := MeshInstance3D.new()
+	sm.mesh = props.mesh("stump")
+	sm.position = Vector3(s * (HALF + WALK + 6.0), KERB - 0.03, z + 8.0)
+	add_child(sm)
+
+
+# غرض من المجسمات الجاهزة: ينگلب وينداس
+func thing(k: String, at: Vector3, yaw: float, kg: float) -> RigidBody3D:
+	var m: ArrayMesh = props.mesh(k)
+	var a: AABB = m.get_aabb()
+	var n: RigidBody3D = _loose(m, at, a.size * Vector3(0.96, 1.0, 0.96), kg)
+	n.rotation.y = yaw
+	n.get_child(0).visibility_range_end = 90.0
+	return n
+
+
+func still(k: String, at: Vector3, yaw: float, solid: bool = false) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = props.mesh(k)
+	n.position = at
+	n.rotation.y = yaw
+	add_child(n)
+	if solid:
+		var a: AABB = n.mesh.get_aabb()
+		hard(at + Vector3(0, a.size.y / 2.0, 0), a.size, yaw)
+	return n
 
 
 # ---------- الأعمدة والأسلاك ----------
@@ -827,6 +892,13 @@ func _poles() -> void:
 			box("steel", Vector3(-2.5, 7.9, 0), Vector3(0.8, 0.12, 0.28), 1.0, Color(0.42, 0.43, 0.44))
 			_breaker(_take(), Vector3(HALF + 0.75, KERB, z), 0.12, 7.7, 120.0)
 		z += 31.0
+		z += 0.0
+	z = -LEN + 40.0
+	while z < LEN - 20.0:
+		if absf(z) > 13.0:
+			var l: Dictionary = _breaker(props.mesh("lamp"), Vector3(-(HALF + 0.7), KERB, z), 0.12, 3.9, 90.0)
+			l["n"].get_child(0).visibility_range_end = 120.0
+		z += 27.0
 	buf = keep
 
 
@@ -894,13 +966,7 @@ func _props() -> void:
 	var keep: Dictionary = buf
 	# حنفيات حريق
 	for q in [[HALF + 0.6, 24.0], [-HALF - 0.6, -52.0], [HALF + 0.6, -96.0]]:
-		buf = {}
-		var c := Color(0.62, 0.32, 0.03)
-		tube("flat", Vector3(0, -0.1, 0), Vector3(0, 0.55, 0), 0.12, 0.11, 14, c)
-		tube("flat", Vector3(0, 0.55, 0), Vector3(0, 0.72, 0), 0.13, 0.05, 14, c)
-		tube("flat", Vector3(-0.2, 0.42, 0), Vector3(0.2, 0.42, 0), 0.055, 0.055, 10, c)
-		tube("flat", Vector3(0, 0, 0), Vector3(0, 0.06, 0), 0.18, 0.18, 14, c * 0.7)
-		_breaker(_take(), Vector3(q[0], KERB, q[1]), 0.15, 0.75, 60.0)
+		_breaker(props.mesh("hydrant"), Vector3(q[0], KERB, q[1]), 0.15, 0.80, 60.0)
 	# حاويات وبراميل نفايات تنگلب
 	for q in [[HALF + 1.1, 40.0], [HALF + 1.2, 40.9], [-HALF - 1.1, 70.0], [-HALF - 1.1, -34.0], [HALF + 1.1, -66.0], [HALF + 1.2, -66.9], [-HALF - 1.0, 122.0]]:
 		buf = {}
@@ -1125,8 +1191,13 @@ func _plants() -> void:
 		var hp := Vector2(rng.randf_range(-300, 300), rng.randf_range(-420, 420))
 		if hill(hp) > 1.0:
 			a[k % 2].append(_tf(Vector3(hp.x, hill(hp) - 0.2, hp.y), rng.randf_range(0.7, 1.7)))
-	_many(_tree(5, 5.6, 2.0), a[0])
-	_many(_tree(9, 6.6, 2.4), a[1])
+	for i in 2:
+		for q in [0, 1]:
+			var near: Array = []
+			for t in a[i]:
+				if (absf(t.origin.x) < 38.0) == (q == 0):
+					near.append(t)
+			_many(props.mesh(["oak", "jaca"][i]) if q == 0 else props.mesh(["oak", "jaca"][i], 1), near)
 	_many(_palm(2, 8.5), pa[0])
 	_many(_palm(4, 10.5), pa[1])
 	# شجيرات يم البيوت
@@ -1137,7 +1208,7 @@ func _plants() -> void:
 		_card("bush", v * 0.38 + Vector3(0, 0.3, 0), b.x * 0.5, b.y * 0.5, (v + Vector3.UP * 0.4).normalized(), Color(0.9, 0.9, 0.85) * (0.7 + 0.4 * v.y), 0.4)
 	var bm: ArrayMesh = _take()
 	var bl: Array = []
-	for i in 130:
+	for i in 90:
 		var s2: float = 1.0 if i % 2 == 0 else -1.0
 		var q2 := Vector3(s2 * (HALF + WALK + rng.randf_range(6.2, 8.2)), KERB, rng.randf_range(-LEN + 10, LEN - 10))
 		if absf(q2.z) > 16.0 and _free(q2, 0.5):
@@ -1145,19 +1216,30 @@ func _plants() -> void:
 	_many(bm, bl)
 	# عشب يابس
 	buf = {}
-	for k in 3:
-		var d := Vector3(cos(k * 1.05), 0, sin(k * 1.05))
-		_card("grass", Vector3(0, 0.24, 0), d * 0.34, Vector3(0, 0.25, 0), Vector3.UP, Color(1.1, 1.1, 1.0), 0.5)
-	var gm: ArrayMesh = _take()
+	var gms: Array = []
+	for v in 4:
+		buf = {}
+		for k in 2:
+			var d := Vector3(cos(k * 1.57 + v), 0, sin(k * 1.57 + v))
+			_card("grass", Vector3(0, 0.22, 0), d * 0.30, Vector3(0, 0.24, 0), Vector3.UP, Color(1, 1, 1), 0.5)
+		var uv: PackedVector2Array = buf["grass"][2]
+		for k in uv.size():
+			uv[k] = uv[k] * 0.496 + Vector2(v % 2, v / 2) * 0.5 + Vector2(0.002, 0.002)
+		buf["grass"][2] = uv
+		gms.append(_take())
 	for part in 8:
 		var gl: Array = []
-		for i in 240:
+		for i in 420:
 			var s3: float = 1.0 if part % 2 == 0 else -1.0
 			var z0: float = -LEN + (part / 2) * LEN * 0.5
 			var q3 := Vector3(s3 * (HALF + WALK + 0.15 + pow(rng.randf(), 1.8) * 28.0), KERB, z0 + rng.randf() * LEN * 0.5)
 			if absf(q3.z) > CROSS + 4.5 and _free(q3, 0.2):
 				gl.append(_tf(q3, rng.randf_range(0.5, 1.25)))
-		_many(gm, gl, 75.0, false)
+		for v in 4:
+			var part_l: Array = []
+			for i in range(v, gl.size(), 4):
+				part_l.append(gl[i])
+			_many(gms[v], part_l, 75.0, false)
 
 
 # ماكو بناية أو حايط بهاي النقطة

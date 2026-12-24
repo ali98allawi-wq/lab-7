@@ -26,7 +26,7 @@ var skid: float = 0.0
 var wheelspin: float = 0.0
 var base: float = 1.45
 var track: float = 0.8
-var smoke: Array = []
+var puffs: Callable = Callable()
 var marks: MultiMesh
 static var mark_i: int = 0
 var sh: Node3D
@@ -88,43 +88,6 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	base = zs.max() - zs.min()
 	track = absf(wh[0]["x0"]) * 2.0
 	hull_y = model.get_meta("hull").position.y
-	for i in wh.size():
-		var s := CPUParticles3D.new()
-		s.emitting = false
-		s.amount = 26
-		s.lifetime = 1.5
-		s.local_coords = false
-		s.direction = Vector3(0, 1, 0)
-		s.spread = 40.0
-		s.gravity = Vector3(0.3, 0.5, 0)
-		s.initial_velocity_min = 0.3
-		s.initial_velocity_max = 1.1
-		s.scale_amount_min = 0.5
-		s.scale_amount_max = 0.9
-		var cu := Curve.new()
-		cu.add_point(Vector2(0, 0.35))
-		cu.add_point(Vector2(1, 1.0))
-		cu.max_value = 1.0
-		s.scale_amount_curve = cu
-		var gr := Gradient.new()
-		gr.colors = PackedColorArray([Color(0.92, 0.92, 0.92, 0.0), Color(0.90, 0.90, 0.90, 0.30), Color(0.86, 0.86, 0.86, 0.0)])
-		gr.offsets = PackedFloat32Array([0.0, 0.12, 1.0])
-		s.color_ramp = gr
-		var qm := QuadMesh.new()
-		qm.size = Vector2(1.7, 1.7)
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = load("res://tex/puff.png")
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.vertex_color_use_as_albedo = true
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		qm.material = m
-		s.mesh = qm
-		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(s)
-		s.top_level = true
-		smoke.append(s)
 
 
 static func _bevel(z: Vector3, b: float) -> PackedVector3Array:
@@ -308,11 +271,9 @@ func flip() -> void:
 func _marks() -> void:
 	for i in wh.size():
 		var q: Dictionary = wh[i]
-		var s: CPUParticles3D = smoke[i]
 		var strong: bool = q["on"] and q["slip"] > 2.6
-		s.emitting = q["on"] and q["slip"] > 4.2
-		if s.emitting:
-			s.global_position = q["p"] + Vector3(0, 0.12, 0)
+		if q["on"] and q["slip"] > 4.2 and puffs.is_valid():
+			puffs.call(q["p"], linear_velocity, q["slip"])
 		if not strong:
 			q["last"] = Vector3.INF
 			continue

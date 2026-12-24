@@ -69,7 +69,7 @@ func _go() -> void:
 	# لقطات ثابتة للشارع
 	var fc := Camera3D.new()
 	root.add_child(fc)
-	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0]]:
+	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0], ["09_inlot", Vector3(13, 2.0, 92), Vector3(20, 0.8, 104), 62.0], ["09_shop", Vector3(3, 1.8, 46), Vector3(18, 2.4, 53), 62.0], ["09_tree", Vector3(-3, 1.7, 60), Vector3(-14, 4, 78), 60.0]]:
 		fc.fov = q[3]
 		fc.look_at_from_position(q[1], q[2])
 		fc.make_current()
@@ -119,7 +119,10 @@ func _go() -> void:
 	st.piv = me.global_position + Vector3(0, 1.46, 0)
 	var lv: Vector3 = Vector3(1, 0, 0).rotated(Vector3.UP, -st.cy)
 	st.bot = {"stick": Vector2(-lv.x, -lv.z), "fast": true}
-	await wait(0.42)
+	for k in 60:
+		await wait(0.02)
+		if lot.x - me.global_position.x < 1.2:
+			break
 	st.bot = {"stick": Vector2.ZERO, "on": 1}
 	var did: bool = me.try_climb()
 	say("climb start", did, "h %.2f thin %s" % [me.ch, me.cthin])
@@ -198,6 +201,11 @@ func _go() -> void:
 	st.cy = 2.6
 	await wait(0.02)
 	await shot("33_stopped")
+	fc.fov = 60
+	fc.look_at_from_position(c.global_position + Vector3(-4, 2.4, -20), c.global_position + Vector3(0, 0, -6))
+	fc.make_current()
+	await shot("33_marks")
+	st.cam.make_current()
 	# لفة على 60
 	put(c, Vector3(-2.0, 0.02, -110.0), 0.0, 60.0 / 3.6)
 	st.bot = {"gas": 0.35, "steer": 1.0}

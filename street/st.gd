@@ -68,6 +68,7 @@ func _ready() -> void:
 	mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mm)
+	_smoke_up()
 	var vm := StandardMaterial3D.new()
 	vm.vertex_color_use_as_albedo = true
 	vm.vertex_color_is_srgb = true
@@ -78,6 +79,7 @@ func _ready() -> void:
 		var c: Car = Car.new()
 		add_child(c)
 		c.setup(cars, q[0], q[1], LOOK.duplicate(), mk)
+		c.puffs = _puff
 		c.global_transform = Transform3D(Basis(Vector3.UP, q[3]), q[2])
 		c.reset_physics_interpolation()
 		fleet.append(c)
@@ -106,6 +108,64 @@ func _ready() -> void:
 	pad.font = load("res://font.ttf")
 	cl.add_child(pad)
 	pad.tap.connect(_tap)
+
+
+# دخان التايرات: 90 نفخة تنعاد، كل وحدة تكبر وتخف
+const PUFFS := 90
+var sm_mm: MultiMesh
+var sm_p: Array = []
+var sm_i: int = 0
+var sm_t: float = 0.0
+
+
+func _smoke_up() -> void:
+	sm_mm = MultiMesh.new()
+	sm_mm.transform_format = MultiMesh.TRANSFORM_3D
+	sm_mm.use_colors = true
+	var qm := QuadMesh.new()
+	var sh := Shader.new()
+	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(0.62, 0.62, 0.63); ALPHA = texture(tex, UV).a * COLOR.a; }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("tex", load("res://tex/puff.png"))
+	qm.material = m
+	sm_mm.mesh = qm
+	sm_mm.instance_count = PUFFS
+	sm_mm.custom_aabb = AABB(Vector3(-90, -1, -230), Vector3(180, 12, 460))
+	for i in PUFFS:
+		sm_p.append([Vector3(0, -9, 0), Vector3.ZERO, 9.0, 1.0, randf()])
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
+		sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = sm_mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(n)
+
+
+func _puff(at: Vector3, v: Vector3, slip: float) -> void:
+	if t - sm_t < 0.022:
+		return
+	sm_t = t
+	sm_p[sm_i] = [at + Vector3(randf_range(-0.1, 0.1), 0.10, randf_range(-0.1, 0.1)), v * 0.10 + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 0.8), randf_range(-0.4, 0.4)), 0.0, clampf(slip / 14.0, 0.3, 1.0), randf()]
+	sm_i = (sm_i + 1) % PUFFS
+
+
+func _smoke(dt: float) -> void:
+	for i in PUFFS:
+		var q: Array = sm_p[i]
+		if q[2] > 1.5:
+			continue
+		q[2] += dt
+		q[0] += q[1] * dt
+		q[1] *= 1.0 - dt * 1.4
+		var k: float = q[2] / 1.5
+		if k >= 1.0:
+			sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
+			sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
+			continue
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.5 + 1.9 * sqrt(k))), q[0]))
+		sm_mm.set_instance_color(i, Color(q[4], 0, 0, 0.42 * q[3] * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4)))
 
 
 func _tap(k: String) -> void:
@@ -288,6 +348,7 @@ func _process(dt: float) -> void:
 			pad.queue_redraw()
 	else:
 		_seat(dt)
+	_smoke(dt)
 	_audio()
 	_camera(dt)
 	fps_t += dt
