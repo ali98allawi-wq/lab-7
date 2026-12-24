@@ -89,7 +89,7 @@ var smooth_mat: ShaderMaterial
 # التنعيم على الجودة الخفيفة بس إذا الجهاز مرتاح
 var fps_ok: bool = false
 const QUALITY := [
-	{"n": "خفيف", "far": 300.0, "det": 120.0, "cars": 8, "ped": 5, "near": 0.0, "scale": 0.7},
+	{"n": "خفيف", "far": 270.0, "det": 95.0, "cars": 8, "ped": 5, "near": 0.0, "scale": 0.7},
 	{"n": "متوسط", "far": 400.0, "det": 190.0, "cars": 12, "ped": 8, "near": 26.0, "scale": 0.85},
 	{"n": "عالي", "far": 520.0, "det": 300.0, "cars": 14, "ped": 10, "near": 40.0, "scale": 1.0},
 ]

@@ -77,6 +77,12 @@ func hurt(im: float, walk: bool = false, dir: Vector2 = Vector2.ZERO) -> void:
 func fall(push: Vector3 = Vector3.ZERO) -> void:
 	if game.in_car or game.buddy.st != "" or game.rides.on_boat():
 		return
+	# چان ماشي لباب سيارته: الصعود ينلغي حتى ما يعلگ
+	if game.ent.get("st", "") == "go":
+		game.ent = {}
+		game.me_after = Callable()
+	elif not game.ent.is_empty():
+		return
 	down = 4.2
 	game.me_node.push = push if push != Vector3.ZERO else Vector3(-sin(game.me_h), 0, -cos(game.me_h)) * 3.2
 	game.stop_dance()

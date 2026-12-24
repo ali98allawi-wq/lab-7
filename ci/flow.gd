@@ -294,6 +294,22 @@ func _shops() -> void:
 
 
 func _life() -> void:
+	# ينضرب وهو رايح لسيارته: ما يعلگ
+	await foot(906.0, 847.5, PI)
+	g.in_car = false
+	g.car_x = 900.0
+	g.car_z = 843.4
+	g.car_h = PI / 2.0
+	g._toggle_car()
+	await sec(0.3)
+	g.life.blood = 100.0
+	g.life.hurt(8.0, true, Vector2(0, 1))
+	await hold(func() -> bool: return not g.life.busy(), 12.0)
+	check(g.ent.is_empty(), "a hit cancels getting in")
+	g._toggle_car()
+	await hold(func() -> bool: return g.in_car and g.ent.is_empty(), 15.0)
+	check(g.in_car, "gets in after the fall")
+	g.in_car = false
 	await foot(1302.0, 849.8, PI / 2.0)
 	g.life.blood = 100.0
 	g.life.hurt(9.0, true, Vector2(1, 0))
