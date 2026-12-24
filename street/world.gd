@@ -168,6 +168,9 @@ func build() -> void:
 	surf("brick", "brick", 0.0, 1.0, 0.95, 0.2)
 	surf("ground", "ground", 0.4, 1.0, 1.0, 0.1)
 	surf("lawn", "lawn", 0.4, 0.8, 1.0, 0.1)
+	surf("brick2", "brick2", 0.0, 1.0, 0.95, 0.2)
+	surf("paver", "paver", 0.25, 1.0, 0.95)
+	surf("dirt", "dirt", 0.4, 1.0, 1.0, 0.1)
 	surf("metal", "metal", 0.0, 1.0, 0.55, 0.5)
 	surf("tile", "tile", 0.0, 1.0, 0.85, 0.25)
 	leaf("leaf", "leaf", 0.06, 0.42)
@@ -568,7 +571,7 @@ func _house(c: Vector3, s: float, k: int) -> void:
 	var h: float = 6.3 if two else 3.3
 	var tone: Color = Color(TINTS[(k * 3 + int(absf(c.z))) % TINTS.size()]).srgb_to_linear()
 	var br: bool = k == 2 or k == 5
-	var m: String = "brick" if br else "wall"
+	var m: String = ("brick" if k == 5 else "brick2") if br else "wall"
 	var ms: float = 2.0 if br else 4.0
 	if br:
 		tone = Color(1.0, 0.96, 0.9)
@@ -622,9 +625,9 @@ func _house(c: Vector3, s: float, k: int) -> void:
 	# ممر للباب وممر سيارة وحديقة
 	var x0: float = s * (HALF + WALK)
 	var fx: float = face.x
-	_slab("curb", x0, fx, c.z + dz - 0.8, c.z + dz + 0.8, KERB + 0.012, Color(0.95, 0.94, 0.92))
+	_slab("paver", x0, fx, c.z + dz - 0.8, c.z + dz + 0.8, KERB + 0.012, Color(0.95, 0.94, 0.92))
 	var dw: float = c.z + (w / 2.0 + 2.6)
-	_slab("curb", x0, fx + s * 3.0, dw - 1.7, dw + 1.7, KERB + 0.014, Color(0.82, 0.81, 0.79))
+	_slab("paver", x0, fx + s * 3.0, dw - 1.7, dw + 1.7, KERB + 0.014, Color(0.82, 0.81, 0.79))
 	if k != 4:
 		_slab("lawn", x0 + s * 0.3, fx - s * 0.4, c.z - w / 2.0 - 1.0, c.z + dz - 0.9, KERB + 0.006, Color(1, 1, 1))
 		_slab("lawn", x0 + s * 0.3, fx - s * 0.4, c.z + dz + 0.9, dw - 1.8, KERB + 0.006, Color(1, 1, 1))
@@ -633,7 +636,7 @@ func _house(c: Vector3, s: float, k: int) -> void:
 		for q in [[c.z - w / 2.0 - 3.0, c.z + dz - 1.1], [c.z + dz + 1.1, dw - 2.0]]:
 			var l: float = q[1] - q[0]
 			var wc := Vector3(x0 + s * 0.25, KERB, (q[0] + q[1]) / 2.0)
-			box("brick" if k == 2 else "wall", wc, Vector3(0.24, 0.95, l), ms, tone, true)
+			box("brick2" if k == 2 else "wall", wc, Vector3(0.24, 0.95, l), ms, tone, true)
 			box("curb", wc + Vector3(0, 0.95, 0), Vector3(0.36, 0.09, l + 0.1), 2.4, trim)
 			skirt(wc.x - 0.12, q[0], wc.x + 0.12, q[1], KERB, 0.5, 0.35)
 			for e in [q[0], q[1]]:
@@ -756,9 +759,10 @@ func _empty_lot(s: float, z: float) -> void:
 	hard(Vector3(x0, KERB + 1.08, z), Vector3(0.12, 2.17, 20.0))
 	skirt(x0 - 0.18, z - 10.0, x0 + 0.18, z + 10.0, KERB, 0.6)
 	# منصة شحن وسطحين للتسلق
+	_slab("dirt", x0 + s * 0.3, x0 + s * 24.0, z - 10.0, z + 10.0, KERB + 0.006, Color.WHITE)
 	var p := Vector3(s * (HALF + WALK + 13.0), KERB, z + 3.0)
 	box("curb", p, Vector3(7, 1.15, 5), 2.4, Color(0.9, 0.88, 0.84), true)
-	box("brick", p + Vector3(s * 3.4, 0, -5.0), Vector3(6, 2.7, 5), 2.0, Color(1, 0.95, 0.9), true)
+	box("brick2", p + Vector3(s * 3.4, 0, -5.0), Vector3(6, 2.7, 5), 2.0, Color(1, 0.95, 0.9), true)
 	box("curb", p + Vector3(s * 3.4, 2.7, -5.0), Vector3(6.3, 0.14, 5.3), 2.4, Color(0.9, 0.88, 0.85))
 	skirt(p.x - 3.5, p.z - 2.5, p.x + 3.5, p.z + 2.5, KERB)
 	skirt(p.x + s * 3.4 - 3.0, p.z - 7.5, p.x + s * 3.4 + 3.0, p.z - 2.5, KERB)

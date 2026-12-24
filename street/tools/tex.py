@@ -1,5 +1,5 @@
 """خامات الشارع: كلها محسوبة هنا وتتكرر بدون خط. tools/tex.py <مجلد>"""
-import numpy as np, cv2, sys
+import numpy as np, cv2, sys, pathlib
 from scipy.spatial import cKDTree
 out=sys.argv[1]; N=1024; R=np.random.default_rng(7)
 fx=np.fft.fftfreq(N)[:,None]*N; fy=np.fft.rfftfreq(N)[None]*N; F=np.hypot(fx,fy); F[0,0]=1
@@ -35,7 +35,7 @@ c=mix(c,col(38,37,36),crack*.9); save('road',c,bl(g,.8)*.6-bl(crack,.8)*4,.55)
 c=mix(col(66,67,69),col(82,81,80),ss(-1,1.5,mid))+T(st)*.10-T(dk)*.07; save('patch',c,bl(g,.8)*.6,.5)
 # رصيف: بلاطات خرسانة كبيرة ×2، حواف مكسرة، شقوق وبقع
 S=N//2; jx=np.minimum(X%S,S-X%S); jy=np.minimum(Y%S,S-Y%S); j=np.minimum(jx,jy)+noise(20,160,.8)*1.3
-joint=1-ss(3,7,j); e,_=cells(16,16,2.5,9); cr=(1-ss(1,3.4,e))*ss(.1,1,noise(1,4,1))
+joint=1-ss(3,7,j); e,_=cells(16,16,2.5,9); cr=(1-ss(1,3.4,e))*ss(.1,1,noise(1,4,1)); crw=cr
 tone=R.random((2,2))*.10-.05; tn=tone[(Y//S).astype(int),(X//S).astype(int)]
 f=noise(90,420,.4); c=mix(col(166,160,149),col(190,184,172),ss(-1.5,1.5,mid*.6+big*.6))*T(1+tn)+T(f)*.018
 c=mix(c,c*.70,ss(.6,2.4,noise(3,300,1.5))*.6); c=mix(c,col(92,86,76),np.clip(joint+cr*.85,0,1)*.85)
@@ -95,6 +95,36 @@ a=noise(2,200,1.55); a=(a-a.min())/(a.max()-a.min()); b=noise(1,60,1.3); b=(b-b.
 # بصمة تاير: خطين نقش
 im=np.zeros((128,64,4),np.uint8); yy,xx=np.mgrid[0:128,0:64]; g=(np.abs((xx%16)-8)<6)*((yy+np.abs(xx-32)*.8)%16<12); im[...,3]=np.clip((g*200+30)*np.clip((32-np.abs(xx-31.5))/6,0,1),0,255); cv2.imwrite(f'{out}/skid.png',im)
 yy,xx=np.mgrid[0:128,0:128]; d=np.hypot(xx-63.5,yy-63.5)/64; n2=cv2.resize(noise(2,30,1.2),(128,128)); im=np.full((128,128,4),255,np.uint8); im[...,3]=np.clip(np.maximum(1-d,0)**1.4*(1+.35*n2)*230,0,255); cv2.imwrite(f'{out}/puff.png',im)
+
+# ---- صور حقيقية (Poly Haven CC0، Meshy CC0/ambientCG) فوگ المحسوبة: tools/tex.py <مجلد> <مجلد الصور>
+if len(sys.argv)>2:
+    P=sys.argv[2]
+    def rd(f,n=N): return cv2.resize(cv2.imread(f'{P}/{f}'),(n,n),interpolation=cv2.INTER_AREA)[...,::-1].astype(np.float32)/255
+    def ph(k,n=N): return rd(k+'_diff_4k.jpg',n),rd(k+'_nor_gl_4k.png',n)
+    def sat(c,k): g=c.mean(2,keepdims=True); return g+(c-g)*k
+    def to(c,m): return c*(np.array(m,np.float32)/255/c.mean((0,1)))
+    def slope(h,k): return (np.roll(h,-1,1)-np.roll(h,1,1))*k,(np.roll(h,-1,0)-np.roll(h,1,0))*k
+    def out2(n,c,nm,h=None,k=.5):
+        cv2.imwrite(f'{out}/{n}.jpg',(np.clip(c,0,1)[...,::-1]*255).astype(np.uint8),[1,91])
+        x,y,z=[nm[...,i]*2-1 for i in range(3)]; z=np.maximum(z,.3)
+        if h is not None: dx,dy=slope(h,k); x=x/z-dx; y=y/z+dy; z=np.ones_like(x)
+        l=np.sqrt(x*x+y*y+z*z); cv2.imwrite(f'{out}/{n}_n.jpg',(np.clip(np.stack([x/l,y/l,z/l],-1)*.5+.5,0,1)[...,::-1]*255).astype(np.uint8),[1,93])
+    # أسفلت: الصورة الحقيقية ×2 وفوگها الشقوق والبقع الكبيرة
+    d=np.tile(rd('dark.jpg',N//2),(2,2,1)); d=sat(d,.35); g=d.mean(2); hf=g-bl(g,14); nz=np.dstack([np.full((N,N),.5),np.full((N,N),.5),np.ones((N,N))])
+    c=np.clip(base*.98+T(hf)*.80+(d-T(g))*.6,0,1); c=mix(c,c*.72,tar*.7); c=mix(c,col(34,33,32),crack*.92); out2('road',c,nz,bl(g,.7)*9-bl(crack,.8)*4,.35)
+    q=sat(rd('cracked.jpg'),.45); g=q.mean(2); out2('patch',to(q,(98,97,95)),nz,bl(g,.8)*8,.4)
+    # رصيف: بلاطات كبيرة بخامة الخرسانة المصورة
+    cw,cn=ph('concrete_wall_005'); lo=bl(cw.mean(2),60); f=sat(cw/T(lo),.6); 
+    c=T(1+tn)*np.clip(f,.6,1.4)*mix(col(168,162,150),col(186,180,168),ss(-1.5,1.5,mid*.6+big*.6)); c=mix(c,c*.72,ss(.6,2.4,noise(3,300,1.5))*.5); jn=np.clip(joint,0,1); c=mix(c,col(88,82,72),np.clip(jn+crw*.8,0,1)*.85)*T(1-.12*(1-ss(5,34,j)))
+    out2('walk',c,cn,-bl(np.maximum(jn,crw*.8),1.2)*7,.5)
+    out2('curb',np.clip(f,.55,1.45)*col(172,167,157),cn)
+    c,n=ph('brick_wall_02'); out2('brick',sat(c,.95)*1.08,n)
+    c,n=ph('mixed_brick_wall'); out2('brick2',c*1.12,n)
+    c,n=ph('concrete_pavers'); out2('paver',sat(c,.8)*1.5,n)
+    c,n=ph('forrest_ground_01'); out2('ground',mix(c,to(sat(c,.75),(168,150,112)),np.full((N,N),.55)),n); out2('lawn',to(c,(104,122,64)),n)
+    c,n=ph('forest_ground_04'); out2('dirt',c*1.35,n)
+    # اللبخ ياخذ خشونة الخرسانة المصورة
+    w=cv2.imread(f'{out}/wall.jpg')[...,::-1]/255.; out2('wall',w*np.clip(1+(f-1)*.35,.8,1.15),cn)
 import glob,os
 for p in glob.glob(f'{out}/*.jpg')+glob.glob(f'{out}/*.png'):
-    n=os.path.basename(p); open(p+'.import','w').write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%d\ncompress/high_quality=false\ncompress/normal_map=%d\nmipmaps/generate=true\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'%(2,1 if '_n.' in n else 2))
+    n=os.path.basename(p); pathlib.Path(p+'.import').write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=%d\ncompress/high_quality=false\ncompress/normal_map=%d\nmipmaps/generate=true\nprocess/fix_alpha_border=true\ndetect_3d/compress_to=0\n'%(2,1 if '_n.' in n else 2))
