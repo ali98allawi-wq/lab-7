@@ -1,0 +1,389 @@
+extends "res://human.gd"
+# الشخص: مشي وركض بوزن، القدم على الگاع، وتسلق بمراحل. الحركات الأساسية من human.gd
+
+const LOCO := ["walk", "jog", "run"]
+var vel: float = 0.0
+var yaw: float = 0.0
+var yaw_v: float = 0.0
+var acc_f: float = 0.0
+var vy: float = 0.0
+var fly: bool = false
+var ground: float = 0.15
+var mode: String = "walk"
+var roll: float = 0.0
+var pitch: float = 0.0
+var dip: float = 0.0
+var dip_v: float = 0.0
+var fo: Array = [0.0, 0.0]
+var pel: float = 0.0
+var phase0: Dictionary = {}
+var cap: CapsuleShape3D
+var landed: float = 0.0
+# التسلق
+var ck: float = 0.0
+var ct: float = 1.0
+var ch: float = 0.0
+var cn := Vector3.ZERO
+var ce := Vector3.ZERO
+var cthin: bool = false
+var keys: Array = []
+var from := Vector3.ZERO
+
+
+func ready_up() -> void:
+	cap = CapsuleShape3D.new()
+	cap.radius = 0.27
+	cap.height = 1.25
+	# وين القدم اليسار لگدام بكل حركة، حتى التبديل بين المشي والركض ما يكسر الخطوة
+	for c in ap.get_animation_list():
+		if not _loco(c):
+			continue
+		var l: float = ap.get_animation(c).length
+		var best: float = -9.0
+		ap.play(c, 0.0)
+		for i in 32:
+			ap.seek(l * i / 32.0, true)
+			var z: float = sk.get_bone_global_pose(LEG_L + 2).origin.z - sk.get_bone_global_pose(LEG_R + 2).origin.z
+			if z > best:
+				best = z
+				phase0[c] = i / 32.0
+	clip = ""
+	_play("idle_" + g, 0.0)
+
+
+static func _loco(c: String) -> bool:
+	return c.begins_with("walk") or c.begins_with("jog") or c.begins_with("run")
+
+
+func _play(c: String, blend: float = 0.22) -> void:
+	if clip == c:
+		return
+	var o: String = clip
+	var p: float = -1.0
+	if _loco(o) and _loco(c) and ap.current_animation == o:
+		p = fposmod(ap.current_animation_position / ap.current_animation_length - float(phase0.get(o, 0.0)), 1.0)
+	clip = c
+	ap.play(c, blend)
+	if p >= 0.0:
+		ap.seek(fposmod(p + float(phase0.get(c, 0.0)), 1.0) * ap.get_animation(c).length, false)
+	elif _loco(c):
+		ap.seek(float(phase0.get(c, 0.0)) * ap.get_animation(c).length, false)
+
+
+func fwd() -> Vector3:
+	return Vector3(sin(yaw), 0, cos(yaw))
+
+
+func _ray(a: Vector3, b: Vector3, mask: int = 7) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, mask))
+
+
+# to: اتجاه العصا بالعالم وطولها من 0 إلى 1، fast: ركض
+func move(to: Vector3, fast: bool, dt: float) -> void:
+	if mode == "climb":
+		_climb_step(dt)
+		return
+	if mode != "walk":
+		return
+	var m: float = minf(1.0, to.length())
+	var want_v: float = 0.0
+	if m > 0.08:
+		want_v = 6.1 if fast else (3.3 if m > 0.62 else 1.55)
+	landed = maxf(0.0, landed - dt)
+	if landed > 0.0:
+		want_v *= 0.45
+	var da: float = 0.0
+	if m > 0.08:
+		da = angle_difference(yaw, atan2(to.x, to.z))
+	# لفة قوية وهو راكض: يخفف أول وبعدها يلف
+	var sharp: float = smoothstep(1.2, 2.6, absf(da)) * smoothstep(2.0, 5.0, vel)
+	want_v *= 1.0 - 0.75 * sharp
+	var was: float = vel
+	var up: float = 7.5 if vel < 2.0 else 5.2
+	vel = move_toward(vel, want_v, (up if want_v > vel else (9.0 if want_v < 0.1 else 7.5)) * dt)
+	acc_f = lerpf(acc_f, (vel - was) / maxf(dt, 0.001), minf(1.0, dt * 9.0))
+	var top: float = lerpf(11.0, 4.6, smoothstep(1.0, 6.0, vel))
+	var goal: float = clampf(da * 8.0, -top, top)
+	yaw_v = lerpf(yaw_v, goal, minf(1.0, dt * 14.0))
+	yaw = wrapf(yaw + yaw_v * dt, -PI, PI)
+	rotation.y = yaw
+	var p: Vector3 = global_position + fwd() * vel * dt
+	p = _slide(p)
+	# الگاع
+	var h: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 1.2, 0), 1)
+	var gy: float = h["position"].y if not h.is_empty() and h["normal"].y > 0.5 else -INF
+	if gy == -INF:
+		var h2: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 30, 0), 1)
+		gy = h2["position"].y if not h2.is_empty() else 0.0
+	if fly:
+		vy -= 12.5 * dt
+		p.y += vy * dt
+		air = 1.0 if vy < -4.5 else 0.0
+		if p.y <= gy:
+			p.y = gy
+			fly = false
+			air = 0.0
+			var hard_v: float = -vy
+			dip_v -= clampf(hard_v * 0.42, 0.5, 2.6)
+			landed = 0.30 if hard_v > 4.0 else 0.12
+			vel *= 0.55 if hard_v > 4.0 else 0.85
+			vy = 0.0
+			landing.emit(hard_v)
+	elif gy < p.y - 0.42:
+		fly = true
+		vy = 0.0
+	else:
+		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
+	ground = gy
+	global_position = p
+	state("walk")
+
+
+signal landing(v: float)
+
+
+# ما يدخل بأي شي: نطلعه من كل تلامس، ويمشي ويه الحايط بدل ما يلزگ
+func _slide(p: Vector3) -> Vector3:
+	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = 7
+	q.margin = 0.02
+	for k in 4:
+		q.transform = Transform3D(Basis(), p + Vector3(0, 0.52 + cap.height / 2.0, 0))
+		var l: Array = sp.collide_shape(q, 6)
+		if l.is_empty():
+			break
+		var o := Vector3.ZERO
+		for i in range(0, l.size(), 2):
+			var d: Vector3 = l[i + 1] - l[i]
+			d.y = 0.0
+			if d.length() > o.length():
+				o = d
+		if o.length() < 0.001:
+			break
+		p += o
+		var n: Vector3 = o.normalized()
+		var into: float = -fwd().dot(n)
+		if into > 0.0:
+			vel = minf(vel, maxf(0.6, vel * (1.0 - into * 0.35)))
+	for r in sp.intersect_shape(q, 4):
+		if r["collider"] is RigidBody3D and r["collider"].collision_layer == 4:
+			r["collider"].apply_impulse(fwd() * vel * 1.2, Vector3(0, 0.6, 0))
+	return p
+
+
+# يرجع صح إذا لگه حافة يتسلقها گدامه
+func try_climb() -> bool:
+	if mode != "walk" or fly:
+		return false
+	var f: Vector3 = fwd()
+	var o: Vector3 = global_position
+	var hit: Dictionary = {}
+	for y in [0.55, 0.95, 1.5]:
+		var h: Dictionary = _ray(o + Vector3(0, y, 0), o + Vector3(0, y, 0) + f * (1.15 + vel * 0.12), 1)
+		if not h.is_empty() and absf(h["normal"].y) < 0.4 and (hit.is_empty() or h["position"].distance_to(o) < hit["position"].distance_to(o)):
+			hit = h
+	if hit.is_empty():
+		return false
+	var n: Vector3 = (hit["normal"] * Vector3(1, 0, 1)).normalized()
+	if n.dot(f) > -0.45:
+		return false
+	var w: Vector3 = hit["position"] * Vector3(1, 0, 1)
+	var top: Dictionary = {}
+	for d in [0.05, 0.14]:
+		var a: Vector3 = w - n * d
+		var t: Dictionary = _ray(Vector3(a.x, o.y + 3.25, a.z), Vector3(a.x, o.y + 0.3, a.z), 1)
+		if not t.is_empty() and t["normal"].y > 0.6 and (top.is_empty() or t["position"].y > top["position"].y):
+			top = t
+	if top.is_empty():
+		return false
+	var ey: float = top["position"].y
+	ch = ey - o.y
+	if ch < 0.4 or ch > 3.05:
+		return false
+	# مجال للجسم فوگ الحافة
+	if not _ray(Vector3(w.x, ey + 0.3, w.z) + n * 0.1, Vector3(w.x, ey + 0.3, w.z) - n * 0.5, 1).is_empty():
+		return false
+	var b: Vector3 = w - n * 0.42
+	var t2: Dictionary = _ray(Vector3(b.x, ey + 0.6, b.z), Vector3(b.x, ey - 0.35, b.z), 1)
+	cthin = t2.is_empty() or absf(t2["position"].y - ey) > 0.2
+	cn = n
+	ce = Vector3(w.x, ey, w.z)
+	from = o
+	ck = 0.0
+	mode = "climb"
+	vel = 0.0
+	_make_keys()
+	return true
+
+
+# الجدول: الوقت، ارتفاع الجسم عن الحافة، بعده عن الوجه، ميلان، نزول الحوض،
+# يد يمين، يد يسار، رجل يمين (ارتفاع، بعد، وزن)، رجل يسار (نفسها)
+func _make_keys() -> void:
+	var h: float = ch
+	if h <= 1.3:
+		ct = 0.95 if h > 0.8 else 0.75
+		keys = [
+			[0.00, -h, -0.50, 0.05, 0.0, 0.0, 0.0, -h + 0.09, -0.5, 0.0, -h + 0.09, -0.5, 0.0],
+			[0.22, -h, -0.42, 0.45, 0.10, 0.9, 0.9, -h + 0.09, -0.45, 0.6, -h + 0.09, -0.50, 0.8],
+			[0.45, -h * 0.55, -0.24, 0.75, 0.16, 1.0, 1.0, 0.12, 0.02, 0.9, -h * 0.55 + 0.05, -0.42, 0.7],
+			[0.68, -0.05, 0.06, 0.70, 0.40, 0.5, 0.7, 0.09, 0.12, 1.0, 0.12, 0.05, 0.9],
+			[0.84, 0.0, 0.18, 0.30, 0.22, 0.0, 0.0, 0.09, 0.16, 0.9, 0.09, 0.30, 0.9],
+			[1.00, 0.0, 0.34, 0.03, 0.0, 0.0, 0.0, 0.09, 0.3, 0.0, 0.09, 0.42, 0.0]]
+		return
+	ct = 1.30 + 0.24 * h
+	var y1: float = maxf(-h, -1.96)
+	var r1: float = minf(-h + 0.70, -0.9)
+	keys = [
+		[0.00, -h, -0.52, 0.04, 0.0, 0.0, 0.0, -h + 0.09, -0.5, 0.0, -h + 0.09, -0.5, 0.0],
+		[0.11, -h + 0.02, -0.46, 0.10, 0.09, 0.35, 0.0, r1 - 0.10, -0.11, 0.9, -h + 0.09, -0.50, 0.9],
+		[0.25, lerpf(-h, y1, 0.75), -0.36, -0.02, 0.0, 1.0, 0.45, r1, -0.10, 1.0, -h + 0.32, -0.42, 0.5],
+		[0.37, y1, -0.33, 0.0, 0.0, 1.0, 1.0, y1 + 0.52, -0.10, 0.9, y1 + 0.14, -0.13, 0.9],
+		[0.47, y1 + 0.04, -0.34, 0.05, 0.0, 1.0, 1.0, y1 + 0.62, -0.10, 1.0, y1 + 0.20, -0.12, 1.0],
+		[0.62, -1.12, -0.30, 0.18, 0.0, 1.0, 1.0, -0.72, -0.11, 1.0, -1.00, -0.12, 1.0],
+		[0.74, -0.58, -0.16, 0.95, 0.0, 1.0, 1.0, 0.02, -0.02, 0.9, -0.62, -0.20, 0.8],
+		[0.84, -0.12, 0.03, 0.95, 0.34, 0.7, 1.0, 0.09, 0.10, 1.0, -0.02, -0.04, 0.9],
+		[0.92, 0.0, 0.14, 0.50, 0.34, 0.0, 0.2, 0.09, 0.12, 1.0, 0.09, 0.26, 1.0],
+		[1.00, 0.0, 0.30, 0.04, 0.0, 0.0, 0.0, 0.09, 0.26, 0.0, 0.09, 0.40, 0.0]]
+	if cthin:
+		# حافة رفيعة: يعبر القدم الثانية ويهبط للجهة الثانية وهو موطي
+		keys[8] = [0.92, -0.16, 0.24, 0.45, 0.26, 0.6, 0.8, 0.09, 0.02, 0.9, -0.12, 0.30, 0.6]
+		keys[9] = [1.00, -0.45, 0.48, 0.15, 0.08, 0.0, 0.2, -0.25, 0.34, 0.0, -0.38, 0.50, 0.0]
+
+
+func _key(c: int) -> float:
+	var i: int = 0
+	while i < keys.size() - 2 and ck > float(keys[i + 1][0]):
+		i += 1
+	var a: Array = keys[i]
+	var b: Array = keys[i + 1]
+	var p: Array = keys[maxi(0, i - 1)]
+	var n: Array = keys[mini(keys.size() - 1, i + 2)]
+	var l: float = float(b[0]) - float(a[0])
+	var k: float = clampf((ck - float(a[0])) / l, 0.0, 1.0)
+	# منحنى يمر على كل المراحل بدون وگفات
+	var ta: float = 0.0 if i == 0 else (float(b[c]) - float(p[c])) / (float(b[0]) - float(p[0])) * l
+	var tb: float = 0.0 if i == keys.size() - 2 else (float(n[c]) - float(a[c])) / (float(n[0]) - float(a[0])) * l
+	var k2: float = k * k
+	var k3: float = k2 * k
+	return (2.0 * k3 - 3.0 * k2 + 1.0) * float(a[c]) + (k3 - 2.0 * k2 + k) * ta * 0.75 + (3.0 * k2 - 2.0 * k3) * float(b[c]) + (k3 - k2) * tb * 0.75
+
+
+func _climb_step(dt: float) -> void:
+	ck += dt / ct
+	state("idle")
+	if ck >= 1.0:
+		var p: Vector3 = ce - cn * float(keys[-1][2]) + Vector3(0, float(keys[-1][1]), 0)
+		global_position = p
+		mode = "walk"
+		yaw_v = 0.0
+		if cthin:
+			fly = true
+			vy = -1.2
+			vel = 1.4
+		else:
+			vel = 0.8
+		ck = 1.0
+		return
+	var ty: float = atan2(-cn.x, -cn.z)
+	yaw = lerp_angle(yaw, ty, minf(1.0, dt * 12.0))
+	rotation.y = yaw
+	var goal: Vector3 = ce - cn * _key(2) + Vector3(0, _key(1), 0)
+	# أول شوي يقرب من مكانه الحالي للحايط
+	global_position = from.lerp(goal, smoothstep(0.0, 0.10, ck)) if ck < 0.10 else goal
+
+
+# كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
+func _climb_pose() -> void:
+	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
+	if mode == "climb":
+		_climb_ik()
+		sk.rotation = Vector3.ZERO
+		return
+	if want != "walk":
+		sk.rotation = Vector3.ZERO
+		return
+	# ميلان الجسم ويه اللفة والانطلاق والوگفة
+	roll = lerpf(roll, clampf(-yaw_v * vel * 0.016, -0.20, 0.20), minf(1.0, dt * 8.0))
+	pitch = lerpf(pitch, clampf(acc_f * 0.020, -0.12, 0.13), minf(1.0, dt * 7.0))
+	sk.rotation = Vector3(pitch, 0, roll)
+	_twist(SPINE, Quaternion(Vector3.UP, clampf(yaw_v * 0.05, -0.22, 0.22)), 1.0)
+	_twist(HEAD, Quaternion(Vector3.UP, clampf(yaw_v * 0.10, -0.45, 0.45)) * Quaternion(Vector3.RIGHT, -pitch * 0.6), 1.0)
+	# نابض الهبطة
+	dip_v += (-dip * 150.0 - dip_v * 19.0) * dt
+	dip = clampf(dip + dip_v * dt, -0.36, 0.05)
+	if fly:
+		fo = [0.0, 0.0]
+		pel = lerpf(pel, 0.0, minf(1.0, dt * 8.0))
+		_fly_pose()
+		return
+	var ft: Array = []
+	var rot: Array = []
+	var low: float = 0.0
+	for i in 2:
+		var leg: int = LEG_L if i == 0 else LEG_R
+		var t: Transform3D = sk.transform * sk.get_bone_global_pose(leg + 2)
+		ft.append(t.origin)
+		rot.append(sk.get_bone_global_pose(leg + 2).basis.orthonormalized())
+		var w: Vector3 = global_transform * t.origin
+		var h: Dictionary = _ray(Vector3(w.x, global_position.y + 0.5, w.z), Vector3(w.x, global_position.y - 0.4, w.z), 1)
+		var o: float = clampf(h["position"].y - global_position.y, -0.28, 0.32) if not h.is_empty() else 0.0
+		fo[i] = lerpf(fo[i], o, minf(1.0, dt * 16.0))
+		low = minf(low, fo[i])
+	pel = lerpf(pel, low, minf(1.0, dt * 12.0))
+	var down: float = pel + dip
+	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012:
+		return
+	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, down, 0))
+	if dip < -0.02:
+		_twist(SPINE, Quaternion(Vector3.RIGHT, -dip * 1.1), 1.0)
+		_twist(HEAD, Quaternion(Vector3.RIGHT, dip * 0.8), 1.0)
+	var iv: Transform3D = sk.transform.affine_inverse()
+	for i in 2:
+		var leg: int = LEG_L if i == 0 else LEG_R
+		var to: Vector3 = ft[i] + Vector3(0, fo[i], 0)
+		var l: Vector3 = iv * to + sk.position
+		_ik(leg, l, l + Vector3(0.05 if i == 0 else -0.05, 0.6, 1.5), 1.0, true)
+		# القدم تبقى بنفس زاوية المشية
+		var pb: Basis = sk.get_bone_global_pose(leg + 1).basis.orthonormalized()
+		sk.set_bone_pose_rotation(leg + 2, (pb.transposed() * rot[i]).get_rotation_quaternion())
+
+
+func _fly_pose() -> void:
+	var w: float = clampf(absf(vy) / 3.0, 0.35, 1.0)
+	_ik(LEG_L, Vector3(0.12, 0.20, 0.10), Vector3(0.2, 0.8, 1.6), w * 0.8, true)
+	_ik(LEG_R, Vector3(-0.12, 0.13, -0.10), Vector3(-0.2, 0.7, 1.5), w * 0.8, true)
+	_ik(ARM_L, Vector3(0.52, 1.18, 0.18), Vector3(0.7, 0.6, -0.8), w * 0.7, false)
+	_ik(ARM_R, Vector3(-0.52, 1.18, 0.10), Vector3(-0.7, 0.6, -0.8), w * 0.7, false)
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.16), w)
+
+
+func _climb_ik() -> void:
+	var lean_k: float = _key(3)
+	var drop: float = _key(4)
+	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) - Vector3(0, drop, 0))
+	_twist(PELVIS, Quaternion(Vector3.RIGHT, lean_k * 0.40), 1.0)
+	_twist(SPINE, Quaternion(Vector3.RIGHT, lean_k * 0.30), 1.0)
+	_twist(CHEST, Quaternion(Vector3.RIGHT, lean_k * 0.30), 1.0)
+	var look_up: float = smoothstep(0.05, 0.25, ck) * (1.0 - smoothstep(0.5, 0.72, ck)) if ch > 1.3 else 0.0
+	_twist(HEAD, Quaternion(Vector3.RIGHT, -lean_k * 0.45 - 0.42 * look_up), 1.0)
+	var iv: Transform3D = global_transform.affine_inverse()
+	var sd: Vector3 = Vector3.UP.cross(-cn)
+	# قدمين: النقطة نفسها على الحايط فما تزحلق
+	for i in 2:
+		var c: int = 7 if i == 0 else 10
+		var s: float = -1.0 if i == 0 else 1.0
+		var w: float = clampf(_key(c + 2), 0.0, 1.0)
+		if w > 0.01:
+			var p: Vector3 = iv * (ce - cn * _key(c + 1) + Vector3(0, _key(c), 0) + sd * 0.12 * s)
+			_ik(LEG_R if i == 0 else LEG_L, p, p + Vector3(0.35 * s, 0.6, 1.3), w, true)
+	for i in 2:
+		var s: float = -1.0 if i == 0 else 1.0
+		var w: float = clampf(_key(5 + i), 0.0, 1.0)
+		if w > 0.01:
+			var p: Vector3 = iv * (ce - cn * 0.03 + Vector3(0, 0.03, 0) + sd * 0.23 * s)
+			var above: float = smoothstep(-0.95, -0.4, _key(1))
+			# وهو متعلگ الكوع لجوّه، ومن يدفع الكوع يصير لبرّه وفوگ
+			_ik(ARM_R if i == 0 else ARM_L, p, p + Vector3(0.55 * s, lerpf(-0.7, 0.55, above), lerpf(-0.35, -0.7, above)), w, false)
+			_grip(ARM_R if i == 0 else ARM_L, 0.7 * w, 0.8 * w, 0.4 * w)

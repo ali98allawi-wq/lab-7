@@ -1,0 +1,56 @@
+name: Street
+on:
+  push:
+    branches: [lab]
+permissions:
+  contents: write
+concurrency: { group: street, cancel-in-progress: true }
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - id: w
+        run: grep -qE "street|apk" ci/want.txt && echo go=1 >> $GITHUB_OUTPUT; echo "w=$(cat ci/want.txt)" >> $GITHUB_OUTPUT
+      - uses: actions/setup-java@v4
+        if: contains(steps.w.outputs.w, 'apk')
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/cache/restore@v4
+        if: steps.w.outputs.go == '1'
+        with: { path: ~/gd, key: godot-4.8-stable-android-linux, fail-on-cache-miss: true }
+      - name: Run
+        if: steps.w.outputs.go == '1'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri >/dev/null
+          bash street/make.sh /tmp/s; cd /tmp/s; mkdir -p shots && touch shots/.gdignore
+          ~/gd/godot --headless --path . --import > import.log 2>&1 || true
+          if grep -qw street $GITHUB_WORKSPACE/ci/want.txt; then
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s test.gd > street.log 2>&1 || true
+          fi
+          if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then
+          mkdir -p s2; mv shots s2/v; mkdir shots; touch shots/.gdignore
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method gl_compatibility --rendering-driver opengl3 --fixed-fps 60 --disable-vsync --resolution 1280x720 -s test.gd > soft.log 2>&1 || true
+          mv shots s2/gl; mv s2 shots
+          fi
+          zip -qr $GITHUB_WORKSPACE/street.zip shots *.log
+      - uses: actions/cache@v4
+        if: contains(steps.w.outputs.w, 'apk')
+        with: { path: ~/ks, key: street-key-1 }
+      - name: Apk
+        if: contains(steps.w.outputs.w, 'apk')
+        run: |
+          test -f ~/ks/k.p12 || { mkdir -p ~/ks; keytool -genkeypair -keystore ~/ks/k.p12 -storetype PKCS12 -storepass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 9000 -dname CN=street; }
+          D=4.8.stable; mkdir -p ~/.local/share/godot/export_templates/$D ~/.config/godot; cp ~/gd/t/* ~/.local/share/godot/export_templates/$D/
+          for f in editor_settings-4.tres editor_settings-4.8.tres; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/ks/k.p12" > ~/.config/godot/$f
+          done
+          cd /tmp/s; mkdir -p out; touch out/.gdignore
+          ~/gd/godot --headless --path . --export-debug Android out/street.apk > apk.log 2>&1 || true
+          tail -15 apk.log; ls -la out; test -s out/street.apk && mv out/street.apk $GITHUB_WORKSPACE/; zip -q $GITHUB_WORKSPACE/street.zip apk.log
+      - name: Upload
+        if: steps.w.outputs.go == '1'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete lab-street --yes --cleanup-tag 2>/dev/null || true
+          gh release create lab-street street.zip $(ls street.apk 2>/dev/null) --prerelease --title lab-street --notes "$GITHUB_SHA" --target "$GITHUB_SHA"

@@ -1,0 +1,281 @@
+extends SceneTree
+# فحص التجربة: يسوق ويمشي ويتسلق وحده، ويقيس، ويصور
+var st: Node3D
+var ok: int = 0
+var bad: int = 0
+
+
+func _initialize() -> void:
+	_go.call_deferred()
+
+
+func say(n: String, c: bool, s: String) -> void:
+	print("%s %s %s" % ["PASS" if c else "FAIL", n, s])
+	if c: ok += 1
+	else: bad += 1
+
+
+func shot(n: String) -> void:
+	RenderingServer.render_loop_enabled = true
+	await process_frame
+	await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_jpg("shots/%s.jpg" % n, 0.9)
+	RenderingServer.render_loop_enabled = false
+	print("SHOT ", n)
+
+
+# ننتظر بوقت الفيزياء مو الساعة، لأن الرسم هنا بطيء
+func wait(s: float) -> void:
+	for i in int(s * 120.0):
+		await physics_frame
+
+
+func put(c: Node3D, p: Vector3, h: float, v: float) -> void:
+	c.global_transform = Transform3D(Basis(Vector3.UP, h), p)
+	c.linear_velocity = Vector3(sin(h), 0, cos(h)) * v
+	c.angular_velocity = Vector3.ZERO
+	c.steer = 0.0
+	c.reset_physics_interpolation()
+	st.piv = c.global_position + Vector3(0, 1.4, 0)
+	st.piv_v = c.linear_velocity
+	st.cy = h
+	st.idle_look = 9.0
+
+
+func drive(c: Node3D) -> void:
+	if st.car != null:
+		st.car.on = false
+	st.car = c
+	c.on = true
+	st.mode = "drive"
+	st.me.visible = false
+	st.pad.driving = true
+
+
+func _go() -> void:
+	var t0: int = Time.get_ticks_msec()
+	st = load("res://st.tscn").instantiate()
+	root.add_child(st)
+	st.bot = {"on": true}
+	await wait(0.5)
+	print("LOAD ms ", Time.get_ticks_msec() - t0)
+	var quick: bool = OS.get_cmdline_user_args().has("quick")
+	await shot("01_start")
+	print("DRAW calls ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	var c: Node3D = st.fleet[0]
+	var u: float = c.global_transform.basis.y.y
+	say("rest", absf(c.global_position.y) < 0.05 and u > 0.999 and c.linear_velocity.length() < 0.05, "y %.3f up %.4f v %.3f" % [c.global_position.y, u, c.linear_velocity.length()])
+	# لقطات ثابتة للشارع
+	var fc := Camera3D.new()
+	root.add_child(fc)
+	for q in [["02_street", Vector3(-5, 2.2, -60), Vector3(1, 1.4, 0), 60.0], ["03_walk", Vector3(9.6, 1.7, 30), Vector3(10.2, 1.2, 60), 60.0], ["04_houses", Vector3(3, 2.4, 60), Vector3(26, 2.2, 80), 60.0], ["05_cross", Vector3(-3, 2.0, -24), Vector3(4, 0.8, 0), 58.0], ["06_high", Vector3(-20, 22, -70), Vector3(6, 0, 0), 60.0], ["07_road", Vector3(-3, 1.1, 18), Vector3(-4.4, 0.0, 26), 55.0], ["08_lot", Vector3(5, 1.8, 98), Vector3(16, 1.0, 104), 60.0]]:
+		fc.fov = q[3]
+		fc.look_at_from_position(q[1], q[2])
+		fc.make_current()
+		await shot(q[0])
+	st.cam.make_current()
+	# --- المشي والركض
+	var me: Node3D = st.me
+	st.car = null
+	st.mode = "walk"
+	me.global_position = Vector3(9.8, 0.15, 26.0)
+	me.yaw = 0.0
+	st.cy = 0.0
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	st.bot = {"stick": Vector2(0, -0.5)}
+	await wait(1.6)
+	say("walk", absf(me.vel - 1.55) < 0.1, "v %.2f" % me.vel)
+	await shot("10_walk")
+	st.bot = {"stick": Vector2(0, -1), "fast": true}
+	await wait(1.6)
+	say("run", me.vel > 5.8, "v %.2f clip %s" % [me.vel, me.clip])
+	await shot("11_run")
+	await wait(0.12)
+	await shot("12_run")
+	st.bot = {"stick": Vector2(1, 0), "fast": true}
+	await wait(0.25)
+	await shot("13_turn")
+	st.bot = {"stick": Vector2.ZERO}
+	await wait(0.6)
+	say("stop", me.vel < 0.05, "v %.2f" % me.vel)
+	# قدم على الرصيف وقدم بالشارع
+	me.global_position = Vector3(8.02, 0.1, 60.0)
+	me.yaw = 0.0
+	me.rotation.y = 0.0
+	st.cy = -0.7
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	await wait(0.8)
+	await shot("14_kerb_feet")
+	# --- التسلق
+	var lot := Vector3.ZERO
+	for p in st.world.body.get_children():
+		if p.shape is BoxShape3D and absf(p.shape.size.y - 2.17) < 0.01 and p.position.x > 0.0:
+			lot = p.position
+	print("FENCE ", lot)
+	me.global_position = Vector3(lot.x - 2.6, 0.15, lot.z - 1.3)
+	me.yaw = PI / 2.0
+	st.cy = PI / 2.0 - 0.75
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	st.bot = {"stick": Vector2(0.70, -0.70), "fast": true}
+	await wait(0.32)
+	st.bot = {"stick": Vector2.ZERO, "on": 1}
+	var did: bool = me.try_climb()
+	say("climb start", did, "h %.2f thin %s" % [me.ch, me.cthin])
+	var i: int = 0
+	var worst: float = 9.0
+	while me.mode == "climb" and i < 40:
+		await wait(0.12)
+		await shot("20_climb_%02d" % i)
+		i += 1
+	await wait(1.2)
+	await shot("21_after")
+	say("climb over", me.global_position.x > lot.x + 0.2 and absf(me.global_position.y - 0.15) < 0.05 and me.mode == "walk", str(me.global_position))
+	# منصة واطية ثم سطح الغرفة
+	var box: Array = []
+	for p in st.world.body.get_children():
+		if p.shape is BoxShape3D and p.position.x > 0.0 and absf(p.position.z - lot.z) < 12.0 and (absf(p.shape.size.y - 1.15) < 0.01 or absf(p.shape.size.y - 2.7) < 0.01):
+			box.append(p)
+	for p in box:
+		me.global_position = p.position + Vector3(-p.shape.size.x / 2.0 - 0.75, -p.shape.size.y / 2.0, 0)
+		me.yaw = PI / 2.0
+		me.mode = "walk"
+		me.vel = 0.0
+		st.cy = PI / 2.0 - 0.8
+		st.piv = me.global_position + Vector3(0, 1.46, 0)
+		await wait(0.2)
+		did = me.try_climb()
+		i = 0
+		while me.mode == "climb" and i < 40:
+			await wait(0.16)
+			if not quick:
+				await shot("22_box%d_%02d" % [int(p.shape.size.y), i])
+			i += 1
+		await wait(0.4)
+		say("climb box", did and absf(me.global_position.y - (p.position.y + p.shape.size.y / 2.0)) < 0.2, "h %.2f y %.2f" % [p.shape.size.y, me.global_position.y])
+	# --- الصعود للسيارة
+	put(c, Vector3(5.9, 0.02, 20.0), 0.0, 0.0)
+	me.global_position = c.global_transform * Vector3(2.4, 0, -0.6)
+	me.yaw = -PI / 2.0
+	st.cy = PI + 0.7
+	await wait(0.4)
+	st.enter()
+	say("enter", st.mode == "enter", st.mode)
+	for k in 7:
+		await wait(0.28)
+		await shot("30_enter_%d" % k)
+	await wait(1.0)
+	say("seated", st.mode == "drive", st.mode)
+	# --- السياقة
+	st.bot = {"gas": 1.0}
+	var tm: float = 0.0
+	while c.v < 27.8 and tm < 20.0:
+		await wait(0.1)
+		tm += 0.1
+		if absf(tm - 0.5) < 0.01:
+			await shot("31_launch")
+	say("0-100", tm > 4.0 and tm < 11.0, "%.1f s" % tm)
+	put(c, Vector3(2.0, 0.02, -40.0), 0.0, 81.0 / 3.6)
+	st.bot = {"gas": 0.3}
+	await wait(0.6)
+	var v0: float = c.v
+	st.bot = {"brake": 1.0}
+	tm = 0.0
+	var z0: float = c.global_position.z
+	var nose: float = 0.0
+	while c.v > 1.4 and tm < 6.0:
+		await wait(0.05)
+		tm += 0.05
+		nose = maxf(nose, -c.global_transform.basis.z.y)
+		if absf(tm - 1.0) < 0.01:
+			await shot("32_brake")
+	say("brake", tm > 1.4 and tm < 2.7, "%.0f km/h -> 5 in %.2f s, %.1f m, nose %.1f deg, yaw %.1f" % [v0 * 3.6, tm, c.global_position.z - z0, rad_to_deg(nose), rad_to_deg(c.rotation.y)])
+	st.bot = {"gas": 0.0, "brake": 0.0, "steer": 0.0, "on": 1}
+	await wait(0.7)
+	await shot("33_stopped")
+	# لفة على 60
+	put(c, Vector3(-2.0, 0.02, -110.0), 0.0, 60.0 / 3.6)
+	st.bot = {"gas": 0.35, "steer": 1.0}
+	var lean: float = 0.0
+	for k in 16:
+		await wait(0.05)
+		lean = maxf(lean, absf(rad_to_deg(asin(c.global_transform.basis.x.y))))
+	await shot("34_corner")
+	say("corner lean", lean > 1.5 and lean < 9.0 and c.global_transform.basis.y.y > 0.9, "%.1f deg, yaw %.0f" % [lean, rad_to_deg(c.rotation.y)])
+	# استدارة هاندبريك
+	put(c, Vector3(0.0, 0.02, 40.0), 0.0, 55.0 / 3.6)
+	st.bot = {"hand": true, "steer": -1.0}
+	await wait(0.9)
+	await shot("35_drift")
+	print("INFO drift yaw %.0f side %.1f" % [rad_to_deg(c.rotation.y), c.side_v])
+	# حافة الرصيف: بطيء وسريع
+	for q in [[22.0, "36_kerb"], [55.0, "37_kerb_fast"]]:
+		put(c, Vector3(5.6, 0.02, 126.0), 0.30, q[0] / 3.6)
+		st.bot = {"gas": 0.25}
+		var mx: float = 0.0
+		var my: float = 0.0
+		var lost: float = 0.0
+		var done: bool = false
+		for k in 60:
+			await wait(0.025)
+			var a: float = absf(rad_to_deg(asin(c.global_transform.basis.x.y)))
+			my = maxf(my, c.global_position.y)
+			if a > mx:
+				mx = a
+			if a > 2.4 and not done:
+				done = true
+				await shot(q[1])
+		say(q[1], mx > 2.0 and mx < 14.0 and c.v > q[0] / 3.6 * 0.6 and c.global_transform.basis.y.y > 0.95, "tilt %.1f deg, top %.2f, v %.0f" % [mx, my, c.v * 3.6])
+	# عمود
+	var pl: Dictionary = {}
+	for p in st.world.poles:
+		if p["kg"] == 120.0 and p["at"].origin.z > 30.0 and pl.is_empty():
+			pl = p
+	var po: Vector3 = pl["at"].origin
+	put(c, Vector3(po.x + 0.5, 0.17, po.z - 14.0), 0.0, 76.0 / 3.6)
+	st.bot = {"gas": 0.2}
+	for k in 60:
+		await wait(0.02)
+		if pl["free"] > 0.0:
+			break
+	await wait(0.10)
+	await shot("38_pole_a")
+	say("pole", pl["free"] > 0.0 and c.v * 3.6 > 55.0, "v after %.0f" % (c.v * 3.6))
+	await wait(0.35)
+	await shot("38_pole_b")
+	await wait(0.8)
+	await shot("38_pole_c")
+	# حايط بيت: ما يعبر
+	put(c, Vector3(12.5, 0.17, 0.0), PI / 2.0, 0.0)
+	# منحدر
+	put(c, Vector3(-3.9, 0.02, 78.0), 0.0, 62.0 / 3.6)
+	st.bot = {"gas": 0.6}
+	var top_y: float = 0.0
+	var air_n: int = 0
+	for k in 60:
+		await wait(0.03)
+		top_y = maxf(top_y, c.global_position.y)
+		var n: int = 0
+		for w in c.wh:
+			n += 1 if w["on"] else 0
+		if n == 0:
+			air_n += 1
+			if air_n == 6:
+				await shot("39_jump")
+	await wait(1.0)
+	say("jump", top_y > 0.5 and air_n > 3 and c.global_transform.basis.y.y > 0.95, "top %.2f air %.2f s up %.2f" % [top_y, air_n * 0.03, c.global_transform.basis.y.y])
+	# السبورت والبيكب يوگفون عدل
+	for f in st.fleet:
+		say("up " + f.kind, f.global_transform.basis.y.y > 0.97, "y %.2f" % f.global_position.y)
+	st.bot = {"brake": 1.0}
+	await wait(2.0)
+	st.bot = {"on": 1}
+	await wait(0.4)
+	st.leave()
+	await wait(1.6)
+	say("leave", st.mode == "walk", st.mode)
+	await shot("40_out")
+	# الأعمدة ترجع
+	print("PHYS ms %.2f" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
+	print("STREET DONE ok %d bad %d" % [ok, bad])
+	quit()
