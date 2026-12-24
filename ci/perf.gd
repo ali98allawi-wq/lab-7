@@ -1,5 +1,4 @@
 extends SceneTree
-const CITY = preload("res://city.gd")
 # مقارنة ثقل النسخ: عدد أوامر الرسم والمثلثات والذاكرة بنفس الأماكن وبكل جودة
 
 var g: Node
@@ -32,9 +31,15 @@ func _run() -> void:
 			food = p
 		if p["id"] == "show1":
 			show = p
+	var mq := Vector2(show["x"], show["door"]["z"])
+	var wd: Variant = g.city.get("d")
+	if wd is Dictionary and wd.has("mosque"):
+		mq = Vector2(float(wd["mosque"][0]), float(wd["mosque"][1]) - 43.0)
+	elif g.get("feast") != null and g.feast.get("o0") != null:
+		mq = Vector2(g.feast.o0.x, g.feast.o0.z)
 	for q in 3:
 		g.set_quality(q)
-		for s in [["street", home["x"] + 60.0, home["rz"] + 3.4, PI / 2.0, true], ["center", home["x"] - 60.0, home["rz"] - 3.4, -PI / 2.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", CITY.MOSQUE.x, CITY.MOSQUE.y + 26.0, PI, false], ["hill", 1850.0, 400.0, 0.0, false]]:
+		for s in [["street", home["x"] + 60.0, home["rz"] + 3.4, PI / 2.0, true], ["center", home["x"] - 60.0, home["rz"] - 3.4, -PI / 2.0, true], ["food", food["x"], food["door"]["z"] - 3.0, PI, false], ["lot", show["x"], show["door"]["z"] + 26.0, PI, false], ["mosque", mq.x, mq.y + 26.0, PI, false], ["hill", 1850.0, 400.0, 0.0, false]]:
 			if g.get("feast") != null:
 				# أثقل حالة: الكل يهوس
 				g.music.on = s[0] == "mosque"

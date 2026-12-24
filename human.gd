@@ -889,6 +889,9 @@ func _fall(dt: float) -> void:
 	if rag != null:
 		rag.apply(self)
 		var at: Vector3 = sk.get_bone_global_pose(PELVIS).origin
+		if rag != null and rag.up > 0.0:
+			# يگوم: الظل بين حوضه ورجليه
+			at = at.lerp((sk.get_bone_global_pose(LEG_L + 2).origin + sk.get_bone_global_pose(LEG_R + 2).origin) * 0.5, 0.6 * rag.up + 0.2)
 		foot_sh.position = Vector3(at.x, 0.035, at.z)
 
 

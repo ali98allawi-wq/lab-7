@@ -6,7 +6,7 @@ extends RefCounted
 const G := 9.8
 const H := 1.0 / 90.0
 # 0 حوض، 1 صدر، 2 راس، 3-5 إيد يسار، 6-8 إيد يمين، 9-11 رجل يسار، 12-14 رجل يمين
-const R := [0.13, 0.13, 0.115, 0.09, 0.055, 0.05, 0.09, 0.055, 0.05, 0.10, 0.075, 0.07, 0.10, 0.075, 0.07]
+const R := [0.145, 0.15, 0.13, 0.09, 0.055, 0.05, 0.09, 0.055, 0.05, 0.10, 0.075, 0.07, 0.10, 0.075, 0.07]
 const BODY := [0, 1, 3, 6, 9, 12]
 const ARM_L := 7
 const LEG_L := 10
@@ -539,8 +539,12 @@ func gap_now(man: Node3D) -> Array:
 	var best: float = 1.0
 	var who: String = ""
 	var fl2: float = 1.0
+	var low_k: String = ""
 	for k in c:
-		fl2 = minf(fl2, minf(c[k][0].y, c[k][1].y) - float(c[k][2]))
+		var y1: float = minf(c[k][0].y, c[k][1].y) - float(c[k][2])
+		if y1 < fl2:
+			fl2 = y1
+			low_k = k
 	for q in [["u0", "torso"], ["f0", "torso"], ["u1", "torso"], ["f1", "torso"], ["f0", "head"], ["f1", "head"], ["f0", "u2"], ["f0", "u3"], ["f1", "u2"], ["f1", "u3"], ["f0", "f1"], ["u2", "u3"], ["f2", "f3"], ["u2", "f3"], ["f2", "u3"]]:
 		var a: Array = c[q[0]]
 		var b: Array = c[q[1]]
@@ -549,7 +553,7 @@ func gap_now(man: Node3D) -> Array:
 		if d < best:
 			best = d
 			who = q[0] + " " + q[1]
-	return [best, who, fl2]
+	return [best, who, fl2, low_k]
 
 
 # أعمق نقطة جوّه الگاع وأكبر تداخل ويه الجسم، للفحص

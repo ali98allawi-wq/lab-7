@@ -122,26 +122,39 @@ func _fill() -> void:
 			if _near(p, t["x"], t["z"], 300.0):
 				have.append(int(t["id"]) % CARS)
 		var fresh: bool = have.size() < 5
+		# مكان بلا شوارع (بحر أو جبل): ما ندوّر كل لحظة، نرتاح ثانيتين بين محاولة ومحاولة
+		var now: int = Time.get_ticks_msec()
+		var ar := Vector2i(p / 60.0)
+		if dry_c.size() + dry_p.size() > 60:
+			dry_c.clear()
+			dry_p.clear()
 		for i in CARS:
-			if not have.has(i):
+			if not have.has(i) and now >= int(dry_c.get(ar, 0)):
 				_add_car(i, p, an, 45.0 if fresh else 150.0)
 		have = []
 		for q in peds:
 			if _near(p, q["x"], q["z"], 170.0):
 				have.append(int(q["id"]) % PEDS)
 		for i in PEDS:
-			if not have.has(i):
+			if not have.has(i) and now >= int(dry_p.get(ar, 0)):
 				_add_ped(i, p, an, 20.0 if have.size() < 3 else 70.0)
+
+
+# آخر مكان ما لگينا بيه شارع: لكل منطقة وقتها
+var dry_c: Dictionary = {}
+var dry_p: Dictionary = {}
 
 
 func _add_car(i: int, p: Vector2, an: Array, far: float) -> void:
 	var ct: Variant = game.city
-	for n in 24:
+	var road: bool = false
+	for n in 14:
 		var a: float = randf() * TAU
 		var q0: Vector2 = p + Vector2(sin(a), cos(a)) * randf_range(40.0, 280.0)
 		var q: Dictionary = ct.near_edge(q0, true, 120.0)
 		if q.is_empty():
 			continue
+		road = true
 		var e: Dictionary = ct.edges[q["e"]]
 		if float(e["l"]) < 40.0:
 			continue
@@ -164,6 +177,7 @@ func _add_car(i: int, p: Vector2, an: Array, far: float) -> void:
 		cars.append({"id": next_car[i], "k": kind, "l": Cars.DATA[kind]["l"], "e": q["e"], "dr": dr, "t": t, "x": x, "z": z, "y": o[2], "h": atan2(o[1].x, o[1].y), "s": mx, "mx": mx, "hold": 0.0})
 		next_car[i] += CARS
 		return
+	dry_c[Vector2i(p / 60.0)] = Time.get_ticks_msec() + (250 if road else 2200)
 
 
 # مكان واتجاه وارتفاع على مسار اليمين
@@ -197,6 +211,7 @@ func _add_ped(i: int, p: Vector2, an: Array, far: float) -> void:
 	for n in 5:
 		var w: Dictionary = game.city.walk_spot(p, 0.0, 160.0)
 		if w.is_empty():
+			dry_p[Vector2i(p / 60.0)] = Time.get_ticks_msec() + 2200
 			return
 		var bad: bool = false
 		for q in an:

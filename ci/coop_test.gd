@@ -100,8 +100,8 @@ func _run() -> void:
 		"p3":
 			car(2417.0, z0 + 9.0, PI / 2.0)
 			g.in_car = false
-			g.me_x = 2505.0
-			g.me_z = z0 - 3.5
+			g.me_x = 2504.0
+			g.me_z = z0 + 3.5
 		"p4":
 			car(2700.0, z1, PI / 2.0)
 			g.garage[0]["f"] = 0.0

@@ -522,6 +522,20 @@ func ledge(x: float, z: float, h: float, y: float) -> Dictionary:
 		var t: float = obb[best + 7] + ph
 		if t < y + 0.5 or t > y + (4.95 if ph == 0.0 else 5.5):
 			return {}
+		# فوگه جسر أو سقف؟ ما بي مكان يوگف
+		var dk: float = _deck_y(px, pz, t + 2.6)
+		if dk > t + 0.05:
+			return {}
+		var shut: bool = false
+		for n in l:
+			var k: int = n * 8
+			if obb[k + 6] < t + 1.75 and obb[k + 7] > t + 0.3 and not fence.has(n):
+				var fd: float = 0.4 if minf(obb[best + 2], obb[best + 3]) > 0.7 else 0.1
+				var u1: float = px + dx * fd - obb[k]
+				var w1: float = pz + dz * fd - obb[k + 1]
+				shut = shut or absf(u1 * obb[k + 4] - w1 * obb[k + 5]) < obb[k + 2] + 0.15 and absf(u1 * obb[k + 5] + w1 * obb[k + 4]) < obb[k + 3] + 0.15
+		if shut:
+			return {}
 		# نواجه الوجه الأقرب من الصندوق
 		var c: float = obb[best + 4]
 		var s: float = obb[best + 5]
@@ -611,7 +625,7 @@ func lane(i: int) -> float:
 
 # رصيف عشوائي قريب: مكان على يمين أو يسار شارع
 func walk_spot(p: Vector2, lo: float, hi: float) -> Dictionary:
-	for k in 80:
+	for k in 36:
 		var a: float = randf() * TAU
 		var q: Vector2 = p + Vector2(sin(a), cos(a)) * randf_range(lo, hi)
 		var n: Dictionary = near_edge(q, true, 90.0)

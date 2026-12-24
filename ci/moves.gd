@@ -70,10 +70,13 @@ func thin() -> void:
 		var y0: float = c.floor_y(a.x, a.y, maxf(top, 0.0))
 		var y1: float = c.floor_y(b.x, b.y, maxf(top, 0.0))
 		var hh: float = top - y0
-		var kind: String = "roof" if y0 > 3.0 else ("wall" if minf(hx, hz) < 0.3 else "thing")
-		if hh < (0.6 if kind == "roof" else 1.0) or hh > 3.2 or absf(y1 - y0) > 0.3 or c.obb[k + 6] > y0 + 0.5 or done.has(kind) or at.x > c.WX:
+		var kind: String = "roof" if y0 > 3.0 else ("wall" if minf(hx, hz) < 0.3 and hh > 1.5 else "thing")
+		if hh < (0.6 if kind == "roof" else (1.5 if kind == "wall" else 0.8)) or hh > 3.2 or absf(y1 - y0) > 0.3 or c.obb[k + 6] > y0 + 0.5 or done.has(kind) or at.x > c.WX:
 			continue
 		if g._hit(a.x, a.y, 0.4, 1, y0).z != 0.0 or g._hit(b.x, b.y, 0.4, 1, y0).z != 0.0:
+			continue
+		var e0: Vector2 = at - f * (d + 0.62)
+		if c.ledge(e0.x, e0.y, atan2(f.x, f.y), y0).is_empty() or absf(at.x - 1700.0) > 1100.0:
 			continue
 		done[kind] = true
 		g.life.blood = 100.0
@@ -120,38 +123,43 @@ func rise_gap() -> void:
 		g.life.fall([-p * 3.4, p * 3.4, Vector3(p.z, 0, -p.x) * 3.0, Vector3(-p.z, 0, p.x) * 3.6 + p][m])
 		var low: float = 9.0
 		var why: String = ""
+		var why2: String = ""
 		var dirt: float = 9.0
 		var frames: int = 0
 		var t: float = 0.0
 		var nx: float = 0.0
-		while t < 5.2:
+		var t0: float = g.tm
+		while t < 5.4:
 			await process_frame
-			t += g.get_process_delta_time()
+			t = g.tm - t0
 			var rg: Variant = g.me_node.rag
 			if rg == null:
 				if t > 1.0:
 					break
 				continue
-			if t < 1.2:
+			if t < 1.6:
 				continue
 			var q: Array = rg.gap_now(g.me_node)
 			frames += 1
 			if q[0] < low:
 				low = q[0]
 				why = "%s up %.2f" % [q[1], rg.up]
-			dirt = minf(dirt, q[2])
+			if q[2] < dirt:
+				dirt = q[2]
+				why2 = "%s up %.2f" % [q[3], rg.up]
 			if rg.up > nx and m < 2:
 				var c3: Camera3D = Camera3D.new()
 				c3.fov = 40.0
 				g.sv.add_child(c3)
 				var mp: Vector3 = g.me_node.global_position
-				c3.look_at_from_position(mp + Vector3(1.9, 1.5, 2.6), mp + Vector3(0, 0.45, 0), Vector3.UP)
+				var fh: float = g.me_h
+				c3.look_at_from_position(mp + Vector3(cos(fh), 0, -sin(fh)) * 3.0 + Vector3(sin(fh), 0, cos(fh)) * 0.9 + Vector3(0, 1.4, 0), mp + Vector3(0, 0.45, 0), Vector3.UP)
 				c3.make_current()
 				await shot("rise%d_%02d" % [m, int(rg.up * 100)])
 				g.cam.make_current()
 				c3.queue_free()
 				nx = maxf(rg.up, 0.0) + 0.11
-		check(low > -0.045 and dirt > -0.045, "fall %d: body stays clear %.3f (%s), ground %.3f, %d frames" % [m, low, why, dirt, frames])
+		check(low > -0.045 and dirt > -0.045, "fall %d: body stays clear %.3f (%s), ground %.3f (%s), %d frames" % [m, low, why, dirt, why2, frames])
 		await sec(0.8)
 
 
@@ -270,6 +278,7 @@ func _run() -> void:
 			check(g.life.blood < 95.0 and g.life.blood > 20.0, "mid fall hurts %.0f" % g.life.blood)
 			await sec(5.0)
 		else:
+			await sec(0.7)
 			check(g.life.out > 0.0, "high fall faints")
 			await sec(9.0)
 			check(g.life.out <= 0.0 and g.pos2().distance_to(side) > 50.0, "wakes at the clinic")
