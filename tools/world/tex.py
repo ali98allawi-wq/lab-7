@@ -36,7 +36,15 @@ T['concrete']=g(.84+.12*fb(51)+.05*(np.random.default_rng(6).random((N,N)).astyp
 gl=np.ones((N,N),np.float32);gl*=np.linspace(1.15,.75,N)[:,None];T['glass']=g(gl)
 gr=.62+.3*fb(61)+.34*(cv2.GaussianBlur(np.random.default_rng(8).random((N,N)).astype(np.float32),(0,0),.8)-.5)*2;T['grass']=g(gr)
 la=np.full((N,N),.95,np.float32);yy,xx=np.mgrid[0:N,0:N];d=((xx+yy)%32<9)|((xx-yy)%32<9);la[~d]=.16;T['lattice']=g(la) # 1م
-T['sign']=T['plain'];T['roof']=g(.78+.24*fb(71));T['glow']=T['plain']
+T['sign']=T['plain'];
+# سطح: حصو ناعم، لحامات القير كل 1.25م، بقع ماي وترقيع
+rr=np.random.default_rng(72);gv=cv2.GaussianBlur(rr.random((N,N)).astype(np.float32),(0,0),.7);rf=.80+.20*fb(71)+.55*(gv-.5)
+for q in range(0,N,64):rf[q:q+2]*=.62;rf[q+2:q+4]*=1.13;rf[q+4:q+9]*=.93
+for q in(40,168):rf[:,q:q+2]*=.72;rf[:,q+2:q+4]*=1.08
+bl=noise(8,73)*.6+noise(16,74)*.4;rf*=1-.30*np.clip((bl-.62)*6,0,1);rf*=1+.10*np.clip((.34-bl)*8,0,1)
+rf[92:128,96:150]*=.80;rf[92:94,96:150]*=.8;rf[126:128,96:150]*=1.2
+T['roof']=g(np.clip(rf,.2,1.08))
+T['glow']=T['plain']
 T['leaf']=g(.5+.55*fb(81)+.25*(noise(64,82)-.5))
 import mb
 K=sorted(mb.LY,key=mb.LY.get);strip=np.concatenate([np.clip(T[k]*235,0,255) for k in K],0).astype(np.uint8)

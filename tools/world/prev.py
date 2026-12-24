@@ -22,11 +22,12 @@ def mats():
         else:m.append([16,1,1,1,0,0,0,i])
     return m
 sc=np.array([SC[n] for n in L],'f4')
-def tris(v,i,M=None,tint=(1,1,1)):
+def tris(v,i,M=None,tint=(1,1,1),var=None):
     v=v[i.reshape(-1,3)[:,[0,2,1]].ravel()].copy()
+    if var is not None:k=v[:,13].reshape(-1,3)[:,0];k=(k<1.5)|(np.abs(k-2-var)<.5);v=v.reshape(-1,3,14)[k].reshape(-1,14)
     if M is not None:
         x,y,z,a,s=M;c,k=math.cos(a),math.sin(a);q=v[:,:3]*s;v[:,0]=q[:,0]*c+q[:,2]*k+x;v[:,1]=q[:,1]+y;v[:,2]=-q[:,0]*k+q[:,2]*c+z;n=v[:,3:6].copy();v[:,3]=n[:,0]*c+n[:,2]*k;v[:,5]=-n[:,0]*k+n[:,2]*c
-    col=v[:,6:9]*np.where(v[:,13:14]>.5,np.array(tint)[None],1.);col=np.clip(col,0,1)**2.2
+    col=v[:,6:9]*np.where((v[:,13:14]>.5)&(v[:,13:14]<1.5),np.array(tint)[None],1.);col=np.clip(col,0,1)**2.2
     ly=v[:,12].astype(int);uv=v[:,10:12]/sc[ly][:,None];sg=ly==12;uv[sg]=v[sg,10:12]
     v=v.reshape(-1,3,14);n=len(v);return np.concatenate([v[:,:,:3].reshape(n,9),v[:,:,3:6].reshape(n,9),col.reshape(n,9),uv.reshape(n,6),ly.reshape(n,3)[:,:1]],1).astype('f4')
 def ground(cx,cz,r):
@@ -47,7 +48,7 @@ def scene(eye,at,fov,out,W=1500,H=700,spp=10,r=700,near=160,sun=(-.55,.75,.55)):
     for q in p['INST']:
         d=math.hypot(q['x']-eye[0],q['z']-eye[2])
         if abs(q['x']-cx)>r or abs(q['z']-cz)>r:continue
-        K=kit[q['k']];v,ix=K['near'] if d<near else K['far'];h=K['tints'][q['ti']];T.append(tris(v,ix,(q['x'],q['y'],q['z'],q['a'],1),[int(h[k:k+2],16)/255 for k in(0,2,4)]))
+        K=kit[q['k']];v,ix=K['near'] if d<near else K['far'];h=K['tints'][q['ti']];T.append(tris(v,ix,(q['x'],q['y'],q['z'],q['a'],1),[int(h[k:k+2],16)/255 for k in(0,2,4)],q['v']))
     for nm,key in(('LAMP','lamp'),('PALM','palm'),('TREE','tree')):
         if key in lamp:
             for q in p[nm]:

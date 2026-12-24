@@ -84,6 +84,8 @@ var snz: int = 0
 # صناديق مايلة: 8 أرقام: مركز، نص، جيب التمام، الجيب، من، إلى
 var obb := PackedFloat32Array()
 var obb_h: Dictionary = {}
+# بنايات سطحها بيه حافة: رقم الصندوق -> ارتفاع الحافة
+var fence: Dictionary = {}
 # سطوح ينمشي عليها: مركز، نص، جيب التمام، الجيب، ارتفاع البداية والنهاية (على z المحلي)
 var srf := PackedFloat32Array()
 var srf_h: Dictionary = {}
@@ -467,6 +469,30 @@ func _docks() -> void:
 		cell_nodes.append(mi)
 
 
+# أني على سطح وگدامي حافته؟ يرجع ارتفاعها، أو 0
+func fence_at(x: float, z: float, h: float, y: float) -> float:
+	var l: Variant = obb_h.get(floori(x / HASH) * 4096 + floori(z / HASH))
+	if l == null:
+		return 0.0
+	for n in l:
+		if not fence.has(n):
+			continue
+		var k: int = n * 8
+		if absf(y - obb[k + 7]) > 0.4:
+			continue
+		var inn: bool = true
+		for q in [0.0, 1.5]:
+			var dx: float = x + sin(h) * q - obb[k]
+			var dz: float = z + cos(h) * q - obb[k + 1]
+			var on: bool = absf(dx * obb[k + 4] - dz * obb[k + 5]) < obb[k + 2] and absf(dx * obb[k + 5] + dz * obb[k + 4]) < obb[k + 3]
+			if q == 0.0 and not on:
+				inn = false
+				break
+			if q > 0.0 and not on:
+				return fence[n]
+	return 0.0
+
+
 # حافة تنمسك گدام هالنقطة: ارتفاعها ومكان الوگوف فوگها
 func ledge(x: float, z: float, h: float, y: float) -> Dictionary:
 	var dx: float = sin(h)
@@ -484,14 +510,17 @@ func ledge(x: float, z: float, h: float, y: float) -> Dictionary:
 			var w0: float = pz - obb[k + 1]
 			if absf(u0 * obb[k + 4] - w0 * obb[k + 5]) > obb[k + 2] or absf(u0 * obb[k + 5] + w0 * obb[k + 4]) > obb[k + 3]:
 				continue
+			if fence.has(n) and y > obb[k + 7] - 0.5:
+				continue
 			if obb[k + 6] > y + 1.9:
 				return {}
 			if best < 0 or obb[k + 7] > obb[best + 7]:
 				best = k
 		if best < 0:
 			continue
-		var t: float = obb[best + 7]
-		if t < y + 0.75 or t > y + 4.95:
+		var ph: float = float(fence.get(best / 8, 0.0))
+		var t: float = obb[best + 7] + ph
+		if t < y + 0.75 or t > y + (4.95 if ph == 0.0 else 5.5):
 			return {}
 		# نواجه الوجه الأقرب من الصندوق
 		var c: float = obb[best + 4]
@@ -717,7 +746,7 @@ void vertex() {
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 	seed = 0.0;
 	if (inst > 0.5) {
-		if (UV2.y > 0.5) { COLOR.rgb *= pow(INSTANCE_CUSTOM.rgb, vec3(2.2)); }
+		if (UV2.y > 1.5) { if (abs(UV2.y - 2.0 - floor(INSTANCE_CUSTOM.a * 4.0 + 0.01)) > 0.5) { VERTEX = vec3(0.0, -30.0, 0.0); } } else if (UV2.y > 0.5) { COLOR.rgb *= pow(INSTANCE_CUSTOM.rgb, vec3(2.2)); }
 		if (ly > 11.5 && ly < 12.5) { UV.x += floor(INSTANCE_CUSTOM.a * 4.0 + 0.01) * 0.25; }
 		seed = INSTANCE_CUSTOM.a * 7.0 + INSTANCE_CUSTOM.g * 31.0 + INSTANCE_CUSTOM.b * 13.0;
 	}
@@ -1003,7 +1032,13 @@ func _kits() -> void:
 		g[key].append_array([1.0, 1.0, 1.0, 1.0, tc.r, tc.g, tc.b, o[k + 6] / 4.0])
 		var c: float = cos(a)
 		var s: float = sin(a)
-		for b in q["cols"]:
+		for g0 in q["gear"][clampi(int(o[k + 6]), 0, 3)]:
+			# أغراض السطح مال هاي النسخة
+			add_box(x + g0[0] * c + g0[1] * s, z - g0[0] * s + g0[1] * c, g0[2], g0[3], a, y + g0[4], y + g0[5])
+		for bi in q["cols"].size():
+			var b: Array = q["cols"][bi]
+			if bi == int(q["par"]):
+				fence[obb.size() / 8] = float(q["ph"])
 			var mx: float = (b[0] + b[1]) * 0.5
 			var mz: float = (b[2] + b[3]) * 0.5
 			add_box(x + mx * c + mz * s, z - mx * s + mz * c, absf(b[1] - b[0]) * 0.5, absf(b[3] - b[2]) * 0.5, a, y + b[4] - (3.0 if b[4] == 0 else 0.0), y + b[5])

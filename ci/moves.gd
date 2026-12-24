@@ -94,6 +94,38 @@ func _run() -> void:
 		await sec(0.8)
 		check(absf(g.me_abs() - float(got["t"])) < 0.3, "stands on top %.2f / %.2f" % [g.me_abs(), got["t"]])
 		await shot("climb_top")
+	# السطح: المشي ما يوگعه، والقفزة تنزله
+	var rf: int = -1
+	for i in c.fence:
+		var k0: int = i * 8
+		var gy: float = c.floor_y(c.obb[k0], c.obb[k0 + 1] + c.obb[k0 + 3] + 2.0, 1.0)
+		if c.obb[k0 + 7] - gy > 4.0 and c.obb[k0 + 7] - gy < 8.0 and absf(gy) < 0.4 and Vector2(c.obb[k0], c.obb[k0 + 1]).distance_to(Vector2(1700, 1300)) < 260.0:
+			rf = i
+			break
+	check(rf >= 0, "found a roof")
+	if rf >= 0:
+		var k0: int = rf * 8
+		var f0: Vector2 = Vector2(c.obb[k0 + 5], c.obb[k0 + 4])
+		var on0: Vector2 = Vector2(c.obb[k0], c.obb[k0 + 1]) + f0 * (c.obb[k0 + 3] - 2.2)
+		put(on0, atan2(f0.x, f0.y), c.obb[k0 + 7])
+		g.yaw = PI
+		await sec(0.6)
+		await shot("roof")
+		g.yaw = 0.0
+		g.joy = Vector2(0, -1)
+		await sec(2.0)
+		check(g.me_abs() > c.obb[k0 + 7] - 0.4, "walking stays on the roof %.2f / %.2f" % [g.me_abs(), c.obb[k0 + 7]])
+		await shot("roof_edge")
+		g.life.blood = 100.0
+		g._hop()
+		await sec(0.45)
+		await shot("roof_vault")
+		g.joy = Vector2.ZERO
+		await sec(2.2)
+		check(g.me_abs() < c.obb[k0 + 7] - 2.0, "a jump goes over the edge %.2f" % g.me_abs())
+		await shot("roof_fell")
+		await sec(6.0)
+		g.life.blood = 100.0
 	# نزلة من ارتفاعات
 	var r: Array = road(Vector2(2279, 1404))
 	var side: Vector2 = r[0] + Vector2(-r[1].y, r[1].x) * 2.0
@@ -235,6 +267,8 @@ func _run() -> void:
 	check(u.contains("code_challenge=" + ac.b64url(str(ac.code_v).sha256_buffer())) and u.contains(str(ac.gate).sha256_text()) and not u.contains(ac.code_v) and not u.contains(ac.gate), "login link hides the secrets")
 	ac.st = "wait"
 	ac.prov = "google"
+	ac.wait_t = 300.0
+	ac.poll_t = 300.0
 	ac.show()
 	await sec(0.2)
 	await shot("acct_wait")

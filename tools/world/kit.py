@@ -1,6 +1,6 @@
 # أشكال البنايات: كل شكل دالة(o, L) بأصل بنص الواجهة، الواجهة على z=0 والبناية لورا (-z)، الحديقة لگدام (+z)
 import math,random,numpy as np
-from mb import MB
+from mb import MB,col as mbcol
 TINT=1
 class KB(MB):
     """tint: الأجزاء الي تتلون حسب النسخة"""
@@ -29,7 +29,22 @@ def facade(o,x0,x1,y0,y1,z,co,ly,ops,dep=.16):
             o.quad((a,c,z),(a,c,w),(a,d,w),(a,d,z),co,ly,((0,-c),(dep,-c),(dep,-d),(0,-d)));o.quad((b,c,w),(b,c,z),(b,d,z),(b,d,w),co,ly,((0,-c),(dep,-c),(dep,-d),(0,-d)))
             o.quad((a,d,w),(b,d,w),(b,d,z),(a,d,z),co,ly);o.quad((a,c,z),(b,c,z),(b,c,w),(a,c,w),co,ly)
     o.norm()
+def shade(c,k):c=mbcol(c);return tuple(min(1,v*k) for v in c)
+def roofsurf(o,x0,x1,z0,z1,y,c):
+    """سطح بعمق: غامق يم الحواف، مزاريب، ولبادات مشي"""
+    if o.lite:o.box(x0,x1,y-.01,y,z0,z1,c,'roof','t');return
+    def ring(a,b,k):
+        X0,X1,Z0,Z1=x0+a,x1-a,z0+a,z1-a;x_,X_,z_,Z_=x0+b,x1-b,z0+b,z1-b;q=shade(c,k)
+        for r in((X0,X1,Z_,Z1),(X0,X1,Z0,z_),(X0,x_,z_,Z_),(X_,X1,z_,Z_)):o.box(r[0],r[1],y-.01,y,r[2],r[3],q,'roof','t')
+    ring(0,.32,.50);ring(.32,.62,.68);ring(.62,1.1,.86);o.box(x0+1.1,x1-1.1,y-.01,y,z0+1.1,z1-1.1,c,'roof','t')
+    n=int((x1-x0-3)/2.6)
+    for i in range(n):
+        a=x0+1.7+i*(x1-x0-3.4)/max(1,n-1) if n>1 else (x0+x1)/2
+        if i%2==0:o.box(a-.28,a+.28,y,y+.05,z0+1.6,z0+2.2,shade(c,1.18),'tile','frlt')
+    for a in(x0+.75,x1-.75):o.cyl(a,y,z1-.75,.13,.13,.03,7,'4a4d50','metal')
+    o.bar((x0+.45,y+.07,z0+.6),(x0+.45,y+.07,z1-.5),.07,'8b8f92','metal')
 def body(o,x0,x1,y0,y1,z0,z1,co,ly,roof='b9b1a2'):
+    o.bod=getattr(o,'bod',[])+[(x0,x1,z0,z1,y1)]
     o.wall();o.box(x0,x1,y0,y1,z0,z1,co,ly,'rlb');o.norm();o.box(x0,x1,y1-.01,y1,z0,z1,roof,'roof','t')
     if y1-y0<3.2 or ly=='metal':return
     # شبابيك الظهر والجوانب
@@ -88,6 +103,7 @@ def archwin(o,x0,x1,y0,y1,z,ring='f3ead6',kind=1,t=.16):
     archf(o,x0,x1,y0,y1,z+.012,GLS,'glass',kind);cx=(x0+x1)/2;r=(x1-x0)/2
     o.box(cx-.025,cx+.025,y0,y1-.02,z+.012,z+.05,ring,faces='frl');o.box(x0,x1,y1-r-.03,y1-r+.02,z+.012,z+.05,ring,faces='ftB');o.box(x0-t-.05,x1+t+.05,y0-.12,y0,z,z+.16,ring,faces='frltB')
 def parapet(o,x0,x1,z0,z1,y,co,ly,h=.9,cap='e6dcc8',t=.2):
+    o.par=getattr(o,'par',[])+[(x0,x1,z0,z1,y,h)]
     o.wall()
     o.box(x0,x1,y,y+h,z1-t,z1,co,ly,'fb');o.box(x0,x1,y,y+h,z0,z0+t,co,ly,'fb');o.box(x0,x0+t,y,y+h,z0,z1,co,ly,'rl');o.box(x1-t,x1,y,y+h,z0,z1,co,ly,'rl');o.norm()
     e=.05
@@ -97,7 +113,8 @@ def rail(o,x0,x1,y,z,h=.95,c=IR,s=.22,ax=0):
     b=(lambda a,b_,y0,y1,k:o.box(a,b_,y0,y1,z-k,z+k,c,faces='fbt' if b_-a>.1 else 'frlb')) if ax==0 else (lambda a,b_,y0,y1,k:o.box(z-k,z+k,y0,y1,a,b_,c,faces='rlt' if b_-a>.1 else 'frlb'))
     b(x0,x1,y+h-.05,y+h,.025);b(x0,x1,y+.06,y+.1,.015);n=max(1,int((x1-x0)/s))
     for i in range(n+1):x=x0+(x1-x0)*i/n;b(x-.012,x+.012,y,y+h,.012)
-def tank(o,x,y,z,c='c9d2d6'):
+def tank(o,x,y,z,c='c9d2d6',real=False):
+    if not real:return
     k=6 if o.lite else 10;o.cyl(x,y+.45,z,.55,.55,1.15,k,c,'metal')
     if not o.lite:o.box(x-.4,x+.4,y,y+.45,z-.4,z+.4,'5b5f62',faces='frlb')
 def ac(o,x,y,z):
@@ -378,12 +395,94 @@ def _man():
             H=im.shape[0];c=im[np.clip((uv[:,1]%1*H).astype(int),0,H-1),np.clip((uv[:,0]%1*im.shape[1]).astype(int),0,im.shape[1]-1)]
             pv=pv-[0,.035,0];skin=(c[:,0]>c[:,2]*1.35)&(c[:,0]>.35)&(c[:,1]>c[:,2]*1.05);c=c.copy();top=pv[:,1]>pv[:,1].max()-.30;hand=(np.abs(pv[:,0])>.24)&(pv[:,1]<1.0)&(pv[:,1]>.6)
             c[top|hand|(skin&(pv[:,1]>pv[:,1].max()-.42))]=(.90,.86,.79);MAN.append((np.round(pv,3),nn,np.round(c,2),ix.reshape(-1,3)));print('مليكان',k,len(ix)//3)
+# ---- أغراض السطوح: 4 مجاميع مختلفة بكل بناية، والي يبين وحدة حسب نسخة البناية
+def fan(o,x,y,z,r):
+    o.cyl(x,y,z,r,r,.10,9,'6d7478','metal',False);o.cyl(x,y,z,r*.92,r*.92,.05,9,'2a2e31')
+    for i in range(3):a=i*2.094;o.box(x-.03,x+.03,y+.05,y+.08,z-.03,z+.03,'9aa1a5');o.bar((x,y+.07,z),(x+math.sin(a)*r*.85,y+.07,z+math.cos(a)*r*.85),.09,'9aa1a5')
+def dish(o,x,y,z,a,r=.5):
+    o.cyl(x,y,z,.05,.04,.75,6,'8b8f92','metal',False);dx,dz=math.sin(a),math.cos(a);c=np.array((x,y+.95,z));f=np.array((dx*.75,.66,dz*.75));f/=np.linalg.norm(f);u=np.cross(f,(0,1,0));u/=np.linalg.norm(u);w=np.cross(u,f);n=9
+    P=lambda i,k,d:tuple(c+f*d+(u*math.cos(2*math.pi*i/n)+w*math.sin(2*math.pi*i/n))*k)
+    for i in range(n):
+        for A,B in((((0,0,0)),0),):o.tri(tuple(c),P(i,r,.17),P(i+1,r,.17),'e8eaea');o.tri(tuple(c),P(i+1,r,.17),P(i,r,.17),'c3c8ca')
+    o.bar(P(0,r*.0,0),tuple(c+f*.42),.035,'5b5f62');o.box(c[0]+f[0]*.42-.05,c[0]+f[0]*.42+.05,c[1]+f[1]*.42-.05,c[1]+f[1]*.42+.05,c[2]+f[2]*.42-.05,c[2]+f[2]*.42+.05,'c23a2e',faces='frltbB')
+def hvac(o,x,y,z,w=1.5,d=1.0,h=.95):
+    o.box(x-w/2,x+w/2,y+.14,y+.14+h,z-d/2,z+d/2,'d3d7d6','metal','frltb');o.box(x-w/2+.08,x+w/2-.08,y+.3,y+h,z+d/2,z+d/2+.015,'59636a','lattice','f',uvf=('f',((0,0),(w,0),(w,-h),(0,-h))))
+    for e in(-1,1):o.box(x+e*w*.36-.06,x+e*w*.36+.06,y,y+.14,z-d/2,z+d/2,'4b5054',faces='frlb')
+    fan(o,x-w*.22,y+.14+h,z,min(.34,w*.21));fan(o,x+w*.22,y+.14+h,z,min(.34,w*.21))
+def vent(o,x,y,z,h=.7,r=.11):o.cyl(x,y,z,r,r,h,7,'aab1b4','metal',False);o.cyl(x,y+h,z,r*2,0.02,.18,7,'8b9296','metal',False);o.cyl(x,y+h-.03,z,r*1.2,r*2,.03,7,'5b6266','metal',False)
+def chimney(o,x,y,z,h=1.7):
+    o.box(x-.36,x+.36,y,y+h,z-.36,z+.36,'a5623f','brick','frlb');o.box(x-.44,x+.44,y+h,y+h+.14,z-.44,z+.44,'d8cbb2',faces='frltbB')
+    for e in(-.16,.16):o.cyl(x+e,y+h+.14,z,.11,.09,.34,7,'7c4a32','plain',False);o.cyl(x+e,y+h+.14,z,.085,.085,.30,6,'1c1a18')
+def mast(o,x,y,z,h=4.2):
+    o.cyl(x,y,z,.05,.03,h,6,'9aa1a5','metal',False)
+    for k,w in((.62,.95),(.74,.75),(.86,.55),(.96,.35)):o.bar((x-w,y+h*k,z),(x+w,y+h*k,z),.03,'9aa1a5')
+    for a in(0,2.1,4.2):o.bar((x,y+h*.7,z),(x+math.sin(a)*1.3,y+.02,z+math.cos(a)*1.3),.015,'33383b')
+def tower(o,x,y,z,h=9.):
+    b,t=.85,.28;C=[(-1,-1),(1,-1),(1,1),(-1,1)];S=5
+    for q in range(S):
+        k0,k1=q/S,(q+1)/S;c='c8322b' if q%2==0 else 'eef0ef';w0,w1=b+(t-b)*k0,b+(t-b)*k1
+        for i in range(4):
+            a,e=C[i],C[(i+1)%4];o.bar((x+a[0]*w0,y+h*k0,z+a[1]*w0),(x+a[0]*w1,y+h*k1,z+a[1]*w1),.09,c);o.bar((x+a[0]*w0,y+h*k0,z+a[1]*w0),(x+e[0]*w1,y+h*k1,z+e[1]*w1),.05,c)
+    for i in range(3):a=i*2.094;o.box(x+math.sin(a)*.42-.13,x+math.sin(a)*.42+.13,y+h-1.7,y+h-.1,z+math.cos(a)*.42-.07,z+math.cos(a)*.42+.07,'e9ebea',faces='frltbB')
+    o.cyl(x,y+h,z,.03,.02,1.4,5,'c8322b');o.ball(x,y+h+1.45,z,.09,.09,.09,6,4,'ff5038')
+def lines(o,x0,x1,y,z):
+    for e in(x0,x1):o.cyl(e,y,z,.04,.04,1.75,6,'6e7578','metal',False);o.bar((e,y+1.7,z-.45),(e,y+1.7,z+.45),.05,'6e7578')
+    C=['e9e4d8','2b6c8f','c65a3a','f2c230','5d8a57','8f3f5f'];R=random.Random(4)
+    for r,dz in enumerate((-.35,.35)):
+        o.bar((x0,y+1.68,z+dz),(x1,y+1.68,z+dz),.015,'e8e8e8');a=x0+.3
+        while a<x1-.6:
+            w=R.uniform(.4,.75);h=R.uniform(.6,1.05);c=C[R.randrange(6)];q=((a,y+1.67-h,z+dz+.03),(a+w,y+1.67-h,z+dz-.02),(a+w,y+1.67,z+dz),(a,y+1.67,z+dz));o.quad(*q,c,'plaster');o.quad(q[1],q[0],q[3],q[2],c,'plaster');a+=w+R.uniform(.08,.4)
+def hut(o,x,y,z,co='d9d0be'):
+    o.box(x-1.1,x+1.1,y,y+2.3,z-1.3,z+1.3,co,'plaster','frlb');o.box(x-1.25,x+1.25,y+2.3,y+2.45,z-1.45,z+1.45,'9b958a','concrete','frltbB');o.box(x-.45,x+.45,y,y+2.0,z+1.3,z+1.33,'5d6a70','metal','frlt')
+ROOFB={}
+def rooftop(o,n,d):
+    if not hasattr(o,'bod'):o.bod=[(-d['w']/2+.1,d['w']/2-.1,-d['back'],.25,d['roof'])]
+    b=max(o.bod,key=lambda q:q[4]);x0,x1,z0,z1,y=b
+    if n in('h3','s5'):par=.8
+    else:
+        P=[p for p in getattr(o,'par',[]) if abs(p[4]-d['roof'])<.35 or p[4]>=y-.3]
+        if not P:parapet(o,x0,x1,z0,z1,y,'d9d4c8' if d['cls']!='depot' else 'aeb8be','plaster' if d['cls']!='depot' else 'metal',.9 if d['cls']!='depot' else .6,'c9c3b4');P=[o.par[-1]]
+        par=P[-1][5];y=P[-1][4] if P[-1][4]>=y-.02 else y
+    y+=.07;t_=.19 if n not in('h3','s5') else .2;roofsurf(o,x0+t_,x1-t_,z0+t_,z1-t_,y,{'a3':'9aa0a2','a5':'a3a7a6','w1':'98a2a7'}.get(n,'b9b1a2'))
+    ROOFB[n]=dict(r=(x0,x1,z0,z1,y),par=par,box=[[],[],[],[]])
+    if o.lite:return
+    W,D=x1-x0,z1-z0;cx=(x0+x1)/2;big=d['cls'] in('tower','flat');xl,xr=x0+1.35,x1-1.35;zb,zf=z0+1.5,z1-1.6;B=ROOFB[n]['box']
+    def S(v):o.tn=2+v
+    if n=='w1':
+        for v in range(4):
+            S(v)
+            for i in range(3+v%2):vent(o,-7+i*4.6,y,-6-v*3,.9,.32)
+            hvac(o,-5+v*3,y,-20,2.4,1.5,1.2);B[v].append((-5+v*3,-20,1.2,.75,1.3))
+            if v==2:tower(o,7,y,-24,8);B[v].append((7,-24,.9,.9,8))
+        o.norm();return
+    if n=='h3':xr=x1-3.2
+    if n=='s5':zb=z0+2.4
+    # 0: تانكيات ماي وستلايت ومكيف
+    S(0);tank(o,xl,y,zb,real=True);B[0].append((xl,zb,.5,.5,1.6))
+    if W>7:tank(o,xl+1.35,y,zb,'2f6f9a',real=True);B[0].append((xl+1.35,zb,.5,.5,1.6))
+    dish(o,xr,y,zb+.2,.5);vent(o,cx,y,zf);vent(o,cx+.7,y,zf-.2,.45,.08)
+    if D>9:hvac(o,xr-.3,y,(zb+zf)/2+.6);B[0].append((xr-.3,(zb+zf)/2+.6,.75,.5,1.1))
+    # 1: مبخرة ومكيف چبير وأنابيب
+    S(1);chimney(o,xr,y,zb);B[1].append((xr,zb,.4,.4,1.9));k=1.9 if big else 1.4;hvac(o,xl+.4,y,zb+.4,k,1.05);B[1].append((xl+.4,zb+.4,k/2,.55,1.1))
+    if big:hvac(o,xl+.4,y,zb+2.4,k,1.05);B[1].append((xl+.4,zb+2.4,k/2,.55,1.1))
+    o.box(xl+.4+k/2,xr-.4,y+.35,y+.62,zb-.05,zb+.22,'b9c0c3','metal','frltbB');vent(o,xl,y,zf,.8,.13);dish(o,xl+1.1,y,zf,.9,.38)
+    # 2: برج أو عمود هوائي
+    S(2)
+    if big:tower(o,cx,y,zb+.6,10. if d['cls']=='tower' else 6.5);B[2].append((cx,zb+.6,.9,.9,6));hvac(o,xr-.2,y,zf-.3,1.4)
+    else:mast(o,xl+.3,y,zb+.3);dish(o,cx+.4,y,zb,.2)
+    tank(o,xr,y,zb if big else zb+1.4,'d8d2c2',real=True);B[2].append((xr,zb if big else zb+1.4,.5,.5,1.6));vent(o,xl,y,zf,.6)
+    if not big and D>8:hvac(o,xr-.2,y,zf-.5,1.2,.8,.8);B[2].append((xr-.2,zf-.5,.6,.4,1.0))
+    # 3: حبال غسيل وغرفة الدرج وستلايت
+    S(3)
+    if W>7.4 and D>8:hut(o,xl+.5,y,zb+.6);B[3].append((xl+.5,zb+.6,1.1,1.3,2.4));lines(o,xl+2.4,xr+.2,y,zb+.6);dish(o,xr,y,zf,.4)
+    else:lines(o,xl,xr,y,zb+.5);dish(o,xr,y,zf,.4)
+    vent(o,cx,y,zf,.6);o.norm()
 def make():
     out={}
     for n,d in K.items():
         r=[]
-        for lite in(False,True):o=KB(lite);d['f'](o);v,i=o.arrays();r.append((v,i))
+        for lite in(False,True):o=KB(lite);d['f'](o);rooftop(o,n,d);v,i=o.arrays();r.append((v,i))
         out[n]=dict(d,near=r[0],far=r[1]);out[n].pop('f');print(n,len(r[0][1])//3,len(r[1][1])//3)
     return out
 if __name__=='__main__':
-    import pickle;pickle.dump(make(),open('kit.pkl','wb'))
+    import pickle;pickle.dump(make(),open('kit.pkl','wb'));pickle.dump(ROOFB,open('roofb.pkl','wb'))

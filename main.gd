@@ -382,6 +382,7 @@ var car_rz: float = 0.0
 var sea_t: float = 0.0
 # التسلق: فاضي = ما يتسلق
 var climb: Dictionary = {}
+var vault: bool = false
 var cam_side: float = 0.0
 var low_k: float = 0.0
 var sea_k: float = 0.0
@@ -2068,8 +2069,10 @@ func _fresh() -> void:
 # ترتيب شنو ينشاف من الأزرار
 func _hud() -> void:
 	var show: bool = mode == "play" and dialog == null and not scene.on and not front.busy() and cam_kind != 3
+	# قائمة جانبية مفتوحة: الخريطة والدردشة والمهمة تبقى مبينة على اليسار
+	var half: bool = mode == "play" and dialog != null and dlg_side and focus.is_empty() and not scene.on and not front.busy() and cam_kind != 3
 	for q in hud:
-		q.visible = show
+		q.visible = show or half and (q == mini or q == profile or q == chat_box or q == b_chat or q == chat_lbl or q == task_lbl and task_lbl.text != "")
 	info.visible = show_fps and show
 	_lock_show()
 	if show:
@@ -2397,7 +2400,14 @@ func _hop() -> void:
 	still = 0.0
 	idle_show = 0.0
 	me_act_t = 0.0
-	if me_v > 1.2 and _grab_edge():
+	var fn: float = city.fence_at(me_x, me_z, me_h, me_abs()) if me_x < City.WX else 0.0
+	if fn > 0.0:
+		# قفزة فوگ حافة السطح
+		me_y = 0.03
+		me_vy = sqrt(2.0 * 9.8 * (fn + 0.32))
+		me_v = maxf(me_v, 2.8)
+		vault = true
+	elif me_v > 1.2 and _grab_edge():
 		sounds.hit("jump")
 		return
 	me_node.hop(me_v > 2.6)
@@ -3107,6 +3117,20 @@ func _hit(x: float, z: float, r: float, who: int = 0, y: float = NAN) -> Vector3
 		var tall: float = 0.2 if who == 0 else 1.7
 		for n in bl:
 			var k: int = n * 8
+			if who == 1 and y > ob[k + 7] - 0.3 and y < ob[k + 7] + 0.4 and city.fence.has(n):
+				# واگف على السطح: الحافة تمنعه يوگع وهو يمشي، بس القفزة تعبر
+				var fx: float = px - ob[k]
+				var fz: float = pz - ob[k + 1]
+				var fu: float = fx * ob[k + 4] - fz * ob[k + 5]
+				var fw: float = fx * ob[k + 5] + fz * ob[k + 4]
+				if absf(fu) < ob[k + 2] and absf(fw) < ob[k + 3]:
+					var cu: float = clampf(fu, -ob[k + 2] + 0.24 + r, ob[k + 2] - 0.24 - r)
+					var cw: float = clampf(fw, -ob[k + 3] + 0.24 + r, ob[k + 3] - 0.24 - r)
+					if cu != fu or cw != fw:
+						h = 1.0
+						px = ob[k] + cu * ob[k + 4] + cw * ob[k + 5]
+						pz = ob[k + 1] - cu * ob[k + 5] + cw * ob[k + 4]
+				continue
 			if y > ob[k + 7] - 0.42 or y + tall < ob[k + 6]:
 				continue
 			var dx: float = px - ob[k]
@@ -3753,7 +3777,11 @@ func _walk(dt: float) -> void:
 	if me_node.hop_t > 0.08 and l > 0.3 and me_v > 1.0 and _grab_edge():
 		return
 	# فوگ السيارة يمشي على كيفه حتى ما يطفر من الجهة الثانية
-	if me_y > 0.3:
+	if vault:
+		want = maxf(me_v, 2.8)
+		if me_y <= 0.02:
+			vault = false
+	elif me_y > 0.3:
 		want = me_v if me_vy < -0.05 else minf(want, 2.4)
 	elif me_v > 0.5 and absf(me_x) < City.WX:
 		# الطلعة تبطئ والنزلة تسرّع شوي

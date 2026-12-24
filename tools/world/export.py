@@ -39,8 +39,11 @@ def cols(k,K_):
     if k=='h5':x0=4.5;return [(-x0,x0,-14,F,0,7),(-x0,-.8,-.28,0,0,1.43),(.8,x0,-.28,0,0,1.43),(-3.1,-1.3,-3.9,-2.1,0,.6)],[]
     if k=='s5':x0,x1=-4,2.75;return [(x0,x1,-9,0,0,4),(x0,x1,-.2,0,4,4.78),(x0,x0+.2,-9,0,4,4.78),(x0,x1,-9,-8.8,4,4.78),(x1-.2,x1,-7.3,0,4,4.78),(x0+.4,x1-.4,.45,1.45,0,.5)],[(2.75,3.95,-1.0,-7.4,.1,4.0),(2.65,3.95,-7.4,-9.0,4,4)]
     return [(-w/2+.02,w/2-.02,-b,0,0,K_['roof'])],[]
+RB=pickle.load(open('roofb.pkl','rb'))
 for n in KN:
-    d=kit[n];c,r=cols(n,d);H['kit'].append({'n':n,'near':mesh(*d['near']),'far':mesh(*d['far']),'tints':d['tints'],'cols':c,'ramps':r,'cls':d['cls'],'h':d['roof'],'w':d['w'],'b':d['back']})
+    d=kit[n];c,r=cols(n,d);q=RB[n];ri=1 if n=='h4' else 0
+    if n not in('h3','s5'):c[ri]=(*c[ri][:5],round(q['r'][4],2))
+    H['kit'].append({'par':-1 if n in('h3','s5') else ri,'ph':q['par'],'top':[[round(v,2) for v in b] for b in []],'gear':[[[round(v,2) for v in(b[0],b[1],b[2],b[3],q['r'][4],q['r'][4]+b[4])] for b in l] for l in q['box']],'n':n,'near':mesh(*d['near']),'far':mesh(*d['far']),'tints':d['tints'],'cols':c,'ramps':r,'cls':d['cls'],'h':d['roof'],'w':d['w'],'b':d['back']})
 H['prop']={k:mesh(*v) for k,v in pr.items()}
 R3=lambda a,k=64:np.round(np.asarray(a,'f8')*k)/k
 IN=[(R3(q['x']),R3(q['z']),R3(q['y']),q['a'],KN.index(q['k']),q['ti'],q['v'],0) for q in p['INST']];IN.sort(key=lambda q:(int(q[0]//280),int(q[1]//280),q[4]));H['inst']=fl(np.array(IN))

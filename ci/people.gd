@@ -62,10 +62,21 @@ func cab() -> void:
 		await process_frame
 		t += 1.0 / 60.0
 		var r: Node = g.rides
-		if not put and r.wi < r.way.size() and r.cab.position.distance_to(Vector3(r.way[r.wi].x, 0, r.way[r.wi].y)) > 44.0 and r.cv > 4.0:
-			var d: Vector2 = (r.way[r.wi] - r.way[r.wi - 1]).normalized()
-			g.car_x = r.cab.position.x + d.x * 25.0
-			g.car_z = r.cab.position.z + d.y * 25.0
+		if not put and r.wi < r.way.size() and r.full - r.done > 60.0 and r.cv > 4.0:
+			# نقطة على دربه بعد 26 متر
+			var at: Vector2 = Vector2(r.cab.position.x, r.cab.position.z)
+			var need: float = 26.0
+			var d := Vector2(0, 1)
+			for k in range(r.wi, r.way.size()):
+				var l: float = at.distance_to(r.way[k])
+				d = (Vector2(r.way[k]) - at).normalized()
+				if l >= need:
+					at += d * need
+					break
+				need -= l
+				at = r.way[k]
+			g.car_x = at.x
+			g.car_z = at.y
 			g.car_h = atan2(d.x, d.y)
 			put = true
 		side = maxf(side, absf(r.dodge))
@@ -177,15 +188,18 @@ func _run() -> void:
 	# البانزين: سيارة تمشي 4 كم تصرف العُشر
 	var c: Dictionary = g.my_car()
 	c["f"] = 1.0
-	g.car_x = 2340.0
-	g.car_z = 1404.0
+	g.car_x = 2510.0
+	g.car_z = 1407.4
 	g.car_h = PI / 2.0
 	g.in_car = true
 	g.v = 15.0
 	var z0: float = g.car_x
 	g.gas_id = 5
-	while absf(g.car_x - z0) < 90.0:
+	var lim: int = 0
+	while absf(g.car_x - z0) < 90.0 and lim < 1500:
+		lim += 1
 		await process_frame
+	check(lim < 1500, "road is free")
 	g.gas_id = -1
 	g.v = 0.0
 	var used: float = (1.0 - c["f"]) / absf(g.car_x - z0) * 1000.0
