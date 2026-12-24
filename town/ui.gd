@@ -189,6 +189,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	win = Control.new()
 	win.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	win.mouse_filter = Control.MOUSE_FILTER_STOP
+	win.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	add_child(win)
 	move_child(win, 0)
 	var full: bool = w <= 0.0
@@ -198,6 +199,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(sh)
 	var p := PanelContainer.new()
+	p.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	p.add_theme_stylebox_override("panel", sb(Color(INK, 0.93), 22, Color(LINE, 0.8), 18))
 	if full:
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -426,6 +428,7 @@ func title() -> void:
 	game.pad.visible = false
 	win = Control.new()
 	win.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	win.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	add_child(win)
 	move_child(win, 0)
 	var g := TextureRect.new()
@@ -441,6 +444,7 @@ func title() -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(g)
 	var v := VBoxContainer.new()
+	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	v.anchor_left = 1.0
 	v.anchor_right = 1.0
 	v.anchor_bottom = 1.0
@@ -456,7 +460,7 @@ func title() -> void:
 	var sp := Control.new()
 	sp.custom_minimum_size.y = 22
 	v.add_child(sp)
-	var b := btn(v, "ابدء" if not game.S["made"] else "كمّل اللعب", func() -> void:
+	var b := btn(v, "ابدي اللعب" if not game.S["made"] else "كمّل اللعب", func() -> void:
 		if not game.acc.asked and not game.acc.on():
 			account("")
 		else:

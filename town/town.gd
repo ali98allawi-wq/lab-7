@@ -474,9 +474,9 @@ func set_hour(h: float) -> void:
 	skym.set_shader_parameter("stars", smoothstep(0.55, 1.0, night) * (1.0 - gr))
 	skym.set_shader_parameter("sunk", smoothstep(-0.12, 0.02, sd.y) * (1.0 - gr))
 	skym.set_shader_parameter("cloud", cloud)
-	env.ambient_light_color = Color("7d93c4").lerp(Color("b4bcc6"), 1.0 - night)
-	env.ambient_light_sky_contribution = lerpf(1.0, 0.35, maxf(night, gr * 0.6))
-	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.22, 1.5, night) * (1.0 + gr * 0.5 * (1.0 - night))
+	env.ambient_light_color = Color("7d93c4").lerp(Color("cfcdc8"), 1.0 - night)
+	env.ambient_light_sky_contribution = lerpf(0.55, 0.35, maxf(night, gr * 0.6))
+	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.12, 1.5, night) * (1.0 + gr * 0.5 * (1.0 - night))
 	env.fog_light_color = c[2].lerp(c[1], 0.45)
 	env.fog_density = 0.0009 + gr * 0.0016
 	mat["g"].set_shader_parameter("wet", wet)
