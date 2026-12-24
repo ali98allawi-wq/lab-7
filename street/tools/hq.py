@@ -17,6 +17,7 @@ _,R0,R1=pickle.load(open('clips.pkl','rb')); pk=pack.Pack(); H={}
 for k,n,fps,sp in (('stop_m','m_run_stop',30,1.45),):
     Q,P,ln,v=clip(n,fps,True,R0); leg=R0[3]['thigh_l'][1]-R0[3]['foot_l'][1]; z=P[:,2]; s=np.convolve(np.pad(z,6,mode='reflect',reflect_type='odd'),np.hanning(15)[1:-1]/np.hanning(15).sum(),'valid'); s=s[:len(z)]; vz=np.gradient(s)*leg*(len(z)-1)/ln*sp; P=P.copy(); P[:,2]-=s; P[:,0]-=np.linspace(P[0,0],P[-1,0],len(P)); e=np.linspace(0,1,len(P)); 
     H[k]={'n':len(Q),'len':round(ln/sp,4),'o':len(pk.blob),'loop':False,'v':3.0,'vz':[round(float(max(0,x)),2) for x in vz]}; pk.blob+=np.round(Q,3).astype(np.float32).tobytes()+np.round(P,4).astype(np.float32).tobytes(); print(H[k])
+Qj,Pj,lj,_=mclip('Standard_Run',30); s_=np.linspace(0,1,len(Pj))[:,None]; vj=(Pj[-1,2]-Pj[0,2])/lj*K; Pk=(Pj-Pj[0]-(Pj[-1]-Pj[0])*s_)*K; Pk[:,1]=(Pj[:,1]-.97)*K; Pk[:,2]-=Pk[:,2].mean(); Pk[:,0]-=Pk[:,0].mean(); put('jog_m',Qj,Pk,lj,True,v=round(float(vj),2)); print('jog v',vj)
 pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
 # ---- حركات Mixamo: تسلق كامل (قفزة ومسكة ثم سحب ووگفة)، نزلة، وركض
 H0=H; a0=a; pk0=pk; sys.path.insert(0,O+'tools'); from mix import *; H=H0; a=a0; pk=pk0

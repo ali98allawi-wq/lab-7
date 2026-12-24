@@ -80,6 +80,7 @@ func _extra() -> void:
 	stop_v = h["stop_m"]["vz"]
 	cl = h["climb_m"]
 	pace["run_m"] = float(h["run_m"]["v"])
+	pace["jog_m"] = float(h["jog_m"]["v"])
 	if not lib.has_animation("climb_m"):
 		for k in h:
 			var q: Dictionary = h[k]
