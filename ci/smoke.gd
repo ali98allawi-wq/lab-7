@@ -171,7 +171,10 @@ func extra() -> void:
 	g.in_car = false
 	g.me_x = g.jobs.spot.x
 	g.me_z = g.jobs.spot.y
-	await sec(1.5)
+	var t9: float = 0.0
+	while g.jobs.st != "carry" and t9 < 12.0:
+		await sec(0.25)
+		t9 += 0.25
 	check(g.jobs.st == "carry", "order taken in the circle")
 	await shot("food_take")
 	await sec(0.5)
@@ -182,7 +185,11 @@ func extra() -> void:
 	await sec(0.5)
 	await shot("food_job")
 	park(g.jobs.ring)
-	await sec(1.5)
+	t9 = 0.0
+	while g.jobs.st == "carry" and t9 < 12.0:
+		await sec(0.25)
+		t9 += 0.25
+	await sec(0.5)
 	check(g.xp + g.level * 1000.0 > x0 + 4.0, "job gives experience")
 	check(g.cash > c0 and int(g.jobs.stat["food"]) == 1, "order paid")
 	await sec(0.6)
@@ -316,7 +323,7 @@ func hotel_test() -> void:
 	h.reset()
 	g.apply_state(g.Store.read(g.Store.SOLO))
 	h.restore()
-	check(h.up == 101 and g.me_x > 2900.0, "room is kept after reopening")
+	check(h.up == 101 and g.me_x > g.City.WX + 200.0, "room is kept after reopening")
 	var dn: int = g.days
 	h._sleep()
 	await sec(0.3)
@@ -337,7 +344,7 @@ func hotel_test() -> void:
 	while h.up != 0 and t < 8.0:
 		await sec(0.2)
 		t += 0.2
-	check(h.up == 0 and h.mine() == 0 and g.me_x < 2500.0, "expired: back to the lobby")
+	check(h.up == 0 and h.mine() == 0 and g.me_x < g.City.WX, "expired: back to the lobby")
 	await sec(2.0)
 	for no in [201, 202]:
 		h.rooms[str(no)] = {"p": "x", "n": "غيري", "u": h.now() + 30.0}

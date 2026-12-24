@@ -3956,11 +3956,37 @@ func _land(h: float) -> void:
 
 # ============ التسلق ============
 
+# سيارة واگفة لازگ بيها: يصعد على بنيدها أو سطحها
+func _car_edge() -> Dictionary:
+	var x: float = me_x
+	var z: float = me_z
+	var f := Vector2(sin(me_h), cos(me_h))
+	var out: Dictionary = {}
+	for q in _cars_near():
+		if absf(float(q[5])) > 0.3 or Cars.TWO.has(q[6]) or not Cars.DATA.has(q[6]):
+			continue
+		me_x = x + f.x * 0.7
+		me_z = z + f.y * 0.7
+		var r: float = _roof(q)
+		me_x = x + f.x * 1.1
+		me_z = z + f.y * 1.1
+		var r2: float = _roof(q)
+		me_x = x
+		me_z = z
+		if r > 0.5 and _roof(q) <= 0.0:
+			var k: float = 1.1 if absf(r2 - r) < 0.1 else 0.8
+			out = {"y": me_abs() + r, "h": me_h, "ex": x, "ez": z, "tx": x + f.x * k, "tz": z + f.y * k}
+			break
+	return out
+
+
 # حافة گدامي أگدر أمسكها؟
 func _grab_edge() -> bool:
 	if in_car or life.busy() or not climb.is_empty() or me_pose != "" or rides.on_boat() or hotel.in_room() or shops.inside or me_x > City.WX:
 		return false
 	var e: Dictionary = city.ledge(me_x, me_z, me_h, me_abs())
+	if e.is_empty() and me_v < 2.7 and me_y < 0.3:
+		e = _car_edge()
 	if e.is_empty():
 		return false
 	var h: float = float(e["y"]) - me_abs()
