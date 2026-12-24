@@ -191,9 +191,7 @@ func _tap(k: String) -> void:
 			if mode == "drive":
 				car.flip()
 			elif mode == "walk":
-				me.mode = "walk"
-				me.fly = false
-				me.jp = -1.0
+				me.reset()
 				me.global_position = Vector3(9.8, 0.15, 14.0)
 
 
@@ -235,6 +233,24 @@ func leave() -> void:
 func _gy(p: Vector3) -> float:
 	var h: Dictionary = me._ray(p + Vector3(0, 1.0, 0), p - Vector3(0, 3, 0), 1)
 	return h["position"].y if not h.is_empty() else 0.0
+
+
+# سيارة تمشي وضربت الشخص
+func _struck(dt: float) -> void:
+	if me.mode != "walk":
+		return
+	for c in fleet:
+		var v: Vector3 = c.linear_velocity
+		if c.freeze or v.length() < 2.5:
+			continue
+		var iv: Transform3D = c.global_transform.affine_inverse()
+		var l: Vector3 = iv * me.global_position
+		var lv: Vector3 = iv.basis * v
+		var d: Dictionary = Cars.DATA[c.kind]
+		if absf(l.y) < 1.4 and absf(l.x) < float(d["w"]) + 0.30 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + 0.32 + absf(lv.z) * dt and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
+			me.knock(v * 0.85)
+			snd.hit("bump", 0.9)
+			return
 
 
 # مكان حوض السايق وهو كاعد
@@ -371,10 +387,11 @@ func _process(dt: float) -> void:
 		var s: Vector2 = bot.get("stick", pad.stick)
 		var d: Vector3 = Vector3(-s.x, 0, -s.y).rotated(Vector3.UP, cy)
 		var fast: bool = bot.get("fast", pad.run_lock) or (s.length() > 0.97 and s.y < -0.9 and pad.run_lock)
+		_struck(dt)
 		me.move(d, fast, dt)
 		if s.length() < 0.1:
 			pad.run_lock = false
-		if me.fly or me.jp >= 0.0:
+		if me.fly or me.jp >= 0.0 or me.mode != "walk":
 			step_n = me.steps
 		elif me.steps != step_n:
 			step_n = me.steps

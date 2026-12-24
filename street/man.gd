@@ -76,6 +76,7 @@ var poff: float = 0.0
 var land_t: float = -1.0
 # الصعود والنزول من السيارة: الحركة المسجلة، ومكان يدة الباب
 var rides: Dictionary = {}
+var moves: Dictionary = {}
 var ride_on: String = ""
 var push_t: float = 0.0
 # درجة المشية من العصا: 0 مشي، 1 هرولة، 2 ركض
@@ -87,8 +88,12 @@ var jv: float = 3.5
 var jl: float = 9.0
 var jside: float = 1.0
 var fw: float = 0.0
-const CROUCH := 0.11
-const PUSH := 0.07
+# الوگعة: الحركة المسجلة ومكان بدايتها، أو وگعة فيزيائية بعد ضربة سيارة
+var fk: float = 0.0
+var fy: float = 0.0
+var fd := Vector3.ZERO
+var snap: Array = []
+var sw: float = 0.0
 var ride_k: float = 0.0
 var hand_w: float = 0.0
 var hand_at := Vector3.ZERO
@@ -194,6 +199,7 @@ func _extra() -> void:
 	pace["jog_m"] = float(h["jog_m"]["v"])
 	pace["walk_m"] = float(h["walk_m"]["v"])
 	rides = {"enter_m": h["enter_m"], "exit_m": h["exit_m"]}
+	moves = h
 	if not lib.has_animation("climb_m"):
 		for k in h:
 			var q: Dictionary = h[k]
@@ -282,6 +288,12 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	if mode == "climb":
 		_climb_step(dt)
 		return
+	if mode == "fall":
+		_fall_step(dt)
+		return
+	if mode == "rag":
+		_rag_step()
+		return
 	if mode != "walk":
 		return
 	# بعد ما يعبر السياج ياخذ كم خطوة لگدام وحده، فالكاميرا تفتح
@@ -298,9 +310,18 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	if jp >= 0.0:
 		want_v = minf(want_v, vel)
 		jp += dt
-		if jp >= CROUCH + PUSH:
+		if jp >= float(moves["jump_m"]["up"]):
 			jp = -1.0
-			_launch(3.5)
+			_launch(float(moves["jump_m"]["vy"]))
+	# بعد النزلة: يكمل الحركة وهو واگف، وإذا يحرك العصا يطلع منها أسرع
+	if lock == "jump_m" and jp < 0.0:
+		if fly:
+			if ap.current_animation_position > float(moves["jump_m"]["down"]) - 0.03:
+				ap.seek(float(moves["jump_m"]["down"]) - 0.03, false)
+		else:
+			want_v *= smoothstep(0.05, 0.25, jl)
+			if jl > (0.16 if m > 0.08 else ap.current_animation_length - float(moves["jump_m"]["down"]) - 0.05):
+				lock = ""
 	var da: float = 0.0
 	if m > 0.08:
 		da = angle_difference(yaw, atan2(to.x, to.z))
@@ -358,6 +379,8 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			air = 0.0
 			var hard_v: float = -vy
 			jl = 0.0
+			if jk == 1:
+				ap.seek(float(moves["jump_m"]["down"]), false)
 			if jk == 2 and _loco(clip) and ap.current_animation == clip:
 				ap.seek(fposmod(float(phase0.get(clip, 0.0)) + (0.0 if jside > 0.0 else 0.5), 1.0) * ap.get_animation(clip).length, false)
 			if hard_v > 4.6:
@@ -368,7 +391,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 				ap.seek(0.0, false)
 				vel *= 0.3
 			else:
-				dip_v -= 4.6 if jk == 1 else clampf(hard_v * 0.42, 0.5, 2.6)
+				dip_v -= 0.0 if jk == 1 else clampf(hard_v * 0.42, 0.5, 2.6)
 			landed = 0.30 if hard_v > 4.0 else 0.12
 			vel *= 0.55 if hard_v > 4.0 else 0.85
 			vy = 0.0
@@ -382,7 +405,9 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
 	ground = gy
 	global_position = p
-	state("walk" if stop_t < 0.0 and land_t < 0.0 else "stop")
+	state("walk" if stop_t < 0.0 and land_t < 0.0 and lock != "jump_m" else "stop")
+	if gait == 2 and vel > 5.0 and not fly:
+		_trip()
 
 
 signal landing(v: float)
@@ -421,10 +446,194 @@ func jump() -> void:
 	if vel < 2.2:
 		jk = 1
 		jp = 0.0
+		lock = "jump_m"
+		_play("jump_m", 0.10)
+		ap.seek(0.0, false)
 		return
 	jk = 2
 	jside = 1.0 if sk.get_bone_global_pose(LEG_L + 2).origin.z > sk.get_bone_global_pose(LEG_R + 2).origin.z else -1.0
 	_launch(4.1)
+
+
+# يعثر بشي واطي وهو يركض بسرعة: لازم الشي جوّه الركبة، والگاع وراه فاضية تكفي وگعته
+func _trip() -> void:
+	var p: Vector3 = global_position
+	var f: Vector3 = fwd()
+	var h: Dictionary = _ray(p + Vector3(0, 0.24, 0), p + Vector3(0, 0.24, 0) + f * 0.62, 5)
+	if h.is_empty() or h["normal"].dot(f) > -0.45:
+		return
+	var s: Vector3 = Vector3(f.z, 0, -f.x) * 0.22
+	for y in [0.58, 1.2]:
+		for q in [s, -s]:
+			if not _ray(p + Vector3(0, y, 0) + q, p + Vector3(0, y, 0) + q + f * 3.6, 7).is_empty():
+				return
+	for d in [1.6, 2.6]:
+		var g: Dictionary = _ray(p + f * d + Vector3(0, 0.5, 0), p + f * d - Vector3(0, 0.6, 0), 1)
+		if g.is_empty() or absf(g["position"].y - p.y) > 0.20:
+			return
+	_start_fall("trip_m", yaw, 0.10)
+	landing.emit(3.0)
+
+
+func _start_fall(k: String, y: float, blend: float) -> void:
+	mode = "fall"
+	fly = false
+	jp = -1.0
+	jk = 0
+	stop_t = -1.0
+	land_t = -1.0
+	fk = 0.0
+	fy = y
+	fd = Vector3.ZERO
+	vel = 0.0
+	yaw_v = 0.0
+	dip = 0.0
+	dip_v = 0.0
+	lock = k
+	_play(k, blend)
+	ap.seek(0.0, false)
+
+
+# مكان الجسم من الحركة نفسها، وكل خطوة تمر على فحص الحيطان
+func _fall_step(dt: float) -> void:
+	var was: Dictionary = cl
+	var wk: float = ck
+	cl = moves[lock]
+	fk = minf(1.0, fk + dt / float(cl["len"]))
+	ck = fk
+	var at := Vector3(_arr("hx"), 0, _arr("hz"))
+	var yw: float = _arr("yw")
+	cl = was
+	ck = wk
+	yaw = wrapf(fy + yw, -PI, PI)
+	rotation.y = yaw
+	var p: Vector3 = _slide(global_position + Basis(Vector3.UP, fy) * (at - fd))
+	fd = at
+	var h: Dictionary = _ray(p + Vector3(0, 0.6, 0), p - Vector3(0, 1.2, 0), 1)
+	if not h.is_empty():
+		p.y = lerpf(p.y, h["position"].y, 1.0 - exp(-dt * 12.0))
+	ground = p.y
+	global_position = p
+	sw = maxf(0.0, sw - dt / 0.45)
+	state("stop")
+	if fk >= 1.0:
+		mode = "walk"
+		lock = ""
+		snap = []
+		gait = 0
+		last = Vector3.INF
+
+
+# سيارة ضربته: ينرمي بالفيزياء ويه سرعتها، وبعدها يگوم
+func knock(v: Vector3) -> void:
+	if mode != "walk" and mode != "fall":
+		return
+	mode = "rag"
+	fly = false
+	jp = -1.0
+	jk = 0
+	stop_t = -1.0
+	land_t = -1.0
+	vel = 0.0
+	yaw_v = 0.0
+	dip = 0.0
+	dip_v = 0.0
+	fw = 0.0
+	lock = ""
+	snap = []
+	sw = 0.0
+	Ragdoll.ground = _rag_ground
+	wall = _rag_wall
+	push = (v * Vector3(1, 0, 1)).limit_length(7.0)
+	state("down")
+
+
+func _rag_ground(q: Vector2, y: float) -> float:
+	var h: Dictionary = _ray(Vector3(q.x, y, q.y), Vector3(q.x, y - 7.0, q.y), 1)
+	return h["position"].y if not h.is_empty() else ground
+
+
+func _rag_wall(x: float, z: float, rad: float, _l: int) -> Vector3:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var b := SphereShape3D.new()
+	b.radius = rad
+	q.shape = b
+	q.collision_mask = 3
+	q.transform = Transform3D(Basis(), Vector3(x, ground + 0.45, z))
+	var l: Array = get_world_3d().direct_space_state.collide_shape(q, 4)
+	var o := Vector3.ZERO
+	for i in range(0, l.size(), 2):
+		var d: Vector3 = l[i + 1] - l[i]
+		d.y = 0.0
+		if d.length() > o.length():
+			o = d
+	return Vector3(o.x, o.z, 0)
+
+
+func _rag_step() -> void:
+	state("down")
+	if rag == null:
+		return
+	# الكاميرا والظل يمشون ويه حوضه
+	var c: Vector3 = rag.base + rag.p[0]
+	global_position = Vector3(c.x, global_position.y, c.z)
+
+
+func _fall(dt: float) -> void:
+	super._fall(dt)
+	if mode == "rag" and rag != null and ((rag.still > 0.45 and rag.tm > 0.9) or rag.tm > 3.0):
+		_get_up()
+
+
+# من وضعية الوگعة مثل ما هي إلى بداية حركة الگومة: ياخذ مكان حوضه واتجاه راسه
+func _get_up() -> void:
+	var gt: Transform3D = global_transform * sk.transform
+	var hip: Transform3D = gt * sk.get_bone_global_pose(PELVIS)
+	var hd: Vector3 = gt * sk.get_bone_global_pose(CHEST).origin - hip.origin
+	var l: Array = []
+	for i in sk.get_bone_count():
+		l.append(sk.get_bone_pose_rotation(i))
+	drop_rag()
+	var gy: float = _rag_ground(Vector2(hip.origin.x, hip.origin.z), global_position.y + 0.8)
+	global_position = Vector3(hip.origin.x, gy, hip.origin.z)
+	ground = gy
+	_start_fall("up_m", atan2(hd.x, hd.z) - float(moves["up_m"]["dir"]), 0.0)
+	yaw = wrapf(fy, -PI, PI)
+	rotation = Vector3(0, yaw, 0)
+	state("stop")
+	var iv: Transform3D = (global_transform * Transform3D(Basis(), base_at)).affine_inverse()
+	l[PELVIS] = (iv.basis * hip.basis.orthonormalized()).get_rotation_quaternion()
+	snap = [l, iv * hip.origin]
+	sw = 1.0
+	_mix_snap()
+
+
+func _mix_snap() -> void:
+	if snap.is_empty() or sw <= 0.0:
+		return
+	var k: float = smoothstep(0.0, 1.0, sw)
+	for i in sk.get_bone_count():
+		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i).slerp(snap[0][i], k))
+	var a: Vector3 = sk.get_bone_pose_position(PELVIS).lerp(snap[1], k)
+	a.y += 0.07 * sin(PI * k)
+	sk.set_bone_pose_position(PELVIS, a)
+
+
+# زر الرجوع: يطلع من أي وگعة أو حركة
+func reset() -> void:
+	if rag != null:
+		drop_rag()
+	mode = "walk"
+	lock = ""
+	snap = []
+	fly = false
+	jp = -1.0
+	jk = 0
+	stop_t = -1.0
+	land_t = -1.0
+	vel = 0.0
+	last = Vector3.INF
+	state("walk")
 
 
 func _launch(v: float) -> void:
@@ -645,6 +854,12 @@ func _climb_pose() -> void:
 			_ik(ARM_L, hp, hp + Vector3(0.5, -0.8, -0.3), hand_w, false)
 			_grip(ARM_L, 0.7 * hand_w, 0.8 * hand_w, 0.3 * hand_w)
 		return
+	if mode == "fall" or mode == "rag":
+		sk.rotation = Vector3.ZERO
+		roll = 0.0
+		pitch = 0.0
+		_mix_snap()
+		return
 	if mode == "climb" and clip_on:
 		sk.rotation = Vector3.ZERO
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, poff, 0))
@@ -669,27 +884,20 @@ func _climb_pose() -> void:
 	# نابض الهبطة
 	dip_v += (-dip * 150.0 - dip_v * 19.0) * dt
 	dip = clampf(dip + dip_v * dt, -0.52, 0.05)
-	var push: float = 0.0
-	if jp >= 0.0:
-		push = clampf((jp - CROUCH) / PUSH, 0.0, 1.0)
-		dip = lerpf(-0.25 * smoothstep(0.0, CROUCH, jp), 0.05, pow(push, 1.2))
-		dip_v = 0.0
-	# من الوگفة رجله ممدودة أصلاً فتاخذ وضعيتها فوراً، وغيرها يدخل بالتدريج
-	fw = move_toward(fw, 1.0 if fly else 0.0, dt * ((22.0 if jk == 1 else 8.0) if fly else 6.0))
+	fw = move_toward(fw, 1.0 if fly else 0.0, dt * (8.0 if fly else 6.0))
 	if fly:
 		fo = [0.0, 0.0]
 		pel = lerpf(pel, 0.0, minf(1.0, dt * 8.0))
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
-		_fly_pose(fw)
-		_jump_arms()
+		if jk != 1:
+			_fly_pose(fw)
 		return
-	_ground_pose(dt, push)
+	_ground_pose(dt)
 	if fw > 0.0 and jk != 1:
 		_fly_pose(fw)
-	_jump_arms()
 
 
-func _ground_pose(dt: float, push: float) -> void:
+func _ground_pose(dt: float) -> void:
 	var ft: Array = []
 	var rot: Array = []
 	var low: float = 0.0
@@ -705,7 +913,7 @@ func _ground_pose(dt: float, push: float) -> void:
 		low = minf(low, fo[i])
 	pel = lerpf(pel, low, minf(1.0, dt * 12.0))
 	var down: float = pel + dip
-	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012 and push == 0.0:
+	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012:
 		return
 	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, down, 0))
 	if dip < -0.02:
@@ -714,48 +922,16 @@ func _ground_pose(dt: float, push: float) -> void:
 	var iv: Transform3D = sk.transform.affine_inverse()
 	for i in 2:
 		var leg: int = LEG_L if i == 0 else LEG_R
-		var to: Vector3 = ft[i] + Vector3(0, fo[i] + 0.06 * push, 0)
+		var to: Vector3 = ft[i] + Vector3(0, fo[i], 0)
 		var l: Vector3 = iv * to + sk.position
 		_ik(leg, l, l + Vector3(0.05 if i == 0 else -0.05, 0.6, 1.5), 1.0, true)
 		# القدم تبقى بنفس زاوية المشية
 		var pb: Basis = sk.get_bone_global_pose(leg + 1).basis.orthonormalized()
 		sk.set_bone_pose_rotation(leg + 2, (pb.transposed() * rot[i]).get_rotation_quaternion())
-		if push > 0.0:
-			_twist(leg + 2, Quaternion(Vector3.RIGHT, 0.55 * push), 1.0)
-
-
-# الإيد بقفزة الوگفة: لورا، تنزل يم الجسم، لگدام وفوگ، وترجع. الوقت من بداية التهيئة
-func _jump_arms() -> void:
-	if jk != 1 or (jp < 0.0 and not fly and jl > 0.30):
-		return
-	var x: float
-	if jp >= 0.0:
-		x = minf(1.0, jp / CROUCH) + clampf((jp - CROUCH) / PUSH, 0.0, 1.0)
-	elif fly:
-		x = 3.0 - clampf(vy / jv, -1.0, 1.0)
-	else:
-		x = 4.0
-	var w: float = smoothstep(0.0, 0.6, x) * (1.0 - smoothstep(0.0, 0.30, jl) if x >= 4.0 else 1.0)
-	var k: Array = [Vector3(0.27, 0.90, 0.02), Vector3(0.31, 1.00, -0.30), Vector3(0.30, 1.16, 0.36), Vector3(0.33, 1.52, 0.36), Vector3(0.42, 1.10, 0.26), Vector3(0.42, 1.10, 0.26)]
-	var i: int = clampi(int(x), 0, 4)
-	var f: float = x - i
-	var p: Vector3 = Vector3(k[i]).lerp(k[i + 1], f * f * (3.0 - 2.0 * f) if i != 1 else f)
-	if i == 1:
-		p.y -= 0.16 * sin(PI * f)
-	p.y += dip
-	for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
-		_ik(q[0], p * Vector3(q[1], 1, 1), Vector3(0.75 * float(q[1]), 0.7 + dip, -0.8), w, false)
 
 
 func _fly_pose(a: float) -> void:
 	var s: float = clampf(vy / maxf(jv, 0.1), -1.0, 1.0)
-	if jk == 1:
-		# رجليه ممدودة بالدفعة، تنثني شوية بالقمة، وتنفتح للگاع قبل النزلة
-		var tuck: float = 1.0 - s * s
-		for q in [[LEG_L, 1.0], [LEG_R, -1.0]]:
-			_ik(q[0], Vector3(0.11 * float(q[1]), 0.12 + 0.17 * tuck, -0.02 - 0.07 * tuck), Vector3(0.17 * float(q[1]), 0.7, 1.6), a, true)
-			_twist(q[0] + 2, Quaternion(Vector3.RIGHT, lerpf(-0.08, 0.60, (s + 1.0) * 0.5)), a)
-		return
 	if jk == 2:
 		# رجل لگدام ورجل لورا والإيدين عكسهم، وقبل النزلة الگدامية تنزل للگاع
 		var dn: float = smoothstep(0.1, 1.0, -s)

@@ -133,7 +133,7 @@ func _go() -> void:
 	for k in 12:
 		if k == 0:
 			me.jump()
-		await wait(0.05 if k < 5 else 0.09)
+		await wait(0.08 if k < 5 else 0.14)
 		await shot("13_hop_%02d" % k)
 	say("hop lands", not me.fly and me.vel < 0.1 and absf(me.global_position.y - 0.15) < 0.05, "y %.2f v %.2f" % [me.global_position.y, me.vel])
 	me.yaw = 0.0
@@ -173,6 +173,60 @@ func _go() -> void:
 		await shot("13_stop_%d" % k)
 	await wait(0.4)
 	say("stop", me.vel < 0.05, "v %.2f" % me.vel)
+	# --- العثرة: شي واطي گدامه وهو يركض
+	var bx := StaticBody3D.new()
+	var bs := CollisionShape3D.new()
+	var bb := BoxShape3D.new()
+	bb.size = Vector3(0.9, 0.36, 0.4)
+	bs.shape = bb
+	bx.add_child(bs)
+	var bm := MeshInstance3D.new()
+	var bq := BoxMesh.new()
+	bq.size = bb.size
+	bm.mesh = bq
+	bx.add_child(bm)
+	bx.collision_layer = 1
+	root.add_child(bx)
+	bx.global_position = Vector3(-1.5, 0.18, 34.0)
+	me.reset()
+	me.global_position = Vector3(-1.5, 0.05, 27.0)
+	me.yaw = 0.0
+	st.cy = 1.2
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	st.bot = {"stick": Vector2(0, -1).rotated(st.cy)}
+	for k in 90:
+		await wait(0.03)
+		if me.mode == "fall":
+			break
+	say("trip", me.mode == "fall", "%s v %.1f at %s" % [me.mode, me.vel, me.global_position])
+	st.bot = {"stick": Vector2.ZERO}
+	for k in 13:
+		await wait(0.24)
+		await shot("15_trip_%02d" % k)
+	await wait(0.5)
+	say("trip up", me.mode == "walk" and me.global_position.y < 0.2 and me.global_position.z > 34.5, "%s %s" % [me.mode, me.global_position])
+	bx.queue_free()
+	# --- سيارة تضربه من الجنب
+	me.global_position = Vector3(-1.5, 0.05, 30.0)
+	me.yaw = 1.2
+	st.piv = me.global_position + Vector3(0, 1.46, 0)
+	put(c, Vector3(-1.2, 0.02, 20.0), 0.0, 30.0 / 3.6)
+	for k in 80:
+		await wait(0.02)
+		if me.mode == "rag":
+			break
+	say("struck", me.mode == "rag", me.mode)
+	c.linear_velocity = Vector3.ZERO
+	var deep: float = 0.0
+	for k in 26:
+		await wait(0.17)
+		if me.rag != null:
+			deep = maxf(deep, me.rag.bad())
+		await shot("16_hit_%02d" % k)
+		if me.mode == "walk":
+			break
+	await wait(0.4)
+	say("struck up", me.mode == "walk" and me.rag == null and me.global_position.y < 0.2, "%s %s deep %.2f" % [me.mode, me.global_position, deep])
 	# قدم على الرصيف وقدم بالشارع
 	me.global_position = Vector3(8.02, 0.1, 60.0)
 	me.yaw = 0.0
