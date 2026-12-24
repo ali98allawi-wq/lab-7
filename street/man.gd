@@ -62,6 +62,12 @@ void fragment() {
 var stop_t: float = -1.0
 var stop_v: Array = []
 var stop_l: float = 1.0
+# حركة مسجلة مقفولة: ما يغيرها المشي لحد ما تخلص
+var lock: String = ""
+var cl: Dictionary = {}
+var clip_on: bool = false
+var poff: float = 0.0
+var land_t: float = -1.0
 
 
 func _extra() -> void:
@@ -70,26 +76,34 @@ func _extra() -> void:
 	var bn: Array = M3d.head("hum_m")["bones"]
 	var ba := Vector3(bn[0][2], bn[0][3], bn[0][4])
 	b = M3d.blob("anim2")
-	var q: Dictionary = h["stop_m"]
-	var n: int = int(q["n"])
-	var rot: PackedVector4Array = b.slice(0, n * bn.size() * 16).to_vector4_array()
-	var pos: PackedVector3Array = b.slice(n * bn.size() * 16, n * bn.size() * 16 + n * 12).to_vector3_array()
-	stop_l = q["len"]
-	stop_v = q["vz"]
-	if not lib.has_animation("stop_m"):
-		var an := Animation.new()
-		an.length = stop_l
-		for i in bn.size():
-			var t: int = an.add_track(Animation.TYPE_ROTATION_3D)
-			an.track_set_path(t, NodePath("Sk:" + str(bn[i][0])))
+	stop_l = h["stop_m"]["len"]
+	stop_v = h["stop_m"]["vz"]
+	cl = h["climb_m"]
+	pace["run_m"] = float(h["run_m"]["v"])
+	if not lib.has_animation("climb_m"):
+		for k in h:
+			var q: Dictionary = h[k]
+			var n: int = int(q["n"])
+			var o: int = int(q["o"])
+			var rot: PackedVector4Array = b.slice(o, o + n * bn.size() * 16).to_vector4_array()
+			var pos: PackedVector3Array = b.slice(o + n * bn.size() * 16, o + n * bn.size() * 16 + n * 12).to_vector3_array()
+			var an := Animation.new()
+			var l: float = q["len"]
+			an.length = l
+			an.loop_mode = Animation.LOOP_LINEAR if q["loop"] else Animation.LOOP_NONE
+			for i in bn.size():
+				var t: int = an.add_track(Animation.TYPE_ROTATION_3D)
+				an.track_set_path(t, NodePath("Sk:" + str(bn[i][0])))
+				for f in n:
+					var v: Vector4 = rot[f * bn.size() + i]
+					an.rotation_track_insert_key(t, l * f / (n - 1), Quaternion(v.x, v.y, v.z, v.w).normalized())
+			var pt: int = an.add_track(Animation.TYPE_POSITION_3D)
+			an.track_set_path(pt, NodePath("Sk:pelvis"))
 			for f in n:
-				var v: Vector4 = rot[f * bn.size() + i]
-				an.rotation_track_insert_key(t, stop_l * f / (n - 1), Quaternion(v.x, v.y, v.z, v.w).normalized())
-		var pt: int = an.add_track(Animation.TYPE_POSITION_3D)
-		an.track_set_path(pt, NodePath("Sk:pelvis"))
-		for f in n:
-			an.position_track_insert_key(pt, stop_l * f / (n - 1), ba + pos[f] * 0.885)
-		lib.add_animation("stop_m", an)
+				an.position_track_insert_key(pt, l * f / (n - 1), ba + pos[f] * 0.885)
+			if lib.has_animation(k):
+				lib.remove_animation(k)
+			lib.add_animation(k, an)
 	if av == "av_m5":
 		var sh := Shader.new()
 		sh.code = HQ
@@ -127,7 +141,7 @@ static func _loco(c: String) -> bool:
 
 
 func _play(c: String, blend: float = 0.22) -> void:
-	if clip == c or (stop_t >= 0.0 and c != "stop_m"):
+	if clip == c or (lock != "" and c != lock):
 		return
 	var o: String = clip
 	var p: float = -1.0
@@ -174,14 +188,23 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		stop_t += dt
 		if m > 0.08 or stop_t >= stop_l - 0.12 or fly:
 			stop_t = -1.0
+			lock = ""
 		else:
 			want_v = 0.0
 	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly:
 		stop_t = 0.0
 		while stop_t < stop_l * 0.6 and float(stop_v[int(stop_t / stop_l * (stop_v.size() - 1))]) > vel:
 			stop_t += 0.01
+		lock = "stop_m"
 		_play("stop_m", 0.12)
 		ap.seek(stop_t, false)
+	# نزلة قوية: يمتصها بركبه وإيده، وبعد ثلث ثانية يگدر يكمل ركض
+	if land_t >= 0.0:
+		land_t += dt
+		want_v = 0.0
+		if land_t > 0.62 or (land_t > 0.34 and m > 0.08) or fly:
+			land_t = -1.0
+			lock = ""
 	var was: float = vel
 	var up: float = 7.5 if vel < 2.0 else 5.2
 	vel = move_toward(vel, want_v, (up if want_v > vel else (9.0 if want_v < 0.1 else 7.5)) * dt)
@@ -210,7 +233,15 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			fly = false
 			air = 0.0
 			var hard_v: float = -vy
-			dip_v -= clampf(hard_v * 0.42, 0.5, 2.6)
+			if hard_v > 4.6:
+				land_t = 0.0
+				stop_t = -1.0
+				lock = "land_m"
+				_play("land_m", 0.07)
+				ap.seek(0.0, false)
+				vel *= 0.3
+			else:
+				dip_v -= clampf(hard_v * 0.42, 0.5, 2.6)
 			landed = 0.30 if hard_v > 4.0 else 0.12
 			vel *= 0.55 if hard_v > 4.0 else 0.85
 			vy = 0.0
@@ -222,7 +253,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 		p.y = lerpf(p.y, gy, 1.0 - exp(-dt * (16.0 if gy > p.y else 13.0)))
 	ground = gy
 	global_position = p
-	state("walk" if stop_t < 0.0 else "stop")
+	state("walk" if stop_t < 0.0 and land_t < 0.0 else "stop")
 
 
 signal landing(v: float)
@@ -300,8 +331,17 @@ func try_climb() -> bool:
 	ck = 0.0
 	mode = "climb"
 	stop_t = -1.0
+	land_t = -1.0
+	lock = ""
 	vel = 0.0
-	_make_keys()
+	clip_on = ch > 1.3 and g == "m"
+	if clip_on:
+		ct = cl["len"]
+		lock = "climb_m"
+		_play("climb_m", 0.10)
+		ap.seek(0.0, false)
+	else:
+		_make_keys()
 	return true
 
 
@@ -357,7 +397,44 @@ func _key(c: int) -> float:
 	return (2.0 * k3 - 3.0 * k2 + 1.0) * float(a[c]) + (k3 - 2.0 * k2 + k) * ta * 0.75 + (3.0 * k2 - 2.0 * k3) * float(b[c]) + (k3 - k2) * tb * 0.75
 
 
+func _arr(k: String) -> float:
+	var a: Array = cl[k]
+	var x: float = clampf(ck, 0.0, 1.0) * (a.size() - 1)
+	var i: int = mini(int(x), a.size() - 2)
+	return lerpf(float(a[i]), float(a[i + 1]), x - i)
+
+
+# التسلق المسجل: ارتفاع الحوض محسوب من الحافة، والحايط الأعلى أو الأنصى ينضاف بالقفزة
+func _clip_step(dt: float) -> void:
+	ck += dt / ct
+	state("stop")
+	var hip: float = cl["hip"]
+	var pel: float = _arr("py") - (ch - float(cl["edge"])) * (1.0 - _arr("up"))
+	var y: float = lerpf(lerpf(pel - hip, -ch, _arr("w0")), 0.0, _arr("w1"))
+	poff = pel - hip - y
+	var z: float = _arr("pz") + (0.34 * smoothstep(0.86, 1.0, ck) if cthin else 0.12 * smoothstep(0.86, 1.0, ck))
+	var goal: Vector3 = ce - cn * z + Vector3(0, y, 0)
+	yaw = lerp_angle(yaw, atan2(-cn.x, -cn.z), minf(1.0, dt * 14.0))
+	rotation.y = yaw
+	global_position = from.lerp(goal, smoothstep(0.0, 0.12, ck)) if ck < 0.12 else goal
+	if ck >= 1.0:
+		mode = "walk"
+		lock = ""
+		yaw_v = 0.0
+		last = Vector3.INF
+		# يكمل وگفته من الكرفصة بنابض، مو بقفزة
+		dip = poff
+		dip_v = 0.6
+		poff = 0.0
+		fly = cthin
+		vy = -0.6
+		vel = 1.6 if cthin else 0.4
+
+
 func _climb_step(dt: float) -> void:
+	if clip_on:
+		_clip_step(dt)
+		return
 	ck += dt / ct
 	state("idle")
 	if ck >= 1.0:
@@ -384,6 +461,13 @@ func _climb_step(dt: float) -> void:
 # كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
 func _climb_pose() -> void:
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
+	if mode == "climb" and clip_on:
+		sk.rotation = Vector3.ZERO
+		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, poff, 0))
+		var hw2: float = smoothstep(0.30, 0.36, ck) * (1.0 - smoothstep(0.60, 0.68, ck))
+		_grip(ARM_L, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
+		_grip(ARM_R, 0.9 * hw2, 0.9 * hw2, 0.3 * hw2)
+		return
 	if mode == "climb":
 		_climb_ik()
 		sk.rotation = Vector3.ZERO
@@ -399,10 +483,11 @@ func _climb_pose() -> void:
 	_twist(HEAD, Quaternion(Vector3.UP, clampf(yaw_v * 0.10, -0.45, 0.45)) * Quaternion(Vector3.RIGHT, -pitch * 0.6), 1.0)
 	# نابض الهبطة
 	dip_v += (-dip * 150.0 - dip_v * 19.0) * dt
-	dip = clampf(dip + dip_v * dt, -0.36, 0.05)
+	dip = clampf(dip + dip_v * dt, -0.52, 0.05)
 	if fly:
 		fo = [0.0, 0.0]
 		pel = lerpf(pel, 0.0, minf(1.0, dt * 8.0))
+		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip * 0.5, 0))
 		_fly_pose()
 		return
 	var ft: Array = []

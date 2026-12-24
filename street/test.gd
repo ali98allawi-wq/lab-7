@@ -137,7 +137,10 @@ func _go() -> void:
 		await wait(0.12)
 		await shot("20_climb_%02d" % i)
 		i += 1
-	await wait(1.2)
+	for k in 5:
+		await wait(0.13)
+		await shot("21_drop_%d" % k)
+	await wait(0.6)
 	await shot("21_after")
 	say("climb over", me.global_position.x > lot.x + 0.2 and absf(me.global_position.y - 0.15) < 0.05 and me.mode == "walk", str(me.global_position))
 	# منصة واطية ثم سطح الغرفة

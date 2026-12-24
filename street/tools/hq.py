@@ -18,3 +18,32 @@ for k,n,fps,sp in (('stop_m','m_run_stop',30,1.45),):
     Q,P,ln,v=clip(n,fps,True,R0); leg=R0[3]['thigh_l'][1]-R0[3]['foot_l'][1]; z=P[:,2]; s=np.convolve(np.pad(z,6,mode='reflect',reflect_type='odd'),np.hanning(15)[1:-1]/np.hanning(15).sum(),'valid'); s=s[:len(z)]; vz=np.gradient(s)*leg*(len(z)-1)/ln*sp; P=P.copy(); P[:,2]-=s; P[:,0]-=np.linspace(P[0,0],P[-1,0],len(P)); e=np.linspace(0,1,len(P)); 
     H[k]={'n':len(Q),'len':round(ln/sp,4),'o':len(pk.blob),'loop':False,'v':3.0,'vz':[round(float(max(0,x)),2) for x in vz]}; pk.blob+=np.round(Q,3).astype(np.float32).tobytes()+np.round(P,4).astype(np.float32).tobytes(); print(H[k])
 pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
+# ---- حركات Mixamo: تسلق كامل (قفزة ومسكة ثم سحب ووگفة)، نزلة، وركض
+H0=H; a0=a; pk0=pk; sys.path.insert(0,O+'tools'); from mix import *; H=H0; a=a0; pk=pk0
+JT=a['JT']; lg=JT['thigh_l'][1]-JT['foot_l'][1]; hip=JT['pelvis'][1]
+def put(k,Q,P,ln,loop=False,**kw):
+    H[k]={'n':len(Q),'len':round(float(ln),4),'o':len(pk.blob),'loop':loop,**kw}; pk.blob+=np.round(Q,3).astype(np.float32).tobytes()+np.round(P/.885,4).astype(np.float32).tobytes(); print(k,H[k]['n'],H[k]['len'])
+SP=1.22; Qa,Pa,la,xa=mclip('Idle_To_Braced_Hang',30,.10,1.0); Qb,Pb,lb,xb=mclip('Braced_Hang_To_Crouch',30); K=lg/xa['leg']; print('scale',K,'leg',lg)
+ya=(Pa[:,1]-2.44)*K; za=(Pa[:,2]-.62)*K; yb=(Pb[:,1]-1.73)*K; zb=(Pb[:,2]-.42)*K; print('join',ya[-1],yb[0],za[-1],zb[0])
+m=5; e=np.linspace(0,1,m+2)[1:-1]; d=np.array([ya[-1]-yb[0],za[-1]-zb[0]]); fade=np.exp(-np.arange(len(yb))/4.); yb=yb+d[0]*fade; zb=zb+d[1]*fade
+Qm=np.zeros((m,)+Qa.shape[1:])
+for j in range(Qa.shape[1]):
+    from scipy.spatial.transform import Slerp
+    q1=Qb[0,j]*(1 if Qa[-1,j]@Qb[0,j]>0 else -1); Qm[:,j]=Slerp([0,1],Ro.from_quat([Qa[-1,j],q1]))(e).as_quat()
+Q=np.concatenate([Qa,Qm,Qb]); y=np.r_[ya,np.interp(e,[0,1],[ya[-1],yb[0]]),yb]; z=np.r_[za,np.interp(e,[0,1],[za[-1],zb[0]]),zb]
+for j in range(Q.shape[1]):
+    for i in range(1,len(Q)):
+        if Q[i,j]@Q[i-1,j]<0: Q[i,j]*=-1
+t=np.arange(len(Q))/30.; ss=lambda a_,b_,v:(lambda u:u*u*(3-2*u))(np.clip((v-a_)/(b_-a_),0,1)); T=t[-1]
+fl=lambda v:[round(float(q),3) for q in v]; hang=la
+px=np.r_[Pa[:,0],np.zeros(m),Pb[:,0]]*K*0
+put('climb_m',Q,np.zeros((len(Q),3)),T/SP,py=fl(y),pz=fl(z),up=fl(ss(.22,.62,t)),w0=fl(1-ss(.20,.36,t)),w1=fl(ss(T-.42,T-.02,t)),hip=round(hip,4),edge=round(2.44*K,3),grab=round(.55/T,3))
+Ql,Pl,ll,_=mclip('Falling_To_Landing',30,.24,1.0); Pd=np.zeros_like(Pl); Pd[:,1]=(Pl[:,1]-.97)*K; put('land_m',Ql,Pd,ll/1.15)
+Qr,Pr,lr,_=mclip('Running',30); s_=np.linspace(0,1,len(Pr))[:,None]; v=(Pr[-1,2]-Pr[0,2])/lr*K; Pd=(Pr-Pr[0]-(Pr[-1]-Pr[0])*s_)*K; Pd[:,1]=(Pr[:,1]-.97)*K; Pd[:,2]-=Pd[:,2].mean(); Pd[:,0]-=Pd[:,0].mean(); put('run_m',Qr,Pd,lr,True,v=round(float(v),2)); print('run v',v)
+pk.save('anim2.m3d',H); os.replace('out/anim2.m3d',O+'anim2.m3d')
+if len(sys.argv)>1:
+    ims=[]; a['T']=a['T'].convert('RGBA')
+    for i in np.linspace(0,len(Q)-1,14).astype(int): ims.append(view(pose(a,(Q,np.c_[np.zeros(len(Q)),y,z]*1/lg,1,0),i/(len(Q)-1),1),1.35,.05,6.,(0,-.1+hip,0),260,420,fov=38))
+    for i in np.linspace(0,len(Ql)-1,7).astype(int): ims.append(view(pose(a,(Ql,np.c_[np.zeros(len(Pl)),(Pl[:,1]-.97)*K,np.zeros(len(Pl))]/lg,1,0),i/(len(Ql)-1),1),.9,.05,5.,(0,.9,0),260,420,fov=38))
+    for i in np.linspace(0,len(Qr)-1,7).astype(int): ims.append(view(pose(a,(Qr,Pd/lg,1,0),i/(len(Qr)-1),1),1.2,.05,5.,(0,.9,0),260,420,fov=38))
+    s=Image.new('RGB',(260*7,420*4)); [s.paste(im,((i%7)*260,(i//7)*420)) for i,im in enumerate(ims)]; s.save('/tmp/mx.jpg')
