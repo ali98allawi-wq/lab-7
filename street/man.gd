@@ -383,6 +383,12 @@ func _climb_ik() -> void:
 		var w: float = clampf(_key(5 + i), 0.0, 1.0)
 		if w > 0.01:
 			var p: Vector3 = iv * (ce - cn * 0.03 + Vector3(0, 0.03, 0) + sd * 0.23 * s)
+			# الإيد تصعد من گدام الصدر للحافة، مو من الجنب
+			var rest_at := Vector3(0.20 * s, 1.02 - drop, 0.26)
+			var via := Vector3(0.21 * s, lerpf(1.45, p.y, 0.5), 0.36)
+			var kk: float = smoothstep(0.0, 1.0, w)
+			p = rest_at.lerp(via, kk).lerp(via.lerp(p, kk), kk)
+			w = minf(1.0, w * 3.5)
 			var above: float = smoothstep(-0.95, -0.4, _key(1))
 			# وهو متعلگ الكوع لجوّه، ومن يدفع الكوع يصير لبرّه وفوگ
 			_ik(ARM_R if i == 0 else ARM_L, p, p + Vector3(0.55 * s, lerpf(-0.7, 0.55, above), lerpf(-0.35, -0.7, above)), w, false)

@@ -58,7 +58,7 @@ func _go() -> void:
 	st = load("res://st.tscn").instantiate()
 	root.add_child(st)
 	st.bot = {"on": true}
-	await wait(0.5)
+	await wait(1.6)
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
 	var quick: bool = OS.get_cmdline_user_args().has("quick")
 	await shot("01_start")
@@ -97,7 +97,7 @@ func _go() -> void:
 	await wait(0.25)
 	await shot("13_turn")
 	st.bot = {"stick": Vector2.ZERO}
-	await wait(0.6)
+	await wait(0.9)
 	say("stop", me.vel < 0.05, "v %.2f" % me.vel)
 	# قدم على الرصيف وقدم بالشارع
 	me.global_position = Vector3(8.02, 0.1, 60.0)
@@ -117,8 +117,9 @@ func _go() -> void:
 	me.yaw = PI / 2.0
 	st.cy = PI / 2.0 - 0.75
 	st.piv = me.global_position + Vector3(0, 1.46, 0)
-	st.bot = {"stick": Vector2(0.70, -0.70), "fast": true}
-	await wait(0.32)
+	var lv: Vector3 = Vector3(1, 0, 0).rotated(Vector3.UP, -st.cy)
+	st.bot = {"stick": Vector2(-lv.x, -lv.z), "fast": true}
+	await wait(0.42)
 	st.bot = {"stick": Vector2.ZERO, "on": 1}
 	var did: bool = me.try_climb()
 	say("climb start", did, "h %.2f thin %s" % [me.ch, me.cthin])
@@ -192,6 +193,10 @@ func _go() -> void:
 	say("brake", tm > 1.4 and tm < 2.7, "%.0f km/h -> 5 in %.2f s, %.1f m, nose %.1f deg, yaw %.1f" % [v0 * 3.6, tm, c.global_position.z - z0, rad_to_deg(nose), rad_to_deg(c.rotation.y)])
 	st.bot = {"gas": 0.0, "brake": 0.0, "steer": 0.0, "on": 1}
 	await wait(0.7)
+	st.cy = 2.6
+	await wait(0.5)
+	st.cy = 2.6
+	await wait(0.02)
 	await shot("33_stopped")
 	# لفة على 60
 	put(c, Vector3(-2.0, 0.02, -110.0), 0.0, 60.0 / 3.6)
@@ -267,8 +272,12 @@ func _go() -> void:
 	# السبورت والبيكب يوگفون عدل
 	for f in st.fleet:
 		say("up " + f.kind, f.global_transform.basis.y.y > 0.97, "y %.2f" % f.global_position.y)
-	st.bot = {"brake": 1.0}
-	await wait(2.0)
+	for k in 80:
+		st.bot = {"brake": 1.0 if c.v > 1.0 else 0.0, "gas": 0.6 if c.v < -1.0 else 0.0}
+		await wait(0.05)
+		if absf(c.v) < 1.2:
+			break
+	print("INFO stop v %.2f mode %s" % [c.v, st.mode])
 	st.bot = {"on": 1}
 	await wait(0.4)
 	st.leave()

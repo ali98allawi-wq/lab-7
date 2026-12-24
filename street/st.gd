@@ -74,7 +74,7 @@ func _ready() -> void:
 	vm.roughness = 0.8
 	cars = Cars.new(vm)
 	cars.sky(Color("2f66a8"), Color("b9c9d6"))
-	for q in [["suv", "e9ebec", Vector3(5.9, 0.05, 20.0), 0.0], ["sport", "a5121c", Vector3(-6.0, 0.05, 34.0), PI], ["sedan", "24435f", Vector3(-6.2, 0.05, -30.0), PI], ["pickup", "7d1f18", Vector3(6.2, 0.05, -62.0), 0.0]]:
+	for q in [["royal", "e6e8ea", Vector3(5.9, 0.05, 20.0), 0.0], ["sport", "a5121c", Vector3(-6.0, 0.05, 34.0), PI], ["sedan", "24435f", Vector3(-6.2, 0.05, -30.0), PI], ["suv", "39424a", Vector3(6.2, 0.05, -62.0), 0.0]]:
 		var c: Car = Car.new()
 		add_child(c)
 		c.setup(cars, q[0], q[1], LOOK.duplicate(), mk)
@@ -246,7 +246,7 @@ func _physics_process(_dt: float) -> void:
 		var reach: float = 0.12 + absf(lv.z) / 60.0
 		if absf(l.x) < float(d["w"]) + p["r"] + 0.05 + absf(lv.x) / 60.0 and absf(l.z - float(d.get("off", 0.0))) < float(d["l"]) + p["r"] + reach and Vector2(l.x, l.z).dot(Vector2(lv.x, lv.z)) > 0.0:
 			world.strike(p, v, car.global_transform * Vector3(clampf(l.x, -0.8, 0.8), 0.75, l.z))
-			var k: float = clampf(float(p["kg"]) / car.mass * 0.75, 0.02, 0.14)
+			var k: float = clampf(float(p["kg"]) / car.mass * 1.0, 0.02, 0.14)
 			car.apply_central_impulse(-v * car.mass * k)
 			car.apply_torque_impulse(Vector3(0, -l.x * signf(lv.z) * car.mass * v.length() * 0.02, 0))
 			car.hit = maxf(car.hit, 1.0 + v.length() * k * 1.6)

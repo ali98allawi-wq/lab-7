@@ -40,7 +40,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	marks = mk
 	var d: Dictionary = Cars.DATA[k]
 	var c: Dictionary = {"k": k, "c": hex, "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
-	model = cars.make_player(c, look, 0)
+	model = cars.make_player(c, look, 0 if k == "royal" else 1)
 	add_child(model)
 	for n in model.get_children():
 		if n is MeshInstance3D:
@@ -54,7 +54,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	var off: float = d.get("off", 0.0)
 	mass = 1650.0 if k == "suv" else (1450.0 if k != "sport" else 1350.0)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.60 if k == "suv" else 0.48, 0.05)
+	center_of_mass = Vector3(0, 0.66 if k == "suv" else (0.40 if k == "sport" else 0.56), 0.05)
 	inertia = Vector3(mass * 1.55, mass * 1.75, mass * 0.42)
 	collision_layer = 2
 	collision_mask = 1 | 2 | 4
@@ -180,10 +180,10 @@ func _physics_process(dt: float) -> void:
 	steer = move_toward(steer, goal, rate * dt * lerpf(1.0, 0.55, smoothstep(5.0, 30.0, absf(v))))
 	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var m4: float = mass / 4.0
-	var ks: float = m4 * 118.0
-	var cs: float = 2.0 * 0.34 * sqrt(ks * m4)
-	var sag: float = 9.8 / 118.0
-	var travel: float = 0.16
+	var ks: float = m4 * 82.0
+	var cs: float = 2.0 * 0.30 * sqrt(ks * m4)
+	var sag: float = 9.8 / 82.0
+	var travel: float = 0.18
 	var tot: float = 0.0
 	var g: float = gas if on else 0.0
 	var br: float = brake if on else (0.35 if absf(v) < 1.0 else 0.15)
@@ -222,7 +222,7 @@ func _physics_process(dt: float) -> void:
 		for o in wh:
 			if o["front"] == q["front"] and o != q and signf(o["x0"]) != signf(q["x0"]):
 				mate = o
-		var f: float = ks * (q["x"] + sag) + cs * q["xv"] * (1.0 if q["xv"] < 0.0 else 0.8) + ks * 0.42 * (q["x"] - mate["x"])
+		var f: float = ks * (q["x"] + sag) + cs * q["xv"] * (1.0 if q["xv"] < 0.0 else 0.8) + ks * 0.22 * (q["x"] - mate["x"])
 		if q["x"] > travel * 0.72:
 			f += ks * 6.0 * (q["x"] - travel * 0.72)
 		q["load"] = clampf(f, 0.0, m4 * 9.8 * 5.0)
@@ -269,7 +269,7 @@ func _physics_process(dt: float) -> void:
 		room = maxf(room, 0.62 if not hand or q["front"] else 0.34)
 		var fy: float = -signf(vs) * minf(grip * cur * room, absf(vs) * m4 / dt * 0.45)
 		# القوة ترتفع شوي فوگ الگاع: ميلان واضح بدون انقلاب بالشارع العادي
-		apply_force(d * fx + s * fy, arm + up * (0.10 if kind == "suv" else 0.05))
+		apply_force(d * fx + s * fy, arm + up * -0.02)
 		var free_w: float = vl / r
 		if lock:
 			q["w"] = move_toward(q["w"], free_w * 0.05, dt * 220.0)
@@ -323,7 +323,7 @@ func _marks() -> void:
 		var l: Vector3 = p - Vector3(q["last"])
 		if l.length() < 0.22:
 			continue
-		var x: Vector3 = l.cross(Vector3(q["n"])).normalized() * 0.23
+		var x: Vector3 = Vector3(q["n"]).cross(l).normalized() * 0.23
 		marks.set_instance_transform(mark_i, Transform3D(Basis(x, q["n"], l * 1.02), (p + Vector3(q["last"])) * 0.5))
 		marks.set_instance_color(mark_i, Color(0.02, 0.02, 0.022, clampf(q["slip"] / 9.0, 0.25, 0.80)))
 		mark_i = (mark_i + 1) % MARKS

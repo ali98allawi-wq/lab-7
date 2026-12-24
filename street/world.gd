@@ -31,6 +31,7 @@ uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_e
 uniform sampler2D nrm : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D noi : filter_linear_mipmap, repeat_enable;
 uniform float vary = 0.0;
+uniform float mixk = 1.0;
 uniform float bump = 1.0;
 uniform float rough = 0.9;
 uniform float spec = 0.3;
@@ -42,7 +43,7 @@ void fragment() {
 	if (vary > 0.0) {
 		// نفس الخامة بزاوية وحجم ثاني حتى ما يبين التكرار
 		vec2 u2 = mat2(vec2(0.829, 0.559), vec2(-0.559, 0.829)) * UV * 0.61 + 0.37;
-		float k = smoothstep(0.42, 0.58, texture(noi, wp.xz * 0.021).b);
+		float k = smoothstep(0.42, 0.58, texture(noi, wp.xz * 0.021).b) * mixk;
 		c = mix(c, texture(tex, u2).rgb, k);
 		n = mix(n, texture(nrm, u2).rgb, k);
 		c *= 1.0 + (texture(noi, wp.xz * 0.0083).r - 0.5) * vary;
@@ -97,9 +98,9 @@ shader_type sky;
 uniform sampler2D noi : filter_linear_mipmap, repeat_enable;
 void sky() {
 	float y = clamp(EYEDIR.y, 0.0, 1.0);
-	vec3 top = vec3(0.075, 0.215, 0.50);
-	vec3 mid = vec3(0.20, 0.42, 0.72);
-	vec3 low = vec3(0.60, 0.73, 0.85);
+	vec3 top = vec3(0.040, 0.145, 0.40);
+	vec3 mid = vec3(0.115, 0.30, 0.60);
+	vec3 low = vec3(0.43, 0.60, 0.77);
 	vec3 c = mix(low, mid, smoothstep(0.0, 0.16, y));
 	c = mix(c, top, smoothstep(0.12, 0.75, y));
 	float s = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
@@ -107,7 +108,7 @@ void sky() {
 	if (EYEDIR.y > 0.02) {
 		vec2 u = EYEDIR.xz / (EYEDIR.y + 0.16) * 0.10;
 		float n = texture(noi, u + TIME * 0.0004).b * 0.7 + texture(noi, u * 2.7 + 0.3).b * 0.3;
-		float k = smoothstep(0.55, 0.80, n) * smoothstep(0.02, 0.22, y) * 0.55;
+		float k = smoothstep(0.60, 0.86, n) * smoothstep(0.02, 0.22, y) * 0.42;
 		c = mix(c, vec3(0.93, 0.95, 0.98), k);
 	}
 	if (EYEDIR.y < 0.0) { c = mix(low, vec3(0.30, 0.28, 0.25), smoothstep(0.0, -0.12, EYEDIR.y)); }
@@ -163,6 +164,7 @@ func build() -> void:
 	surf("road", "road", 0.5, 1.0, 0.86, 0.35)
 	surf("patch", "patch", 0.2, 1.0, 0.85, 0.35)
 	surf("walk", "walk", 0.35, 1.0, 0.92)
+	mats["walk"].set_shader_parameter("mixk", 0.0)
 	surf("curb", "curb", 0.3, 0.8, 0.92)
 	surf("wall", "wall", 0.0, 0.7, 0.95, 0.2)
 	surf("brick", "brick", 0.0, 1.0, 0.95, 0.2)
@@ -170,6 +172,7 @@ func build() -> void:
 	surf("lawn", "lawn", 0.4, 0.8, 1.0, 0.1)
 	surf("brick2", "brick2", 0.0, 1.0, 0.95, 0.2)
 	surf("paver", "paver", 0.25, 1.0, 0.95)
+	mats["paver"].set_shader_parameter("mixk", 0.0)
 	surf("dirt", "dirt", 0.4, 1.0, 1.0, 0.1)
 	surf("metal", "metal", 0.0, 1.0, 0.55, 0.5)
 	surf("tile", "tile", 0.0, 1.0, 0.85, 0.25)
@@ -225,19 +228,19 @@ func _light() -> void:
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_sky_contribution = 1.0
-	e.ambient_light_energy = 1.05
+	e.ambient_light_energy = 0.95
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.0
+	e.tonemap_exposure = 0.88
 	e.tonemap_white = 5.0
 	e.fog_enabled = true
-	e.fog_light_color = Color("a9bfd2")
-	e.fog_density = 0.0011
+	e.fog_light_color = Color("8fabc6")
+	e.fog_density = 0.0008
 	e.fog_sky_affect = 0.0
 	e.fog_aerial_perspective = 0.35
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.04
-	e.adjustment_saturation = 1.06
+	e.adjustment_contrast = 1.08
+	e.adjustment_saturation = 1.10
 	we.environment = e
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -751,6 +754,10 @@ func _empty_lot(s: float, z: float) -> void:
 		quad("metal", c + Vector3(-s * 0.03, 0, -1.25), c + Vector3(-s * 0.03, 0, 1.25), c + Vector3(-s * 0.03, 1.75, 1.25), c + Vector3(-s * 0.03, 1.75, -1.25), 2.4, red if i % 5 == 2 or i % 5 == 3 else gray, Vector3(-s, 0, 0))
 		quad("metal", c + Vector3(s * 0.03, 0, -1.25), c + Vector3(s * 0.03, 0, 1.25), c + Vector3(s * 0.03, 1.75, 1.25), c + Vector3(s * 0.03, 1.75, -1.25), 2.4, gray, Vector3(s, 0, 0))
 		tube("steel", Vector3(x0, KERB, q), Vector3(x0, KERB + 2.2, q), 0.045, 0.045, 8, Color(0.10, 0.07, 0.055))
+		var uv: PackedVector2Array = buf["metal"][2]
+		for w in 12:
+			uv[uv.size() - 1 - w] += Vector2(0, float((i * 7) % 5) * 0.37)
+		buf["metal"][2] = uv
 		q += 2.5
 		i += 1
 	box("steel", Vector3(x0, KERB + 2.10, z), Vector3(0.07, 0.07, 20.0), 1.0, Color(0.10, 0.07, 0.055))
@@ -963,38 +970,41 @@ func _loose(m: ArrayMesh, at: Vector3, z: Vector3, kg: float) -> RigidBody3D:
 
 # ---------- البعيد ----------
 func _far() -> void:
-	# تلال حوالين الشارع
-	for s in [-1.0, 1.0]:
-		var pr: Array = []
-		for i in 45:
-			var z: float = -540.0 + i * 24.5
-			var h: float = 9.0 + 8.0 * sin(i * 0.55 + s) + 5.0 * sin(i * 1.3) + rng.randf_range(-1.5, 1.5)
-			var row: Array = [Vector3(s * (WIDE - 2.0), 0.0, z), Vector3(s * (WIDE + 22.0), maxf(1.0, h * 0.35), z), Vector3(s * (WIDE + 60.0), maxf(3.0, h), z), Vector3(s * (WIDE + 130.0), maxf(6.0, h * 1.9), z), Vector3(s * 420.0, 8.0, z)]
-			if not pr.is_empty():
-				for k in 4:
-					_hill(pr[k], pr[k + 1], row[k + 1], row[k])
-			pr = row
-	for t in [-1.0, 1.0]:
-		var pr2: Array = []
-		for i in 24:
-			var x: float = -300.0 + i * 26.0
-			var h2: float = 8.0 + 6.0 * sin(i * 0.8 + t * 2.0) + rng.randf_range(-1, 1)
-			var row2: Array = [Vector3(x, -0.02, t * (LEN - 6.0)), Vector3(x, 0.4, t * (LEN + 40.0)), Vector3(x, maxf(1.0, h2 * 0.7), t * (LEN + 110.0)), Vector3(x, maxf(4.0, h2 * 2.0), t * (LEN + 240.0))]
-			if not pr2.is_empty():
-				for k in 3:
-					_hill(pr2[k], pr2[k + 1], row2[k + 1], row2[k])
-			pr2 = row2
+	# تلال ناعمة حوالين الشارع
+	var q: Array = _b("ground")
+	var st: float = 26.0
+	for i in range(-24, 24):
+		for j in range(-26, 26):
+			var a := Vector2(i * st, j * st)
+			if absf(a.x + st / 2.0) < WIDE - 20.0 and absf(a.y + st / 2.0) < LEN - 30.0:
+				continue
+			for k in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+				var p: Vector2 = a + Vector2(k[0], k[1]) * st
+				var h: float = hill(p)
+				var n := Vector3(hill(p - Vector2(8, 0)) - hill(p + Vector2(8, 0)), 16.0, hill(p - Vector2(0, 8)) - hill(p + Vector2(0, 8))).normalized()
+				var gr: float = clampf(0.75 + 0.25 * sin(p.x * 0.03) * cos(p.y * 0.023), 0.0, 1.0)
+				_v(q, Vector3(p.x, h, p.y), n, p / 9.0, Color(0.80, 0.88, 0.62).lerp(Color(1.0, 0.95, 0.78), gr), Vector3.RIGHT)
 	# عمارات بعيدة بالضباب
-	for i in 16:
-		var a: float = -0.9 + i * 0.12
-		var d: float = rng.randf_range(420, 560)
-		var c := Vector3(sin(a) * d, 0, cos(a) * d)
-		var h3: float = rng.randf_range(24, 78) * (1.4 if absf(a) < 0.35 else 0.8)
-		box("wall", c, Vector3(rng.randf_range(16, 30), h3, rng.randf_range(16, 30)), 18.0, Color(0.42, 0.46, 0.52))
+	for i in 12:
+		var a2: float = -0.62 + i * 0.115
+		var d: float = rng.randf_range(430, 560)
+		var c := Vector3(sin(a2) * d, 0, cos(a2) * d)
+		var h3: float = rng.randf_range(26, 58) + (24.0 if i % 5 == 2 else 0.0)
+		var w: float = rng.randf_range(20, 38)
+		var tone := Color(0.26, 0.33, 0.42) * rng.randf_range(0.85, 1.2)
+		box("flat", c, Vector3(w, h3, 24), 18.0, tone)
+		var y: float = 5.0
+		while y < h3 - 3.0:
+			quad("flat", c + Vector3(-w / 2.0 + 1.5, y, -12.2), c + Vector3(w / 2.0 - 1.5, y, -12.2), c + Vector3(w / 2.0 - 1.5, y + 1.9, -12.2), c + Vector3(-w / 2.0 + 1.5, y + 1.9, -12.2), 1.0, tone * 0.62, Vector3(0, 0, -1))
+			y += 4.2
 
 
-func _hill(a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	quad("ground", a, b, c, d, 9.0, Color(0.92, 0.94, 0.80), Vector3.UP)
+func hill(p: Vector2) -> float:
+	var d: float = Vector2(maxf(0.0, absf(p.x) - WIDE), maxf(0.0, absf(p.y) - LEN + 4.0)).length()
+	if d <= 0.0:
+		return -0.5
+	var n: float = 0.55 + 0.32 * sin(p.x * 0.017 + 1.3) * cos(p.y * 0.013) + 0.22 * sin(p.x * 0.031 - p.y * 0.024 + 2.0) + 0.12 * sin(p.y * 0.051 + p.x * 0.02)
+	return -0.1 + maxf(0.06, n) * (smoothstep(0.0, 150.0, d) * 21.0 + smoothstep(140.0, 380.0, d) * 26.0)
 
 
 # ---------- النبات ----------
@@ -1041,15 +1051,15 @@ func _palm(seed_v: int, h: float) -> ArrayMesh:
 		var q := Vector3(bend * t * t, h * t, 0)
 		tube("curb", p, q, 0.21 - 0.07 * t + 0.02, 0.21 - 0.07 * t - 0.02, 10, Color(0.40, 0.32, 0.23) * r.randf_range(0.85, 1.1), 0.8)
 		p = q
-	for i in 24:
-		var a: float = TAU * i / 24.0 * 5.0 + r.randf_range(-0.15, 0.15)
-		var up: float = lerpf(1.15, -0.5, i / 23.0)
+	for i in 36:
+		var a: float = TAU * i / 36.0 * 7.0 + r.randf_range(-0.15, 0.15)
+		var up: float = lerpf(1.25, -0.75, i / 35.0)
 		var d := Vector3(cos(a), 0, sin(a))
 		var side: Vector3 = d.cross(Vector3.UP)
 		var c: Vector3 = p
-		var l: float = r.randf_range(2.6, 3.3)
+		var l: float = r.randf_range(2.7, 3.5)
 		var an: float = up
-		var old: bool = i > 20
+		var old: bool = i > 30
 		var col := Color(0.95, 1.0, 0.9) if not old else Color(1.5, 1.15, 0.75)
 		var qb: Array = _b("frond")
 		for k in 5:
@@ -1057,7 +1067,7 @@ func _palm(seed_v: int, h: float) -> ArrayMesh:
 			var nor: Vector3 = (Vector3.UP * cos(an) - d * sin(an)).normalized()
 			var u0: float = k / 5.0
 			var u1: float = (k + 1) / 5.0
-			var w: float = 0.62
+			var w: float = 0.40
 			for s in [-1.0, 1.0]:
 				# نصين ينزلون شوي مثل حرف V
 				var o0: Vector3 = side * s * w - nor * 0.22
@@ -1111,6 +1121,10 @@ func _plants() -> void:
 			var q := Vector3(s * rng.randf_range(40, 74), KERB, rng.randf_range(-LEN, LEN))
 			if absf(q.z) > 14.0:
 				(pa if k % 3 == 0 else a)[k % 2].append(_tf(q, rng.randf_range(0.8, 1.5)))
+	for k in 150:
+		var hp := Vector2(rng.randf_range(-300, 300), rng.randf_range(-420, 420))
+		if hill(hp) > 1.0:
+			a[k % 2].append(_tf(Vector3(hp.x, hill(hp) - 0.2, hp.y), rng.randf_range(0.7, 1.7)))
 	_many(_tree(5, 5.6, 2.0), a[0])
 	_many(_tree(9, 6.6, 2.4), a[1])
 	_many(_palm(2, 8.5), pa[0])
