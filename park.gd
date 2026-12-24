@@ -128,7 +128,7 @@ func _process(dt: float) -> void:
 	if now != on_spot:
 		if now < 0 or (game.dialog == null and can()):
 			on_spot = now
-			if now >= 0 and game.me_v < 6.0:
+			if now >= 0:
 				pick = game.cur
 				open()
 
@@ -179,7 +179,7 @@ func boxes() -> Array:
 	for i in out:
 		if is_instance_valid(out[i]):
 			var d: Dictionary = Cars.DATA[game.garage[i]["k"]]
-			l.append([out[i].position.x, out[i].position.z, out[i].rotation.y, d["l"], d["w"]])
+			l.append([out[i].position.x, out[i].position.z, out[i].rotation.y, d["l"], d["w"], 0.0, game.garage[i]["k"]])
 	return l
 
 

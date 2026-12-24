@@ -1,17 +1,189 @@
 extends Control
-# الخريطة الصغيرة والكبيرة
+# الخريطة الصغيرة والكبيرة: صورة المدينة من فوگ، وعليها رمز ملون لكل مكان
 
 const City = preload("res://city.gd")
+const IconPad = preload("res://icon_pad.gd")
+# مفتاح الرموز: المجموعة، الأيقونة، اللون، الاسم
+const KEYS := [
+	["home", "home", "ff9b2f", "كراج حويدر"], ["auction", "gavel", "ff5a48", "مزاد السيارات"], ["show", "car", "56dcee", "معارض الحبيبية"],
+	["fuel", "pump", "56dcee", "محطات البانزين"], ["fix", "wrench", "b98bff", "الفيتر حمودي بلايس"], ["tune", "tune", "b98bff", "الحجي المحترف"],
+	["paint", "paint", "b98bff", "الصبّاغ"], ["wash", "hose", "56dcee", "غسل وتلميع"], ["food", "food", "ffd23c", "مطعم بغداد"],
+	["market", "bag", "4fd07a", "السوبرماركت"], ["clinic", "heart", "ff6f8f", "عيادة طالب الممرض"], ["clothes", "shirt", "4fd07a", "محل الملابس"],
+	["hotel", "bed", "ffd23c", "فندق باب الشرجي"], ["mosque", "mosque", "7de8a0", "الجامع"], ["boat", "boat", "56dcee", "محطات البلم"], ["park", "letter_p", "f3f5f5", "البارك"]]
 
 var game: Variant = null
 var full: bool = false
-# أماكن الأسماء بالخريطة الكبيرة، للفحص
-var names: Array = []
+# كل رمز: المجموعة، الاسم، المكان، ورقم المحل
+var marks: Array = []
+# الخريطة الكبيرة: التكبير، ونقطة المدينة الي بنص الشاشة
+var zoom: float = 0.0
+var mid: Vector2 = Vector2.ZERO
+var touch: Dictionary = {}
+var moved: float = 0.0
+var pinch: float = 0.0
+var foot: Panel
+var foot_l: Label
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if full:
+		foot = Panel.new()
+		foot.add_theme_stylebox_override("panel", game._style(Color(0.05, 0.08, 0.1, 0.78), 12))
+		foot.size = Vector2(330, 56)
+		foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(foot)
+		var k: IconPad = IconPad.new()
+		k.kind = "pin"
+		k.bare = true
+		k.fit = true
+		k.col = Color("ff4a38")
+		k.size = Vector2(38, 38)
+		k.position = Vector2(8, 9)
+		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		foot.add_child(k)
+		foot_l = game._label(foot, "", 19, Color.WHITE)
+		foot_l.position = Vector2(48, 0)
+		foot_l.size = Vector2(222, 56)
+		foot_l.clip_text = true
+		var x: Button = game._mini(foot, "bin", "map_clear")
+		x.position = Vector2(280, 8)
+		x.pressed.connect(func() -> void:
+			game.nav.clear()
+			refresh())
+		mid = game.map_pos(game.pos2())
+		resized.connect(refresh)
+	refresh()
+
+
+# نبني الرموز مرة وحدة، وبعدها بس نحرك أماكنها
+func _make() -> void:
+	for p in game.city.places:
+		marks.append({"g": p["ty"], "n": p["n"], "p": Vector2(p["x"], p["z"] - 14.0), "id": p["id"]})
+	marks.append({"g": "mosque", "n": "الجامع", "p": game.city.MOSQUE, "id": ""})
+	for d in game.city.docks:
+		marks.append({"g": "boat", "n": d["n"], "p": Vector2(d["x"], d["z"]), "id": ""})
+	for s in game.park.spots:
+		marks.append({"g": "park", "n": s["n"], "p": s["p"], "id": ""})
+	for m in marks:
+		for q in KEYS:
+			if q[0] != m["g"]:
+				continue
+			var k: IconPad = IconPad.new()
+			k.kind = q[1]
+			k.bare = true
+			k.fit = true
+			k.col = Color(q[2])
+			k.ink = Color("0c0f12")
+			k.tone = Color("0c0f12")
+			var z: float = (24.0 if m["g"] == "park" else 34.0) * (1.0 if full else 0.8)
+			k.size = Vector2(z, z)
+			k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			k.show_behind_parent = false
+			add_child(k)
+			m["i"] = k
+	if foot != null:
+		foot.move_to_front()
+
+
+func refresh() -> void:
+	if game == null or game.park == null or game.park.spots.is_empty():
+		return
+	if marks.is_empty():
+		_make()
+	if full:
+		_clamp()
+		_place()
+		foot.visible = not game.nav.target.is_empty()
+		foot.position = Vector2(12, size.y - 68.0)
+		if foot.visible:
+			foot_l.text = game.nav.target["n"]
+	queue_redraw()
+
+
+# أقل تكبير يملي الشاشة بالمدينة
+func _fit() -> float:
+	return maxf(size.x / City.WX, size.y / City.WZ)
+
+
+func map_scale() -> float:
+	return maxf(zoom, _fit())
+
+
+func _clamp() -> void:
+	zoom = clampf(zoom if zoom > 0.0 else _fit() * 1.9, minf(size.x / City.WX, size.y / City.WZ), 1.7)
+	var h: Vector2 = size / 2.0 / zoom
+	var w := Vector2(City.WX, City.WZ)
+	mid.x = w.x / 2.0 if h.x * 2.0 >= w.x else clampf(mid.x, h.x, w.x - h.x)
+	mid.y = w.y / 2.0 if h.y * 2.0 >= w.y else clampf(mid.y, h.y, w.y - h.y)
+
+
+func to_screen(w: Vector2) -> Vector2:
+	return (w - mid) * zoom + size / 2.0
+
+
+func to_world(p: Vector2) -> Vector2:
+	return (p - size / 2.0) / zoom + mid
+
+
+func _place() -> void:
+	# من بعيد الرموز أصغر حتى ما تتزاحم، والبارك يبين بس لما نقرب
+	var s: float = clampf(0.62 + zoom * 0.55, 0.7, 1.15)
+	for m in marks:
+		var k: IconPad = m["i"]
+		k.visible = not game.map_hide.has(m["g"]) and (m["g"] != "park" or zoom > 0.42)
+		k.scale = Vector2(s, s)
+		k.position = to_screen(m["p"]) - k.size * s / 2.0
+
+
+# أقرب مكان من هذي المجموعة يصير الوجهة
+func go_near(g: String) -> void:
+	var me: Vector2 = game.map_pos(game.pos2())
+	var best: Dictionary = {}
+	for m in marks:
+		if m["g"] == g and (best.is_empty() or me.distance_to(m["p"]) < me.distance_to(best["p"])):
+			best = m
+	if not best.is_empty():
+		_aim(best)
+		mid = best["p"]
+		zoom = maxf(zoom, 0.6)
+		refresh()
+
+
+func _aim(m: Dictionary) -> void:
+	if m["id"] != "":
+		game._go_place(m["id"])
+	else:
+		game.nav.set_point(m["p"].x, m["p"].y)
+		game.nav.target["n"] = m["n"]
+		game.nav.update(game.pos2())
+
+
+func tap(p: Vector2) -> void:
+	var best: Dictionary = {}
+	var bd: float = 30.0
+	for m in marks:
+		var d: float = to_screen(m["p"]).distance_to(p)
+		if m["i"].visible and d < bd:
+			bd = d
+			best = m
+	if best.is_empty():
+		var w: Vector2 = to_world(p)
+		if not Rect2(0, 0, City.WX, City.WZ).has_point(w):
+			return
+		game.nav.set_point(w.x, w.y)
+		game.nav.update(game.pos2())
+	else:
+		_aim(best)
+	game.sounds.hit("click")
+	refresh()
 
 
 func _draw() -> void:
 	if game == null or game.map_tex == null:
 		return
+	if marks.is_empty():
+		refresh()
 	if full:
 		_draw_full()
 	else:
@@ -22,8 +194,8 @@ func _route(w: float) -> void:
 	if game.nav.path.size() < 2:
 		return
 	var pts := PackedVector2Array(game.nav.path)
-	draw_polyline(pts, Color("083f4a"), w * 1.7)
-	draw_polyline(pts, Color("ffc93c"), w)
+	draw_polyline(pts, Color("2b1c04"), w * 1.6)
+	draw_polyline(pts, Color("ffb41f"), w)
 
 
 # التكسي مالتي: صفرة وعليها سيارة، وتنبض لما يوصل ينتظرني
@@ -32,7 +204,7 @@ func _cab(p: Vector2, big: float) -> void:
 	if r.cst == "here":
 		var k: float = fmod(game.tm * 0.9, 1.0)
 		draw_arc(p, (10.0 + 22.0 * k) * big, 0, TAU, 28, Color(1.0, 0.79, 0.24, 1.0 - k), 4.0 * big, true)
-	draw_circle(p, 14.0 * big, Color("083f4a"))
+	draw_circle(p, 14.0 * big, Color("0c0f12"))
 	draw_circle(p, 12.0 * big, Color("ffc93c"))
 	var ink := Color("0b2f38")
 	draw_rect(Rect2(p + Vector2(-8, -1) * big, Vector2(16, 6) * big), ink)
@@ -46,116 +218,114 @@ func _cab_shown() -> bool:
 	return game.rides.cab != null and (game.rides.cst == "come" or game.rides.cst == "here")
 
 
+# سهم أصفر بحافة سودة
 func _tip(p: Vector2, s: float, a: float) -> void:
 	draw_set_transform(p, a, Vector2.ONE)
-	var pts := PackedVector2Array([Vector2(0, -s), Vector2(s * 0.75, s * 0.8), Vector2(0, s * 0.4), Vector2(-s * 0.75, s * 0.8)])
-	draw_circle(Vector2.ZERO, s * 1.25, Color.WHITE)
-	draw_colored_polygon(pts, Color("e8432e"))
+	for q in [[1.32, Color("0c0f12")], [1.0, Color("ffe23c")]]:
+		var k: float = s * q[0]
+		draw_colored_polygon(PackedVector2Array([Vector2(0, -k * 1.1), Vector2(k * 0.8, k * 0.85), Vector2(0, k * 0.45), Vector2(-k * 0.8, k * 0.85)]), q[1])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _my_car(p: Vector2, s: float) -> void:
+	draw_circle(p, s * 1.35, Color("0c0f12"))
+	draw_circle(p, s, Color("ff8a1f"))
 
 
 func _draw_mini() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("e6c78e"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("d8bd8a"))
 	var me: Vector2 = game.map_pos(game.pos2())
-	var c := Vector2(size.x * 0.5, size.y * 0.62)
+	var c := Vector2(size.x * 0.5, size.y * 0.6)
 	var rot: float = game.cam_h - PI
-	var k: float = 0.42
+	var k: float = 0.62
 	draw_set_transform(c, rot, Vector2(k, k))
 	draw_texture_rect(game.map_tex, Rect2(-me, Vector2(City.WX, City.WZ)), false)
 	draw_set_transform(c + (-me * k).rotated(rot), rot, Vector2(k, k))
-	_route(12.0)
+	_route(9.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for p in game.city.places:
-		var q: Vector2 = c + ((Vector2(p["x"], p["z"]) - me) * k).rotated(rot)
-		var on: bool = game.nav.target.get("id", "") == p["id"]
-		var inside: bool = Rect2(Vector2(10, 10), size - Vector2(20, 20)).has_point(q)
-		if not inside and not on:
-			continue
-		q = q.clamp(Vector2(14, 14), size - Vector2(14, 14))
-		draw_circle(q, 11.0, Color.WHITE)
-		draw_circle(q, 8.0, Color(p["c"]))
+	for m in marks:
+		var q: Vector2 = c + ((m["p"] - me) * k).rotated(rot)
+		var on: bool = m["id"] != "" and game.nav.target.get("id", "") == m["id"]
+		var i: IconPad = m["i"]
+		i.visible = on or (Rect2(Vector2(-12, -12), size + Vector2(24, 24)).has_point(q) and not game.map_hide.has(m["g"]))
+		if i.visible:
+			if on:
+				q = q.clamp(Vector2(14, 14), size - Vector2(14, 14))
+			i.position = q - i.size / 2.0
+	if not game.nav.target.is_empty() and game.nav.target["id"] == "":
+		_my_car((c + ((game.nav.target["p"] - me) * k).rotated(rot)).clamp(Vector2(10, 10), size - Vector2(10, 10)), 5.0)
 	if not game.in_car:
 		if game.park.pulse > 0.0:
 			var pk: Vector2 = (c + ((game.park._where(game.park.pick) - me) * k).rotated(rot)).clamp(Vector2(16, 16), size - Vector2(16, 16))
 			var pt: float = fmod(game.tm * 1.1, 1.0)
 			draw_arc(pk, 8.0 + 20.0 * pt, 0, TAU, 28, Color(1.0, 0.79, 0.24, 1.0 - pt), 4.0, true)
 			draw_circle(pk, 7.0, Color("ffc93c"))
-		var cq: Vector2 = c + ((Vector2(game.car_x, game.car_z) - me) * k).rotated(rot)
-		draw_circle(cq, 8.0, Color.WHITE)
-		draw_circle(cq, 6.0, Color("ffb11f"))
-	_tip(c, 11.0, game.cam_h - game.heading())
+		_my_car(c + ((Vector2(game.car_x, game.car_z) - me) * k).rotated(rot), 6.0)
+	_tip(c, 9.5, game.cam_h - game.heading())
 	if _cab_shown():
 		var tp: Vector3 = game.rides.cab.position
 		_cab((c + ((Vector2(tp.x, tp.z) - me) * k).rotated(rot)).clamp(Vector2(18, 18), size - Vector2(18, 18)), 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color("083f4a"), false, 8.0)
-
-
-func map_scale() -> float:
-	return minf(size.x / City.WX, size.y / City.WZ)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.06, 0.07, 0.85), false, 4.0)
 
 
 func _draw_full() -> void:
-	var k: float = map_scale()
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2(k, k))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("d8bd8a"))
+	draw_set_transform(size / 2.0 - mid * zoom, 0.0, Vector2(zoom, zoom))
 	draw_texture_rect(game.map_tex, Rect2(Vector2.ZERO, Vector2(City.WX, City.WZ)), false)
-	_route(16.0)
+	_route(5.0 / zoom)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# النقاط بالأول، وبعدين كل اسم بأول مكان فارغ حوله
-	var used: Array = []
-	var todo: Array = []
-	for p in game.city.places:
-		var q := Vector2(p["x"], p["z"] - 30.0) * k
-		draw_circle(q, 14.0, Color.WHITE)
-		draw_circle(q, 11.0, Color(p["c"]))
-		used.append(Rect2(q - Vector2(14, 14), Vector2(28, 28)))
-		todo.append([q, p["n"], 16, Color("0b2f38"), 14.0])
-	for d in game.city.docks:
-		var dq := Vector2(d["x"], d["z"]) * k
-		draw_circle(dq, 9.0, Color.WHITE)
-		draw_circle(dq, 6.5, Color("0c6f78"))
-		used.append(Rect2(dq - Vector2(9, 9), Vector2(18, 18)))
-		todo.append([dq, d["n"], 14, Color("0b4f58"), 9.0])
-	# علامات البارك
-	for s in game.park.spots:
-		var sq: Vector2 = s["p"] * k
-		draw_rect(Rect2(sq - Vector2(6, 6), Vector2(12, 12)), Color("16181a"))
-		draw_string(game.font, sq + Vector2(-6, 5), "P", HORIZONTAL_ALIGNMENT_CENTER, 12, 13, Color.WHITE)
-	names = []
-	for t in todo:
-		var q: Vector2 = t[0]
-		var z := Vector2(game.font.get_string_size(t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2]).x, t[2] + 5.0)
-		var g: float = t[4] + 3.0
-		var best := Rect2(q + Vector2(-z.x / 2.0, g), z)
-		var ok: bool = false
-		for o in [Vector2(-z.x / 2.0, g), Vector2(-z.x / 2.0, -g - z.y), Vector2(g, -z.y / 2.0), Vector2(-g - z.x, -z.y / 2.0), Vector2(g, g * 0.6), Vector2(-g - z.x, g * 0.6), Vector2(g, -g * 0.6 - z.y), Vector2(-g - z.x, -g * 0.6 - z.y), Vector2(-z.x / 2.0, g + z.y), Vector2(-z.x / 2.0, -g - z.y * 2.0)]:
-			var r := Rect2(q + o, z)
-			if r.position.x < 2.0 or r.end.x > size.x - 2.0 or r.position.y < 2.0 or r.end.y > size.y - 2.0:
-				continue
-			ok = true
-			for u in used:
-				if r.grow(1.0).intersects(u):
-					ok = false
-					break
-			if ok:
-				best = r
-				break
-		used.append(best)
-		names.append([best, ok])
-		var at := Vector2(best.position.x, best.position.y + t[2])
-		draw_string_outline(game.font, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2], 7, Color.WHITE)
-		draw_string(game.font, at, t[1], HORIZONTAL_ALIGNMENT_LEFT, -1, t[2], t[3])
 	if not game.nav.target.is_empty() and game.nav.target["id"] == "":
-		draw_circle(game.nav.target["p"] * k, 10.0, Color("e8432e"))
+		_my_car(to_screen(game.nav.target["p"]), 7.0)
+	if not game.in_car:
+		_my_car(to_screen(Vector2(game.car_x, game.car_z)), 7.0)
 	if _cab_shown():
-		_cab(Vector2(game.rides.cab.position.x, game.rides.cab.position.z) * k, 1.0)
-	_tip(game.map_pos(game.pos2()) * k, 12.0, PI - game.heading())
+		_cab(to_screen(Vector2(game.rides.cab.position.x, game.rides.cab.position.z)), 1.0)
+	_tip(to_screen(game.map_pos(game.pos2())), 12.0, PI - game.heading())
 
 
-func _gui_input(event: InputEvent) -> void:
+func _zoom_at(p: Vector2, k: float) -> void:
+	var w: Vector2 = to_world(p)
+	zoom = clampf(zoom * k, minf(size.x / City.WX, size.y / City.WZ), 1.7)
+	mid = w - (p - size / 2.0) / zoom
+	refresh()
+
+
+# إصبع يسحب، إصبعين يكبرون ويصغرون، وضغطة تختار
+func _gui_input(e: InputEvent) -> void:
 	if not full:
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var w: Vector2 = event.position / map_scale()
-		if w.x <= City.WX and w.y <= City.WZ:
-			game.map_tap(w)
-			accept_event()
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			if touch.is_empty():
+				moved = 0.0
+			touch[e.index] = e.position
+			if touch.size() == 2:
+				moved = 99.0
+				pinch = touch.values()[0].distance_to(touch.values()[1])
+		else:
+			if touch.size() == 1 and moved < 14.0:
+				tap(e.position)
+			touch.erase(e.index)
+		accept_event()
+	elif e is InputEventScreenDrag and touch.has(e.index):
+		touch[e.index] = e.position
+		moved += e.relative.length()
+		if touch.size() >= 2:
+			var a: Vector2 = touch.values()[0]
+			var b: Vector2 = touch.values()[1]
+			var d: float = a.distance_to(b)
+			if pinch > 10.0 and d > 10.0:
+				_zoom_at((a + b) / 2.0, d / pinch)
+			pinch = d
+		elif moved > 14.0:
+			mid -= e.relative / zoom
+			refresh()
+		accept_event()
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION and e.pressed:
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			tap(e.position)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_zoom_at(e.position, 1.2)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_zoom_at(e.position, 1.0 / 1.2)
+		accept_event()

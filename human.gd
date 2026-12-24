@@ -13,6 +13,11 @@ const ARM_L := 7
 const LEG_L := 10
 const ARM_R := 15
 const LEG_R := 18
+# مفاصل الأصابع نضيفها على الهيكل: أصل الصوابع، نصها، والإبهام لكل إيد
+const FING := 22
+const FING_AT := {"hum_m": [0.104, -0.012, 0.148, -0.036, 0.052, -0.036, 0.045], "hum_f": [0.086, -0.010, 0.124, -0.030, 0.040, -0.030, 0.040], "": [0.100, -0.006, 0.138, -0.016, 0.048, -0.018, 0.040]}
+# مكان الساعة على كل إيد: العظم، المسافة، المركز، ونص القطر
+const WRIST := {"av_m1": [9, 0.014, -0.0147, 0.0001, 0.038, 0.0433], "av_m2": [9, 0.014, -0.0147, 0.0001, 0.038, 0.0433], "av_m3": [9, 0.014, -0.0048, -0.003, 0.0286, 0.0446], "av_m4": [8, 0.2489, -0.0007, -0.0046, 0.0264, 0.0357], "av_m5": [9, 0.014, -0.0044, 0.0005, 0.0285, 0.0412], "av_m6": [9, 0.014, -0.0046, -0.0011, 0.0266, 0.0385], "av_m7": [8, 0.2489, -0.0067, -0.0022, 0.0333, 0.0417], "av_m8": [9, 0.014, -0.0041, 0.0083, 0.026, 0.0461], "av_m9": [8, 0.2489, -0.0003, -0.0041, 0.0267, 0.0358], "av_m10": [9, 0.014, -0.0048, -0.0016, 0.0283, 0.0423], "av_m11": [9, 0.014, -0.0048, -0.0009, 0.0286, 0.0399], "av_m12": [9, 0.014, 0.0005, -0.0007, 0.0316, 0.0427], "av_m13": [8, 0.2489, -0.0025, -0.0038, 0.0331, 0.0442], "av_m14": [9, 0.014, -0.0049, 0.0004, 0.0352, 0.0453], "av_m15": [8, 0.2489, -0.0068, -0.004, 0.0349, 0.0447], "av_m16": [8, 0.2489, -0.0056, -0.0035, 0.0337, 0.0437], "av_f1": [9, 0.014, -0.0041, 0.0091, 0.0182, 0.0402], "av_f2": [9, 0.014, -0.0046, 0.0055, 0.02, 0.0347], "av_f3": [8, 0.2182, -0.0021, 0.0013, 0.0276, 0.0362], "av_f4": [8, 0.2182, -0.0045, 0.0045, 0.033, 0.0382], "av_f5": [8, 0.2182, -0.0133, 0.0045, 0.0397, 0.0444], "av_f6": [8, 0.2182, -0.0124, 0.003, 0.0388, 0.0399], "av_f7": [8, 0.2182, -0.0107, 0.0035, 0.0416, 0.0426], "hum_m": [8, 0.2215, -0.0066, 0.0078, 0.033, 0.0392], "hum_f": [8, 0.2272, -0.0018, 0.0085, 0.0266, 0.039]}
 const SHADER := "
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert, specular_schlick_ggx;
@@ -55,6 +60,7 @@ static var av_mats: Dictionary = {}
 static var skins: Dictionary = {}
 static var meshes: Dictionary = {}
 static var order: Array = []
+static var hands: Dictionary = {}
 static var bias: int = 0
 
 var look: Dictionary = {}
@@ -191,11 +197,82 @@ static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
 	a[Mesh.ARRAY_WEIGHTS] = b.slice(o, o + nv * 16).to_float32_array()
 	o += nv * 16
 	a[Mesh.ARRAY_INDEX] = b.slice(o, o + int(h["ni"]) * 4).to_int32_array()
+	if lv == 0:
+		a[Mesh.ARRAY_BONES] = _fingers(pk, key, a)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	m.custom_aabb = AABB(Vector3(-1.1, -0.3, -1.1), Vector3(2.2, 2.7, 2.2))
 	meshes[key] = m
 	return m
+
+
+# عظام الهيكل ويه مفاصل الأصابع
+static func bones_of(pk: String) -> Array:
+	var l: Array = M3d.head(pk)["bones"].duplicate()
+	var q: Array = FING_AT.get(pk, FING_AT[""])
+	for i in 2:
+		var s: float = 1.0 if i == 0 else -1.0
+		var hb: int = (ARM_L if i == 0 else ARM_R) + 2
+		var n: int = l.size()
+		l.append(["fing%d" % i, hb, q[0] * s, q[1], 0.0])
+		l.append(["tips%d" % i, n, (q[2] - q[0]) * s, q[3] - q[1], 0.0])
+		l.append(["thumb%d" % i, hb, q[4] * s, q[5], q[6]])
+	return l
+
+
+# نقسم نقاط الكف على الأصابع مرة وحدة لكل مجسم قريب
+static func _fingers(pk: String, key: String, a: Array) -> PackedInt32Array:
+	if hands.has(key):
+		return hands[key]
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bi: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var bw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var l: Array = M3d.head(pk)["bones"]
+	var q: Array = FING_AT.get(pk, FING_AT[""])
+	var man: bool = pk == "hum_m"
+	var fem: bool = pk == "hum_f"
+	for i in 2:
+		var s: float = 1.0 if i == 0 else -1.0
+		var hb: int = (ARM_L if i == 0 else ARM_R) + 2
+		var o := Vector3.ZERO
+		var k: int = hb
+		while k >= 0:
+			o += Vector3(l[k][2], l[k][3], l[k][4])
+			k = int(l[k][1])
+		var nb: int = FING + i * 3
+		for n in v.size():
+			var x: float = (v[n].x - o.x) * s
+			if x < 0.035:
+				continue
+			var w: float = 0.0
+			for j in range(n * 4, n * 4 + 4):
+				if bi[j] == hb:
+					w += bw[j]
+			if w <= 0.5:
+				continue
+			var y: float = v[n].y - o.y
+			var th: bool = false
+			var tip: bool = false
+			if man:
+				th = y < -0.047 and x < 0.108
+				tip = y < -0.036
+			elif fem:
+				th = y < -0.040 and x < 0.088
+				tip = y < -0.030
+			else:
+				th = v[n].z - o.z > 0.0385 and x > 0.045 and x < 0.118
+				tip = x > 0.138
+			var to: int = -1
+			if th:
+				to = nb + 2
+			elif x > float(q[0]):
+				to = nb + 1 if tip else nb
+			if to >= 0:
+				for j in range(n * 4, n * 4 + 4):
+					if bi[j] == hb:
+						bi[j] = to
+	hands[key] = bi
+	return bi
 
 
 static func mesh_of(l: Dictionary, lv: int) -> ArrayMesh:
@@ -212,6 +289,8 @@ static func mesh_of(l: Dictionary, lv: int) -> ArrayMesh:
 		if r == null or int(r["ni"]) == 0:
 			continue
 		var b: Array = M3d.arrays(pk, r, true)
+		if lv == 0 and str(p).begins_with("s_"):
+			b[Mesh.ARRAY_BONES] = _fingers(pk, pk + str(p), b)
 		if a.is_empty():
 			a = b
 			continue
@@ -282,7 +361,7 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 	var pk: String = pack_of(l)
 	av = pk if pk.begins_with("av_") else ""
 	style = randi()
-	var bones: Array = M3d.head(pk)["bones"]
+	var bones: Array = bones_of(pk)
 	sk = Skeleton3D.new()
 	sk.name = "Sk"
 	add_child(sk)
@@ -333,6 +412,9 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 		# إيدين بحجم طبيعي
 		sk.set_bone_pose_scale(ARM_L + 2, Vector3.ONE * 0.86)
 		sk.set_bone_pose_scale(ARM_R + 2, Vector3.ONE * 0.86)
+		hs = 0.86
+	if bool(l.get("watch", false)):
+		_watch()
 	ap = AnimationPlayer.new()
 	ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	add_child(ap)
@@ -344,6 +426,102 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 	tm = randf() * 9.0
 	_play("idle_" + g, 0.0)
 	ap.seek(randf() * 2.0, true)
+
+
+# حجم الكف
+var hs: float = 1.0
+# طيّة الأصابع هسه والمطلوبة: [الأصل، النص، الإبهام] لكل إيد
+var fg: Array = [Vector3.ZERO, Vector3.ZERO]
+var fg_to: Array = [Vector3.ZERO, Vector3.ZERO]
+var fg_on: bool = false
+var wat: BoneAttachment3D = null
+static var wat_m: Dictionary = {}
+
+
+func _grip(a: int, c1: float, c2: float, th: float) -> void:
+	# صوابع الشخصيات الجاهزة ممدودة أكثر، فنطويها أكثر
+	fg_to[0 if a == ARM_L else 1] = Vector3(c1, c2, th) + (Vector3(0.42, 0.40, 0.10) if av != "" else Vector3.ZERO)
+
+
+func _curl(dt: float) -> void:
+	var on: bool = false
+	for i in 2:
+		fg[i] = fg[i].lerp(fg_to[i], minf(1.0, dt * 9.0))
+		if fg[i].length_squared() < 0.0004 and fg_to[i] == Vector3.ZERO:
+			fg[i] = Vector3.ZERO
+		else:
+			on = true
+		fg_to[i] = Vector3.ZERO
+	if not on and not fg_on:
+		return
+	fg_on = on
+	for i in 2:
+		var s: float = -1.0 if i == 0 else 1.0
+		var c: Vector3 = fg[i]
+		for k in 3:
+			sk.set_bone_pose_rotation(FING + i * 3 + k, Quaternion(Vector3.BACK, c[k] * s))
+
+
+# ساعة بالإيد اليسار: سير ووجه، حجمها على گد الرسغ
+func _watch() -> void:
+	if wat != null:
+		return
+	var pk: String = av if av != "" else "hum_" + g
+	var t: Array = WRIST[pk]
+	# الكم الطويل يغطي الرسغ، فالساعة تنلبس بعد حافة الكم
+	if av == "" and str(look.get("top", "tee")) != "tee":
+		pk += "_s"
+		t = [ARM_L + 2, 0.020, -0.012, 0.004, 0.030, 0.039]
+	wat = BoneAttachment3D.new()
+	wat.bone_name = sk.get_bone_name(int(t[0]))
+	sk.add_child(wat)
+	if not wat_m.has(pk):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var x0: float = t[1]
+		var top: float = float(t[2]) + float(t[4])
+		var tri := func(a: Vector3, b: Vector3, c: Vector3, k: Color) -> void:
+			var n: Vector3 = (b - a).cross(c - a).normalized()
+			for p in [a, b, c]:
+				st.set_color(k)
+				st.set_normal(n)
+				st.add_vertex(p)
+		var dark := Color(0.035, 0.035, 0.04)
+		var steel := Color(0.62, 0.65, 0.70)
+		var face := Color(0.93, 0.93, 0.89)
+		for i in 18:
+			var a0: float = TAU * i / 18.0
+			var a1: float = TAU * (i + 1) / 18.0
+			var p0 := Vector3(x0 - 0.010, float(t[2]) + float(t[4]) * cos(a0), float(t[3]) + float(t[5]) * sin(a0))
+			var p1 := Vector3(x0 - 0.010, float(t[2]) + float(t[4]) * cos(a1), float(t[3]) + float(t[5]) * sin(a1))
+			var wd := Vector3(0.020, 0, 0)
+			tri.call(p0, p0 + wd, p1 + wd, dark)
+			tri.call(p0, p1 + wd, p1, dark)
+			var d0 := Vector3(cos(a0), 0, sin(a0))
+			var d1 := Vector3(cos(a1), 0, sin(a1))
+			var o := Vector3(x0, top, float(t[3]))
+			var up := Vector3(0, 0.0065, 0)
+			tri.call(o + up, o + d1 * 0.021 + up, o + d0 * 0.021 + up, steel)
+			tri.call(o + d0 * 0.021 - up, o + d0 * 0.021 + up, o + d1 * 0.021 + up, steel)
+			tri.call(o + d0 * 0.021 - up, o + d1 * 0.021 + up, o + d1 * 0.021 - up, steel)
+			tri.call(o + up * 1.1, o + d1 * 0.0172 + up * 1.1, o + d0 * 0.0172 + up * 1.1, face)
+		# عقربين
+		var c0 := Vector3(x0, top + 0.0076, float(t[3]))
+		for e in [[Vector3(-0.004, 0, 0.0125), 0.0011], [Vector3(-0.008, 0, -0.005), 0.0015]]:
+			var dr: Vector3 = e[0]
+			var sd: Vector3 = dr.cross(Vector3.UP).normalized() * float(e[1])
+			tri.call(c0 - sd, c0 + dr, c0 + sd, dark)
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.35
+		st.set_material(m)
+		wat_m[pk] = st.commit()
+	var n := MeshInstance3D.new()
+	n.mesh = wat_m[pk]
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.visibility_range_end = 16.0
+	wat.add_child(n)
 
 
 # ضعيف، رياضي، أو عريض: نوسّع الجذع ونرجّع الرقبة والچتف لحجمهم
@@ -497,6 +675,7 @@ func step(dt: float) -> void:
 	_cig()
 	_phone()
 	_hands(dt)
+	_curl(dt)
 	_jump(dt)
 	_fall(dt)
 	_pack()
@@ -712,27 +891,26 @@ func _phone() -> void:
 		return
 	if mob == null:
 		mob = MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.072, 0.15, 0.012)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color("1b2126")
-		m.emission_enabled = dance == 6
-		m.emission = Color("6fb7d8")
-		m.emission_energy_multiplier = 0.35
-		b.material = m
-		mob.mesh = b
-		mob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for k in 2:
+			var b := BoxMesh.new()
+			b.size = Vector3(0.072, 0.15, 0.011) if k == 0 else Vector3(0.065, 0.138, 0.001)
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color("14181c") if k == 0 else Color("7cc4e8")
+			m.roughness = 0.35
+			if k == 1:
+				m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			b.material = m
+			var n: MeshInstance3D = mob
+			if k == 1:
+				n = MeshInstance3D.new()
+				n.position.z = 0.006
+				mob.add_child(n)
+			n.mesh = b
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mob)
+	# الموبايل ثابت بالكف نفسه، وين ما تروح الإيد يروح وياها
 	var hb: Transform3D = sk.get_bone_global_pose(ARM_R + 2)
-	var out: Vector3 = (hb.basis * Vector3(-1, 0, 0)).normalized()
-	if dance == 6:
-		# الموبايل بالكف نفسه: ظهره على الصوابع وشاشته على العيون
-		var f: Vector3 = (hb.basis * Vector3(-1, 0, 0)).normalized()
-		var n: Vector3 = (hb.basis * Vector3(0, -1, 0)).normalized()
-		mob.transform = Transform3D(Basis(f.cross(n), f, n), sk.position + hb.origin + f * 0.10 + n * 0.028)
-	else:
-		mob.position = sk.position + hb.origin + out * 0.08 + Vector3(0.0, 0.03, 0.0)
-		mob.rotation = Vector3(0.1, PI / 2.0, 0.25)
+	mob.transform = Transform3D(hb.basis.orthonormalized(), hb.origin + sk.position) * mob_in
 
 
 # الجنطة على الظهر
@@ -762,6 +940,7 @@ func _pack() -> void:
 
 var bp: MeshInstance3D = null
 var mob: MeshInstance3D = null
+var mob_in := Transform3D()
 # وزن الإيد بحركة الوگوف
 var pw: float = 0.0
 var cig: Node3D = null
@@ -885,12 +1064,12 @@ func _dance_pose(w: float) -> void:
 
 
 const IDLE := 6
-# مكان الموبايل من الشخص: گدام الوجه وجوّه مستوى العين
-const PHONE := Vector3(-0.01, 1.385, 0.37)
-# طول الموبايل، ووجهه للعيون، واتجاه صابع الإيد الثانية
-const PH_UP := Vector3(0, 0.70, 0.714)
-const PH_EYE := Vector3(0, 0.714, -0.70)
-const PH_TAP := Vector3(-0.60, 0.46, 0.655)
+# الموبايل گدام الوجه: مكانه، اتجاه طوله، ووجهه للعيون
+const PHONE := Vector3(-0.015, 1.33, 0.31)
+const PH_UP := Vector3(0, 0.80, 0.60)
+const PH_EYE := Vector3(0, 0.60, -0.80)
+const PH_HOLD := Vector3(0.978, 0.204, -0.051)
+const PH_TAP := Vector3(-0.72, 0.50, 0.48)
 
 
 # حركات الوگوف: 6 موبايل، 7 ساعة، 8 إيد بالخصر، 9 تكتيف، 10 تمطّي، 11 ترتيب الشعر والهدوم، 12 مكالمة، 13 يباوع يمين ويسار
@@ -920,43 +1099,55 @@ func _idle_pose(w: float) -> void:
 	var t: float = beat
 	match dance:
 		6:
-			# يتصفح: يمرر إصبعه وراسه نازل
-			# الموبايل گدام الوجه، والراس منحني عليه
+			# يتصفح: الموبايل ممسوك بالصوابع، والإيد الثانية تمرر على الشاشة وما تدخل بيها
 			wr = 1.0
 			wl = smoothstep(0.2, 0.7, fposmod(t, 5.0)) * (1.0 - smoothstep(3.6, 4.3, fposmod(t, 5.0)))
-			r = PHONE - PH_UP * 0.10 - PH_EYE * 0.028
-			tap = PHONE + PH_EYE * 0.022 + PH_UP * (0.022 * sin(t * 4.2) - 0.012)
-			l = tap - PH_TAP * 0.158
-			pr = Vector3(-0.35, -0.9, -0.15)
-			pl = Vector3(0.35, -0.9, -0.15)
+			r = PHONE - PH_HOLD * 0.092 * hs / s - PH_EYE * 0.040 * hs / s + PH_UP * 0.012
+			tap = PHONE + PH_EYE * 0.022 + PH_UP * (0.022 * sin(t * 4.2) - 0.024)
+			l = tap - PH_TAP.normalized() * 0.158 * hs / s
+			pr = Vector3(-0.35, -0.9, -0.10)
+			pl = Vector3(0.45, -0.9, -0.10)
 			bend = 0.05
-			nod = 0.50 + 0.02 * sin(t * 0.8)
+			nod = 0.42 + 0.02 * sin(t * 0.8)
+			_grip(ARM_R, 0.05, 1.05, 1.15 if av == "" else 0.7)
+			_grip(ARM_L, -0.25, -0.25, -0.2)
 		7:
+			# يرفع إيد الساعة بس ويباوع عليها
 			var c: float = fposmod(t, 6.0)
 			wl = smoothstep(0.1, 0.8, c) * (1.0 - smoothstep(2.9, 3.7, c))
-			wr = smoothstep(0.5, 1.1, c) * (1.0 - smoothstep(2.4, 3.0, c))
-			l = Vector3(-0.03, 1.25, 0.30)
-			r = Vector3(0.02, 1.19, 0.33)
-			pl = Vector3(0.9, -0.25, 0.05)
-			nod = 0.36 * wl
+			l = Vector3(0.045, 1.20, 0.335)
+			pl = Vector3(0.75, -0.75, -0.25)
+			bend = 0.03 * wl
+			nod = 0.34 * wl
 			turn_h = 0.12 * wl + 0.3 * sin((c - 3.7) * 1.5) * smoothstep(3.7, 4.1, c) * (1.0 - smoothstep(5.4, 6.0, c))
+			_watch()
+			if wl > 0.3:
+				_grip(ARM_L, 0.35, 0.45, -0.25)
 		8:
+			# الكف على الخصر من برّه، الصوابع لگدام
 			wr = 1.0
 			wl = smoothstep(3.0, 3.8, fposmod(t, 9.0)) * (1.0 - smoothstep(8.0, 8.8, fposmod(t, 9.0)))
-			r = Vector3(-0.185, 1.035, 0.07)
-			l = Vector3(0.185, 1.035, 0.07)
-			pr = Vector3(-1.2, 0.0, -0.7)
-			pl = Vector3(1.2, 0.0, -0.7)
+			r = Vector3(-0.232, 1.075, -0.015)
+			l = Vector3(0.232, 1.075, -0.015)
+			pr = Vector3(-1.2, 0.05, -0.55)
+			pl = Vector3(1.2, 0.05, -0.55)
 			turn_h = 0.22 * sin(t * 0.55)
+			_grip(ARM_R, 0.10, -0.10, -0.35)
+			if wl > 0.3:
+				_grip(ARM_L, 0.10, -0.10, -0.35)
 		9:
+			# ساعد فوگ ساعد، وكل كف على الإيد الثانية
 			wl = 1.0
 			wr = 1.0
-			l = Vector3(-0.135, 1.24 + 0.006 * sin(t * 1.6), 0.215)
-			r = Vector3(0.135, 1.19 + 0.006 * sin(t * 1.6), 0.255)
-			pl = Vector3(0.8, -0.5, 0.25)
-			pr = Vector3(-0.8, -0.5, 0.25)
+			var fw: float = 0.012 if g == "f" else 0.0
+			l = Vector3(-0.075, 1.235 + 0.004 * sin(t * 1.6), 0.245 + fw)
+			r = Vector3(0.075, 1.165 + 0.004 * sin(t * 1.6), 0.200 + fw)
+			pl = Vector3(0.8, -0.55, -0.05)
+			pr = Vector3(-0.8, -0.55, -0.05)
 			turn_h = 0.2 * sin(t * 0.5)
 			nod = 0.05
+			_grip(ARM_L, 0.45, 0.25, 0.15)
+			_grip(ARM_R, 0.25, 0.20, 0.10)
 		10:
 			var c: float = fposmod(t, 7.0)
 			var u: float = smoothstep(0.2, 1.6, c) * (1.0 - smoothstep(3.6, 4.8, c))
@@ -980,8 +1171,8 @@ func _idle_pose(w: float) -> void:
 			nod = 0.10 * (1.0 - dn) + 0.34 * wl
 		12:
 			wr = 1.0
-			r = Vector3(-0.105, 1.575, 0.045)
-			pr = Vector3(-0.7, -0.7, 0.25)
+			pr = Vector3(-1.3, -2.0, 1.9)
+			_grip(ARM_R, 0.18, 0.55, 0.25)
 			wl = smoothstep(2.0, 2.6, fposmod(t, 6.0)) * (1.0 - smoothstep(4.6, 5.3, fposmod(t, 6.0)))
 			l = Vector3(0.22 + 0.05 * sin(t * 3.0), 1.16 + 0.05 * sin(t * 2.3), 0.32)
 			tilt = -0.10
@@ -994,14 +1185,44 @@ func _idle_pose(w: float) -> void:
 	now_p = {}
 	_twist(SPINE, Quaternion(Vector3.RIGHT, bend) * Quaternion(Vector3.UP, turn_h * 0.25) * Quaternion(Vector3.BACK, tilt), w)
 	_twist(HEAD, Quaternion(Vector3.UP, turn_h * 0.8) * Quaternion(Vector3.RIGHT, nod) * Quaternion(Vector3.BACK, tilt * 0.8), w)
+	var up: Vector3 = PH_UP
+	var eye: Vector3 = PH_EYE
+	var at: Vector3 = PHONE * s
+	var hf: Vector3 = PH_HOLD
+	if dance == 12:
+		# على الأذن: مايل من الأذن للحلگ، ويتبع حركة الراس
+		var hd: Transform3D = sk.get_bone_global_pose(HEAD)
+		var bs: Basis = hd.basis.orthonormalized()
+		at = sk.position + hd.origin + bs * (Vector3(-0.108, 0.045, 0.04) if g == "f" else Vector3(-0.098, 0.045, 0.035))
+		up = (bs * Vector3(-0.10, 0.88, -0.46)).normalized()
+		eye = bs * Vector3(1.0, 0.10, 0.16)
+		eye = (eye - up * eye.dot(up)).normalized()
+		hf = bs * Vector3(-0.05, 0.80, 0.62)
+		hf = (hf - eye * hf.dot(eye)).normalized()
+		r = (at - hf * 0.082 * hs - eye * 0.040 * hs) / s
 	if wl > 0.01:
 		_ik(ARM_L, l * s, l * s + pl, wl * w, false)
 	if wr > 0.01:
 		_ik(ARM_R, r * s, r * s + pr, wr * w, false)
-	if dance == 6:
-		_palm(ARM_R, PH_UP, PH_EYE, w)
-		if wl > 0.01:
-			_palm(ARM_L, PH_TAP, -PH_EYE, wl * w)
+	match dance:
+		6, 12:
+			_palm(ARM_R, hf, eye, w)
+			# مكان الموبايل بالنسبة للكف
+			var hy: Vector3 = -(eye - hf * eye.dot(hf)).normalized()
+			var hm := Basis(-hf, hy, (-hf).cross(hy)).transposed()
+			mob_in = Transform3D(hm * Basis(up.cross(eye), up, eye), hm * (at - r * s))
+			if dance == 6 and wl > 0.01:
+				_palm(ARM_L, PH_TAP, -PH_EYE, wl * w)
+		7:
+			if wl > 0.01:
+				_palm(ARM_L, Vector3(-0.88, 0.16, 0.10), Vector3(-0.1, -0.72, 0.62), wl * w)
+		8:
+			_palm(ARM_R, Vector3(0.30, -0.42, 0.86), Vector3(1, -0.05, -0.25), w)
+			if wl > 0.01:
+				_palm(ARM_L, Vector3(-0.30, -0.42, 0.86), Vector3(-1, -0.05, -0.25), wl * w)
+		9:
+			_palm(ARM_L, Vector3(-0.88, 0.34, -0.34), Vector3(-0.30, 0.05, -0.95), w)
+			_palm(ARM_R, Vector3(0.90, 0.10, -0.42), Vector3(0.30, 0.10, -0.95), w)
 
 
 # من الوگفة للكعدة: رجل تدخل، الجسم ينزل وينحني، وبعدها الرجل الثانية
@@ -1176,6 +1397,8 @@ func _hands(dt: float) -> void:
 			ht[1] = Vector3(-0.06, 1.06, 0.30) * s
 	if want == "drive" or want == "ride" or (want == "sit" and not pegs.is_empty()):
 		if not grips.is_empty():
+			_grip(ARM_L, 0.30, 0.45, 0.25)
+			_grip(ARM_R, 0.30, 0.45, 0.25)
 			a = [true, true]
 			ht[0] = grips[0]
 			ht[1] = grips[1]

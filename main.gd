@@ -179,6 +179,16 @@ var made: bool = false
 var joy_float: bool = false
 var joy_size: float = 1.0
 var radio_on: bool = false
+var radio_st: int = 0
+# المحرك: طفاه اللاعب؟ وشكد باقي حتى يهدأ بعد التشغيل
+var eng_off: bool = false
+var eng_t: float = 0.0
+var skid_cd: float = 0.0
+var boom_t: float = 8.0
+# اللايت: 0 وحده حسب الليل، 1 مشغول، 2 مطفي
+var light_on: int = 0
+# دخل من القائمة: الرجوع يرجعه للقائمة
+var menu_sub: bool = false
 var radio_auto: bool = false
 var chat_off: bool = false
 var names_on: bool = true
@@ -277,6 +287,8 @@ var arrows: MultiMesh
 var traffic: Array = []
 var peds: Array = []
 var map_tex: ImageTexture
+# رموز اخفاها اللاعب من الخريطة
+var map_hide: Array = []
 var near_place: Dictionary = {}
 var cur_far: float = 400.0
 var cur_tint: Color = Color.WHITE
@@ -300,9 +312,6 @@ var knob: Panel
 var b_gas: IconPad
 var b_brake: IconPad
 var b_horn: IconPad
-var b_radio: IconPad
-var b_up: IconPad
-var b_down: IconPad
 var profile: Profile
 var sounds: Sounds
 var menus: Menus
@@ -348,6 +357,11 @@ var me_v: float = 0.0
 var me_lean: float = 0.0
 var run_on: bool = false
 var me_steps: int = 0
+var hopping: bool = false
+# ارتفاعي فوگ الگاع لما أصعد على سيارة، وسرعة النزول
+var me_y: float = 0.0
+var me_vy: float = 0.0
+var cam_y: float = 0.0
 var hotel: Hotel
 # كم يوم مضى بهذا العالم
 var days: int = 0
@@ -953,7 +967,7 @@ func _make_ui() -> void:
 	layer.add_child(ui)
 	var deep := Color("0f1418")
 	mini = MapView.new()
-	mini.size = Vector2(224, 190)
+	mini.size = Vector2(226, 148)
 	mini.clip_contents = true
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ui.add_child(bubbles)
@@ -1002,9 +1016,6 @@ func _make_ui() -> void:
 	b_side = _icon("side", Vector2(72, 72))
 	b_jump = _icon("jump", Vector2(72, 72))
 	b_horn = _icon("horn", Vector2(66, 66))
-	b_radio = _icon("radio", Vector2(62, 62))
-	b_up = _icon("louder", Vector2(62, 62))
-	b_down = _icon("quieter", Vector2(62, 62))
 	b_hand = _icon("hand", Vector2(124, 124))
 	b_chat = _icon("chat", Vector2(56, 56))
 	chat_lbl = _label(ui, "", 20, TXT)
@@ -1029,8 +1040,8 @@ func _make_ui() -> void:
 	for q in ["left", "right", "lift", "stand"]:
 		b_dir.append(_icon(q, Vector2(96, 96)))
 	b_copy = _ctx("copy", Color("8a3fb0"), 84.0, true)
-	hud = [mini, profile, b_menu, b_bag, b_bell, b_list, b_book, b_dots, b_cam, cash_box, chat_box, clock, info, nav_box, dial, stick, knob, b_gas, b_brake, b_side, b_jump, b_horn, b_radio, b_up, b_down, b_enter, b_place, b_hand, b_spray, b_chat, chat_lbl, task_lbl, b_tow, b_lock, b_wheel, b_copy] + b_dir
-	for q in [b_gas, b_brake, b_side, b_jump, b_horn, b_radio, b_up, b_down, b_enter, b_place, b_hand, b_spray, b_tow, b_lock, b_copy, b_dots] + b_dir:
+	hud = [mini, profile, b_menu, b_bag, b_bell, b_list, b_book, b_dots, b_cam, cash_box, chat_box, clock, info, nav_box, dial, stick, knob, b_gas, b_brake, b_side, b_jump, b_horn, b_enter, b_place, b_hand, b_spray, b_chat, chat_lbl, task_lbl, b_tow, b_lock, b_wheel, b_copy] + b_dir
+	for q in [b_gas, b_brake, b_side, b_jump, b_horn, b_enter, b_place, b_hand, b_spray, b_tow, b_lock, b_copy, b_dots] + b_dir:
 		q.round = true
 	_make_pads()
 	b_skip = _ctx("skip", Color("0b2f38"), 88.0, true)
@@ -1066,7 +1077,7 @@ func _layout() -> void:
 	info.position = Vector2(8, s.y - 32)
 	clock.position = Vector2(s.x - 170, 132)
 	cash_box.position = Vector2(s.x - 252, 82)
-	nav_box.position = Vector2(20, 266)
+	nav_box.position = Vector2(20, 226)
 	chat_box.position = Vector2(326, 16)
 	chat_lbl.position = Vector2(266, 78)
 	_stick_home()
@@ -1094,9 +1105,6 @@ func _make_pads() -> void:
 		"side": {"n": b_side, "t": "الهندبريك", "at": "br", "x": 354, "y": 236, "on": "car"},
 		"jump": {"n": b_jump, "t": "القفز", "at": "br", "x": 96, "y": 164, "on": "foot"},
 		"horn": {"n": b_horn, "t": "الهورن", "at": "bc", "x": 262, "y": 92, "on": "car"},
-		"radio": {"n": b_radio, "t": "الموسيقى", "at": "br", "x": 92, "y": 334, "on": "car"},
-		"louder": {"n": b_up, "t": "علّي الصوت", "at": "br", "x": 92, "y": 404, "on": "car"},
-		"quieter": {"n": b_down, "t": "نصّي الصوت", "at": "br", "x": 92, "y": 474, "on": "car"},
 		"chat": {"n": b_chat, "t": "الدردشة", "at": "tl", "x": 264, "y": 16, "on": "all"},
 		"menu": {"n": b_menu, "t": "القائمة", "at": "tr", "x": 78, "y": 14, "on": "all"},
 		"bag": {"n": b_bag, "t": "الجنطة", "at": "tr", "x": 146, "y": 14, "on": "all"},
@@ -1113,7 +1121,7 @@ func _make_pads() -> void:
 		"tow": {"n": b_tow, "t": "زر الحبل", "at": "br", "x": 186, "y": 460, "on": "all"},
 		"speed": {"n": dial, "t": "عدّاد السرعة", "at": "bc", "x": 150, "y": 92, "on": "car"},
 		"map": {"n": mini, "t": "الخريطة", "at": "tl", "x": 26, "y": 14, "on": "all"},
-		"me": {"n": profile, "t": "المستوى والدم", "at": "tl", "x": 8, "y": 190, "on": "all"},
+		"me": {"n": profile, "t": "المستوى والدم", "at": "tl", "x": 8, "y": 148, "on": "all"},
 	}
 	for k in pads:
 		pads[k]["z"] = pads[k]["n"].size
@@ -1480,6 +1488,7 @@ func close_now() -> void:
 		dialog.queue_free()
 		dialog = null
 	focus = {}
+	menu_sub = false
 	dlg_side = false
 	_toast_place()
 	if mode == "menu":
@@ -1509,13 +1518,15 @@ func _open(title: String, side: bool = false, closer: Callable = Callable(), foc
 	_knob()
 	menu_ui.visible = false
 	dlg_close = closer if closer.is_valid() else close_dialog
+	if menu_sub and (not closer.is_valid() or closer == close_now):
+		dlg_close = panels.menu
 	dlg_side = side
 	if side and focus.is_empty():
 		fc_pos = cam.position
 		fc_at = cam.position - cam.global_basis.z * 6.0
 		fc_yaw = 0.0
 	focus = foc if side else {}
-	if side and foc.is_empty():
+	if side and foc.is_empty() and mode == "menu":
 		focus = {"t": "me", "d": 4.0, "h": 1.7, "yaw": 0.3, "look": 1.1}
 	if side and str(focus.get("t")) == "me" and in_car and mode == "play":
 		focus = {"t": "car", "d": 7.4, "h": 2.4, "yaw": 0.7, "look": 0.8}
@@ -1564,7 +1575,7 @@ func open_map() -> void:
 	var box: VBoxContainer = _open("الخريطة")
 	var row := HBoxContainer.new()
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 14)
+	row.add_theme_constant_override("separation", 12)
 	box.add_child(row)
 	var m: MapView = MapView.new()
 	m.full = true
@@ -1573,37 +1584,69 @@ func open_map() -> void:
 	m.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	m.clip_contents = true
 	row.add_child(m)
-	var sc := ScrollContainer.new()
-	sc.custom_minimum_size = Vector2(330, 0)
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	row.add_child(sc)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sc.add_child(list)
-	for p in city.places:
-		var d: float = pos2().distance_to(Vector2(p["x"], p["z"])) / 1000.0
-		var on: bool = nav.target.get("id", "") == p["id"]
-		var id: String = p["id"]
-		_button(list, "%s  %.1f كم" % [p["n"], d], Color("ffc93c") if on else Color.WHITE, func() -> void:
-			_go_place(id)
-			close_dialog()
-			toast("اتبع الأسهم الصفرة"))
-	_button(list, "اطلب تكسي", TEAL, rides.open)
-	_button(list, "إلغاء الوجهة", LINE, func() -> void:
-		nav.clear()
-		close_dialog())
-	_button(list, "رجّع السيارة للشارع" if in_car else "جيب سيارتي يمّي", LINE, _rescue)
+	var side := VBoxContainer.new()
+	side.custom_minimum_size = Vector2(296, 0)
+	side.add_theme_constant_override("separation", 6)
+	row.add_child(side)
+	_label(side, "مفتاح الرموز", 20, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var list: VBoxContainer = _scroll(side)
+	list.add_theme_constant_override("separation", 3)
+	for q in MapView.KEYS:
+		var g: String = q[0]
+		var r := HBoxContainer.new()
+		r.custom_minimum_size = Vector2(0, 44)
+		r.add_theme_constant_override("separation", 6)
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		list.add_child(r)
+		var ic: IconPad = IconPad.new()
+		ic.kind = q[1]
+		ic.bare = true
+		ic.fit = true
+		ic.col = Color(q[2])
+		ic.ink = Color("0c0f12")
+		ic.tone = Color("0c0f12")
+		ic.custom_minimum_size = Vector2(36, 36)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.add_child(ic)
+		var l: Label = _label(r, q[3], 17, TXT if not map_hide.has(g) else Color(SUB, 0.5))
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.clip_text = true
+		var eye: Button = _mini(r, "eyeoff" if map_hide.has(g) else "eye", "eye_" + g)
+		eye.pressed.connect(func() -> void:
+			if map_hide.has(g):
+				map_hide.erase(g)
+			else:
+				map_hide.append(g)
+			var ek: IconPad = eye.get_child(0)
+			ek.set_kind("eyeoff" if map_hide.has(g) else "eye")
+			l.add_theme_color_override("font_color", TXT if not map_hide.has(g) else Color(SUB, 0.5))
+			m.refresh())
+		var pin: Button = _mini(r, "pin", "pin_" + g)
+		pin.pressed.connect(func() -> void:
+			m.go_near(g))
+	_button(side, "اطلب تكسي", TEAL, rides.open).custom_minimum_size.y = 48
 
 
-func map_tap(w: Vector2) -> void:
-	for p in city.places:
-		if w.distance_to(Vector2(p["x"], p["z"])) < 75.0:
-			_go_place(p["id"])
-			open_map()
-			return
-	nav.set_point(w.x, w.y)
-	nav.update(pos2())
-	open_map()
+# زر صغير بأيقونة
+func _mini(parent: Node, ic: String, nm: String) -> Button:
+	var b: Button = _button(parent, "", Color("245563"), func() -> void:
+		pass)
+	b.name = nm
+	b.custom_minimum_size = Vector2(40, 40)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var k: IconPad = IconPad.new()
+	k.kind = ic
+	k.bare = true
+	k.fit = true
+	k.tone = Color("245563")
+	k.size = Vector2(28, 28)
+	k.position = Vector2(6, 6)
+	k.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(k)
+	return b
 
 
 func _go_place(id: String) -> void:
@@ -1892,7 +1935,6 @@ func _fresh() -> void:
 	panels.notes = []
 	panels.fresh_n = 0
 	radio_on = false
-	b_radio.lit = false
 	jobs.stat = {"taxi": 0, "food": 0, "sum": 0}
 	trade.stock = []
 	trade.lot = {}
@@ -2028,7 +2070,12 @@ func _input(event: InputEvent) -> void:
 	if dialog != null or mode == "menu":
 		# سحب على النص الفاضي يدوّر الكاميرا حول اللاعب أو السيارة
 		if event is InputEventScreenDrag and (dlg_side or dialog == null) and (dialog == null or event.position.x < ui.size.x * 0.5):
-			fc_yaw -= event.relative.x * 0.008
+			if mode == "play" and focus.is_empty():
+				yaw -= event.relative.x * 0.006 * sens.x
+				tilt = clampf(tilt + event.relative.y * 0.005 * sens.y, -0.75, 1.2)
+				yaw_hold = 1.2
+			else:
+				fc_yaw -= event.relative.x * 0.008
 		return
 	if scene.on:
 		if event is InputEventScreenTouch and event.pressed and _hit_ctl(b_skip, event.position):
@@ -2055,7 +2102,7 @@ func _input(event: InputEvent) -> void:
 			elif _hit_ctl(b_book, p):
 				panels.guide.call_deferred()
 			elif _hit_ctl(b_dots, p):
-				_open_ring.call_deferred()
+				_open_ring.call_deferred("")
 			elif _hit_ctl(b_cam, p):
 				_next_cam()
 			elif dial.hit(p) == 0:
@@ -2071,12 +2118,6 @@ func _input(event: InputEvent) -> void:
 			elif in_car and _hit_ctl(b_horn, p):
 				sounds.hit("horn")
 				net.horn()
-			elif _hit_ctl(b_radio, p):
-				music.open.call_deferred()
-			elif _hit_ctl(b_up, p):
-				music.louder(0.1)
-			elif _hit_ctl(b_down, p):
-				music.louder(-0.1)
 			elif _hit_ctl(b_chat, p) or _hit_ctl(chat_box, p):
 				open_chat.call_deferred()
 			elif _hit_ctl(b_spray, p):
@@ -2151,9 +2192,11 @@ func _input(event: InputEvent) -> void:
 			yaw_hold = 1.2
 
 
-func _open_ring() -> void:
-	if dialog != null or mode != "play":
+func _open_ring(kind: String = "") -> void:
+	if (dialog != null and kind == "") or mode != "play":
 		return
+	if dialog != null:
+		dialog.queue_free()
 	sounds.hit("click")
 	run_lock = false
 	var b := ColorRect.new()
@@ -2167,29 +2210,10 @@ func _open_ring() -> void:
 	focus = {}
 	var r := Ring.new()
 	r.game = self
+	r.mode = kind
 	r.size = ui.size
 	b.add_child(r)
-	for q in [["face", "أصحابي", -1.0], ["smile", "الحركات", 1.0]]:
-		var k: IconPad = IconPad.new()
-		k.kind = q[0]
-		k.bare = true
-		k.size = Vector2(88, 88)
-		k.position = ui.size / 2.0 + Vector2(134.0 * q[2] - 44.0, -58.0)
-		k.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		r.add_child(k)
-		var l: Label = _label(r, q[1], 21, Color.WHITE)
-		l.size = Vector2(140, 30)
-		l.position = ui.size / 2.0 + Vector2(134.0 * q[2] - 70.0, 30.0)
-	var x: IconPad = IconPad.new()
-	x.kind = "cross"
-	x.bare = true
-	x.size = Vector2(54, 54)
-	x.position = ui.size / 2.0 - Vector2(27, 40)
-	x.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	r.add_child(x)
-	var cl: Label = _label(r, "إغلاق", 19, Color.WHITE)
-	cl.size = Vector2(100, 28)
-	cl.position = ui.size / 2.0 + Vector2(-50, 16)
+	r.setup()
 	_hud()
 
 
@@ -2211,8 +2235,40 @@ func _use_tools() -> void:
 		toast("ما عندك عدة تصليح. تنباع عند الفيتر حمودي بلايس")
 
 
+# مفتاح السيارة: يشغّل المحرك أو يطفيه
+func engine(on: bool) -> void:
+	var k: String = my_car()["k"]
+	if k == "bike":
+		return
+	if on:
+		if my_car()["f"] <= 0.0:
+			toast("ماكو بانزين، المحرك ما يشتغل")
+			return
+		eng_off = false
+		eng_t = 1.3
+		sounds.hit("start2" if k in ["super", "race", "gt", "roadster", "tour", "chopper"] else "start1", 0.82 if float(Cars.DATA[k]["l"]) > 3.0 else (1.15 if Cars.TWO.has(k) else 1.0))
+	else:
+		eng_off = true
+		sounds.hit("stop")
+
+
+func engine_on() -> bool:
+	return not eng_off and my_car()["f"] > 0.0 and my_car()["k"] != "bike"
+
+
+func lamp() -> float:
+	return 0.0 if light_on == 2 else (maxf(dark, 0.9) if light_on == 1 else dark)
+
+
+func toggle_light() -> void:
+	light_on = 2 if lamp() > 0.3 else 1
+	sounds.hit("switch")
+	toast("اللايت مشغول" if light_on == 1 else "اللايت مطفي")
+	_sky_update(0.0)
+
+
 func _can_hop() -> bool:
-	return not in_car and ent.is_empty() and buddy.st == "" and not rides.on_boat() and wash.hold == "" and me_path.is_empty() and not hotel.sleeping and not hotel.busy and not life.busy() and (me_pose == "" or me_pose.begins_with("d")) and me_node.hop_t < 0.0
+	return not in_car and absf(me_vy) < 0.1 and ent.is_empty() and buddy.st == "" and not rides.on_boat() and wash.hold == "" and me_path.is_empty() and not hotel.sleeping and not hotel.busy and not life.busy() and (me_pose == "" or me_pose.begins_with("d")) and me_node.hop_t < 0.0
 
 
 # يركض: قفزة لگدام. واگف: بمكانه وإيديه فوگ
@@ -2224,7 +2280,8 @@ func _hop() -> void:
 	idle_show = 0.0
 	me_act_t = 0.0
 	me_node.hop(me_v > 2.6)
-	sounds.hit("click", 0.5)
+	sounds.hit("jump")
+	hopping = true
 
 
 func _stick_zone(p: Vector2) -> bool:
@@ -2616,6 +2673,9 @@ func _step_sound() -> void:
 	if me_node.steps == me_steps:
 		return
 	me_steps = me_node.steps
+	# بالهوا ماكو خطوات
+	if me_node.hop_t >= 0.0 or hopping:
+		return
 	var kind: String = "road"
 	if shops.inside or hotel.in_room():
 		kind = "tile"
@@ -2895,6 +2955,25 @@ func _hit(x: float, z: float, r: float, who: int = 0) -> Vector3:
 						pz = q.position.y - r
 					else:
 						pz = e.y + r
+	if who > 0:
+		# جذوع الشجر والنخل وأعمدة الضوا: دوائر صغيرة محفوظة بمربعات 10 متر
+		var gx: int = floori(px / 10.0)
+		var gz: int = floori(pz / 10.0)
+		for a in range(gx - 1, gx + 2):
+			for b in range(gz - 1, gz + 2):
+				var lp: Variant = city.poles.get(a * 10000 + b)
+				if lp == null:
+					continue
+				for q in lp:
+					var dx: float = px - q.x
+					var dz: float = pz - q.y
+					var rr: float = r + q.z
+					var d2: float = dx * dx + dz * dz
+					if d2 < rr * rr:
+						var l: float = maxf(sqrt(d2), 0.001)
+						px = q.x + dx / l * rr
+						pz = q.y + dz / l * rr
+						h = 1.0
 	if px > City.WX + 200.0:
 		return Vector3(px - x, pz - z, h)
 	if px < -10.0 or px > City.WX + 10.0 or pz < -10.0 or pz > City.WZ + 10.0:
@@ -2960,6 +3039,7 @@ func _process(delta: float) -> void:
 			Cars.pose(me_node, me_act if me_act_t > 0.0 else (me_pose if me_pose != "" else "idle"), tm)
 		if not scene.on:
 			_push_people()
+		_height(dt)
 		# سيارتي مسحوبة وأنا برّاها: الحبل يسحبها وحدها
 		if buddy.towed() and not (in_car and dialog == null and ent.is_empty()):
 			_drive(dt)
@@ -3090,24 +3170,47 @@ func _period() -> String:
 
 func _sound(_dt: float) -> void:
 	var on: bool = dialog == null and mode == "play"
-	var gas: bool = gas_id >= 0
+	var gas: bool = gas_id >= 0 and not eng_off
 	var k: String = my_car()["k"]
-	var fr: float = clampf(absf(v if in_car else buddy.speed()) * 3.6 / float(Cars.DATA[k]["mx"]), 0.0, 1.0)
+	eng_t = maxf(0.0, eng_t - _dt)
+	var sp: float = absf(v if in_car else buddy.speed())
+	var fr: float = clampf(sp * 3.6 / float(Cars.DATA[k]["mx"]), 0.0, 1.0)
 	var gs: Array = [0.0, 0.13, 0.27, 0.44, 0.64, 1.01]
 	var gi: int = 0
 	while gi < 4 and fr >= gs[gi + 1]:
 		gi += 1
-	var rev: float = 0.55 + 0.75 * (fr - gs[gi]) / (gs[gi + 1] - gs[gi]) + gi * 0.07 if absf(v if in_car else buddy.speed()) > 0.6 else 0.45
+	var rev: float = 0.55 + 0.75 * (fr - gs[gi]) / (gs[gi + 1] - gs[gi]) + gi * 0.07 if sp > 0.6 else 0.45
 	rpm = lerpf(rpm, rev, minf(1.0, _dt * 7.0))
 	if buddy.st == "sit" and buddy.live():
 		k = buddy.kind()
-	sounds.level("engine", (0.6 if gas else 0.32) if ((in_car and my_car()["f"] > 0.0 or buddy.st == "sit") and on and k != "bike") else (0.34 if rides.bst == "go" and on else 0.0), (1.2 if rides.on_boat() else 1.35 if Cars.TWO.has(k) else (0.62 if Cars.DATA[k]["l"] > 3.0 else 0.85)) * (0.55 + rpm))
+	var run: bool = ((in_car and engine_on() and eng_t <= 0.0) or buddy.st == "sit") and on and k != "bike"
+	var big: bool = float(Cars.DATA[k]["l"]) > 3.0
+	var two: bool = Cars.TWO.has(k)
+	# الواگف صوت مسجل، وكل ما يسرع يدخل عليه صوت الدورات
+	var move: float = 1.0 if two else clampf((sp - 0.4) / 6.0, 0.35 if gas else 0.0, 1.0)
+	sounds.level("engine", (0.55 if gas else 0.3) * move if run else (0.34 if rides.bst == "go" and on else 0.0), (1.2 if rides.on_boat() else 1.35 if two else (0.62 if big else 0.85)) * (0.55 + rpm))
+	sounds.level("idle", (0.6 - 0.35 * move) if run and not two and not big else 0.0, 0.82 + rpm * 0.55)
+	sounds.level("truck", (0.62 - 0.3 * move) if run and big else 0.0, 0.8 + rpm * 0.4)
 	sounds.level("radio", 0.8 * music.from_car() if (radio_on and not music.on and mode == "play") else 0.0)
+	sounds.level("menu", 0.55 if mode == "menu" and not maker.on() else 0.0)
 	sounds.level("spray", 0.75 if (wash.spraying and wash.hold == "water") else 0.0)
 	sounds.level("foam", 0.8 if (wash.spraying and wash.hold == "foam") else 0.0)
-	sounds.level("rain", (0.4 if in_car or shops.inside else 0.75) * rain_a)
+	var closed: float = 0.4 if in_car or shops.inside else 1.0
+	sounds.level("rain", 0.75 * closed * rain_a)
 	var night: bool = hour > 20.0 or hour < 6.0
-	sounds.level("city", (0.12 if night else 0.3) * (0.5 if in_car else 1.0))
+	var out: float = 1.0 if mode == "play" else 0.0
+	sounds.level("city", (0.12 if night else 0.3) * (0.5 if in_car or shops.inside else 1.0) * out)
+	sounds.level("night", (0.42 if night else 0.0) * closed * (1.0 - rain_a) * out)
+	# النهر ينسمع كل ما تقرب من ضفته
+	var x: float = pos2().x
+	var rd: float = maxf(0.0, maxf(City.RX0 - x, x - City.RX1))
+	sounds.level("river", clampf(1.0 - rd / 40.0, 0.0, 1.0) * 0.5 * closed * out)
+	# رعد ويه المطر، كل مرة صوت
+	if rain_a > 0.6 and mode == "play":
+		boom_t -= _dt
+		if boom_t <= 0.0:
+			boom_t = randf_range(14.0, 34.0)
+			sounds.hit("thunder%d" % randi_range(1, 3), randf_range(0.9, 1.05))
 
 
 func _drive(dt: float) -> void:
@@ -3138,12 +3241,18 @@ func _drive(dt: float) -> void:
 	var ds: float = absf(v) * dt if not hung else 0.0
 	if c["k"] == "bike":
 		c["f"] = 1.0
-	else:
+	elif not eng_off:
 		c["f"] = maxf(0.0, c["f"] - ds / (90000.0 if Cars.TWO.has(c["k"]) else 75000.0))
 	c["d"] = maxf(0.0, c["d"] - ds / 14000.0)
 	c["e"] = maxf(0.05, c["e"] - ds / 400000.0)
-	var gas: bool = gas_id >= 0 and mine and not dead
-	var brake: bool = brake_id >= 0 and mine and (not dead or v > 0.0)
+	var off: bool = eng_off and c["k"] != "bike"
+	var gas: bool = gas_id >= 0 and mine and not dead and not off
+	var brake: bool = brake_id >= 0 and mine and (not (dead or off) or v > 0.0)
+	if off and gas_id >= 0 and mine:
+		slow_t -= dt
+		if slow_t <= 0.0:
+			slow_t = 5.0
+			toast("المحرك مطفي. شغّله من المفتاح بدائرة النقاط")
 	var pull: bool = side_id >= 0 and mine and not hung
 	var jx: float = joy.x if mine else 0.0
 	if buddy.held() or jobs.busy() or deal.held() or life.out > 0.0:
@@ -3170,7 +3279,7 @@ func _drive(dt: float) -> void:
 		v = move_toward(v, 0.0, (1.1 + v * v * 0.0011) * dt)
 	if brake:
 		v -= (15.5 * grip if v > 0.3 else 5.0) * dt
-	if dead and brake:
+	if (dead or off) and brake:
 		v = maxf(0.0, v)
 	if pull:
 		# الهندبريك يقفل التايرات الورانية: تبطي وتفلت بالدورة
@@ -3210,10 +3319,19 @@ func _drive(dt: float) -> void:
 	car_z += (fz * v - fx * slip) * dt
 	Cars.sway(car_node, (v - last_v) / maxf(dt, 0.001), v * yr, dt)
 	last_v = v
+	# صرير التاير: هندبريك أو دورة حادة أو بريك قوي
+	skid_cd -= dt
+	if skid_cd <= 0.0 and in_car and not two and absf(v) > 7.0:
+		if pull or absf(slip) > 3.2:
+			sounds.hit("skid1", randf_range(0.92, 1.06))
+			skid_cd = 0.85
+		elif brake and v > 13.0:
+			sounds.hit("skid2", randf_range(0.92, 1.06))
+			skid_cd = 1.6
 	var hl: float = d["l"]
 	var hw: float = d["w"]
-	var off: float = d.get("off", 0.0)
-	var spots: Array = [hl - hw + off, -hl + hw + off]
+	var co: float = d.get("off", 0.0)
+	var spots: Array = [hl - hw + co, -hl + hw + co]
 	if hl > 3.0:
 		spots.append(0.0)
 	for o in spots:
@@ -3237,7 +3355,7 @@ func _drive(dt: float) -> void:
 		if t["id"] < 0:
 			continue
 		var td: Dictionary = Cars.DATA[t["k"]]
-		if _car_touch(hl, hw, off, t["x"], t["z"], t["h"], td["l"], td["w"]):
+		if _car_touch(hl, hw, co, t["x"], t["z"], t["h"], td["l"], td["w"]):
 			if absf(v) > 4.0 and hit_cd < 0.0:
 				hit_cd = 0.6
 				c["b"] = maxf(0.05, c["b"] - absf(v) * 0.0025)
@@ -3247,7 +3365,7 @@ func _drive(dt: float) -> void:
 			v *= 0.45
 			crowd.car_hit(t["id"])
 	for b in net.car_boxes() + park.boxes():
-		if _car_touch(hl, hw, off, b[0], b[1], b[2], b[3], b[4]):
+		if _car_touch(hl, hw, co, b[0], b[1], b[2], b[3], b[4]):
 			if absf(v) > 4.0 and hit_cd < 0.0:
 				hit_cd = 0.6
 				c["b"] = maxf(0.05, c["b"] - absf(v) * 0.0025)
@@ -3352,6 +3470,9 @@ func _entering(dt: float) -> bool:
 			tick = 0.0
 			me_node.off_board()
 			ent["shut"] = 0.38
+			eng_off = false
+			eng_t = 9.0
+			light_on = 0
 			if radio_auto and not music.on and my_car()["k"] != "bike":
 				radio_on = true
 		if ent.has("shut"):
@@ -3359,8 +3480,11 @@ func _entering(dt: float) -> bool:
 			seat_k = 0.0
 			if ent["shut"] <= 0.0:
 				if not two:
-					sounds.hit("door")
+					_shut_sound()
 				ent = {}
+				eng_t = 0.0
+				if my_car()["f"] > 0.0:
+					engine(true)
 				_save()
 		return true
 	var o0: float = 0.1 if two else 0.45
@@ -3369,6 +3493,8 @@ func _entering(dt: float) -> bool:
 		door_k = 0.0 if two else 1.0
 		if t > o0:
 			in_car = false
+			if engine_on():
+				sounds.hit("stop")
 			me_x = ent["x"]
 			me_z = ent["z"]
 			me_h = car_h
@@ -3386,7 +3512,7 @@ func _entering(dt: float) -> bool:
 		if ent.has("snd"):
 			ent["snd"] = float(ent["snd"]) - dt
 			if ent["snd"] <= 0.0:
-				sounds.hit("door")
+				_shut_sound()
 				ent.erase("snd")
 	if t > (o1 + 0.05 if two else o1 + 0.75):
 		ent = {}
@@ -3395,6 +3521,10 @@ func _entering(dt: float) -> bool:
 		me_node.off_board()
 		_save()
 	return true
+
+
+func _shut_sound() -> void:
+	sounds.hit("door_truck" if float(Cars.DATA[my_car()["k"]]["l"]) > 3.0 else "door")
 
 
 func _walk(dt: float) -> void:
@@ -3447,16 +3577,97 @@ func _walk(dt: float) -> void:
 	var p: Vector3 = _hit(me_x, me_z, 0.4, 1)
 	me_x += p.x
 	me_z += p.y
-	var cd: Dictionary = Cars.DATA[my_car()["k"]]
-	_push_out(car_x, car_z, car_h, cd["l"], cd["w"])
+	for q in _cars_near():
+		if _on_top(q):
+			continue
+		if _push_out(q[0], q[1], q[2], q[3], q[4]) and q[5] != 0.0:
+			life.hurt(absf(q[5]), true, Vector2(sin(q[2]), cos(q[2])) * signf(q[5]))
+
+
+# كل سيارة يمي: مكانها، دورانها، نص طولها وعرضها، سرعتها، ونوعها
+func _cars_near() -> Array:
+	var out: Array = []
+	if not in_car:
+		var cd: Dictionary = Cars.DATA[my_car()["k"]]
+		out.append([car_x, car_z, car_h, cd["l"], cd["w"], 0.0, my_car()["k"]])
 	for t in traffic:
 		if t["id"] >= 0 and absf(t["x"] - me_x) < 6.0 and absf(t["z"] - me_z) < 6.0:
 			var td: Dictionary = Cars.DATA[t["k"]]
-			if _push_out(t["x"], t["z"], t["h"], td["l"], td["w"]):
-				life.hurt(absf(float(t["s"])), true, Vector2(sin(t["h"]), cos(t["h"])))
+			out.append([t["x"], t["z"], t["h"], td["l"], td["w"], float(t["s"]), t["k"]])
 	for b in net.car_boxes() + park.boxes():
-		if _push_out(b[0], b[1], b[2], b[3], b[4]) and b.size() > 5:
-			life.hurt(absf(float(b[5])), true, Vector2(sin(b[2]), cos(b[2])) * signf(float(b[5])))
+		if absf(b[0] - me_x) < 6.0 and absf(b[1] - me_z) < 6.0:
+			out.append([b[0], b[1], b[2], b[3], b[4], float(b[5]) if b.size() > 5 else 0.0, str(b[6]) if b.size() > 6 else ""])
+	return out
+
+
+# ارتفاع سطح السيارة تحت رجلي: البنيد، السقف، والصندوق. صفر إذا مو فوگها أو عالية هواي
+func _roof(q: Array) -> float:
+	var d: Dictionary = Cars.DATA.get(q[6], {})
+	var top: float = float(d.get("top", 0.0))
+	if top <= 0.0 or top > 1.95:
+		return 0.0
+	var dx: float = me_x - float(q[0])
+	var dz: float = me_z - float(q[1])
+	var a: float = dx * cos(q[2]) - dz * sin(q[2])
+	var b: float = dx * sin(q[2]) + dz * cos(q[2])
+	if absf(a) > float(q[4]) + 0.05 or absf(b) > float(q[3]) + 0.05:
+		return 0.0
+	if top < 1.0:
+		return top * 0.86
+	if b > float(q[3]) * 0.38:
+		return top * 0.66
+	if b < -float(q[3]) * 0.60:
+		return float(d["deck"][0]) if d.has("deck") else top * 0.7
+	return top
+
+
+# بالقفزة يوصل لفوگها، والي فوگ يبقى يمشي عليها وما تدفعه
+func _on_top(q: Array) -> bool:
+	var top: float = float(Cars.DATA.get(q[6], {}).get("top", 0.0))
+	if top <= 0.0 or top > 1.95:
+		return false
+	if me_y > 0.35:
+		return true
+	return me_node.hop_t > me_node.DIP * 0.6 and absf(float(q[5])) < 3.0
+
+
+# الارتفاع والنزول: يصعد على السيارة، وينزل بالجاذبية لما يطلع من حافتها
+func _height(dt: float) -> void:
+	if in_car or not ent.is_empty() and ent["st"] != "go" or buddy.st != "" or rides.on_boat() or scene.on:
+		me_y = 0.0
+		me_vy = 0.0
+		hopping = false
+		return
+	var base: float = 0.0
+	var on: Array = []
+	if (me_y > 0.0 or me_node.hop_t >= 0.0) and not life.busy():
+		for q in _cars_near():
+			var r: float = _roof(q)
+			if r > base and _on_top(q) and (me_node.hop_t >= 0.0 or r < me_y + 0.7):
+				base = r
+				on = q
+	if me_y < base:
+		me_y = move_toward(me_y, base, dt * 4.6)
+		me_vy = 0.0
+	elif me_y > base:
+		me_vy -= 9.8 * dt
+		me_y += me_vy * dt
+		if me_y <= base:
+			me_y = base
+			if me_vy < -1.2:
+				sounds.hit("land")
+			me_vy = 0.0
+	elif not on.is_empty() and absf(float(on[5])) > 0.1:
+		# السيارة تحركت وهو فوگها: تاخذه وياها، وإذا أسرعت يفقد توازنه ويوگع
+		me_x += sin(on[2]) * float(on[5]) * dt
+		me_z += cos(on[2]) * float(on[5]) * dt
+		if absf(float(on[5])) > 4.5:
+			life.fall(Vector3(-sin(on[2]), 0, -cos(on[2])) * 3.0 * signf(float(on[5])))
+	# النزلة من القفزة نفسها
+	if hopping and (me_node.hop_t < 0.0 or me_node.hop_t >= me_node.DIP + me_node.air_t()):
+		hopping = false
+		if me_vy == 0.0:
+			sounds.hit("land")
 
 
 # كل شخص واگف يمي: مكانه وشكد ينزاح عنه بالمرة. اللاعبين الاثنين ينزاحون سوا
@@ -3651,14 +3862,14 @@ func _view(dt: float) -> void:
 		var pd: String = Cars.door_name(car_node, false)
 		if pd != "" and pd != dn:
 			Cars.door(car_node, pd, pas_door)
-	Cars.lights(car_node, dark if in_car else 0.0, brake_k if in_car else 0.0)
+	Cars.lights(car_node, lamp() if in_car else 0.0, brake_k if in_car else 0.0)
 	if (not in_car or dialog != null) and not buddy.towed():
 		Cars.sway(car_node, 0.0, 0.0, dt)
 	me_node.visible = not in_car
 	car_node.get_meta("driver").visible = in_car
 	var rider: bool = buddy.on()
 	if not rider or seat_k <= 0.0:
-		me_node.position = Vector3(me_x, foot_y(Vector2(me_x, me_z), me_pose), me_z)
+		me_node.position = Vector3(me_x, foot_y(Vector2(me_x, me_z), me_pose) + me_y, me_z)
 		me_node.scale = Vector3.ONE
 	if rider:
 		if seat_k <= 0.0:
@@ -3683,7 +3894,7 @@ func _view(dt: float) -> void:
 		car_node.get_meta("driver").reach = hn if in_car else Vector3.INF
 		if not rider:
 			me_node.reach = hn if not ent.is_empty() and seat_k < 0.12 else Vector3.INF
-	me_lbl.position = Vector3(me_x, 2.05, me_z) if not in_car else Vector3(car_x, 3.0, car_z)
+	me_lbl.position = Vector3(me_x, 2.05 + me_y, me_z) if not in_car else Vector3(car_x, 3.0, car_z)
 	if rider:
 		me_lbl.position = me_node.position + Vector3(0, 1.9, 0)
 	pas_lbl.position = Vector3(car_x, 2.9, car_z)
@@ -3747,8 +3958,9 @@ func _view(dt: float) -> void:
 		q = q.lerp(p, 0.18)
 	cam_d += (q.distance_to(p) - cam_d) * minf(1.0, dt * 9.0)
 	q = p - dir * cam_d
-	cam.position = Vector3(q.x, h + (want - cam_d) * 0.35, q.y)
-	cam.look_at(Vector3(p.x + dir.x * 3.0, (1.05 if ride else 1.35) - tilt * 0.35, p.y + dir.y * 3.0), Vector3.UP)
+	cam_y = lerpf(cam_y, 0.0 if ride else me_y, minf(1.0, dt * 7.0))
+	cam.position = Vector3(q.x, h + cam_y + (want - cam_d) * 0.35, q.y)
+	cam.look_at(Vector3(p.x + dir.x * 3.0, (1.05 if ride else 1.35) + cam_y - tilt * 0.35, p.y + dir.y * 3.0), Vector3.UP)
 	# إحساس السرعة
 	cam.fov = lerpf(cam.fov, 60.0 + (clampf(absf(rv) / 60.0, 0.0, 1.0) * 14.0 if ride else 0.0), minf(1.0, dt * 3.0))
 	rain.position = Vector3(p.x + dir.x * 8.0, 13.0, p.y + dir.y * 8.0)
@@ -3813,7 +4025,7 @@ func _sky_update(dt: float) -> void:
 	sun.light_color = Color("9fb4ff").lerp(Color("ffe6b8"), day).lerp(Color("ffb070"), dusk * day)
 	sun.light_energy = lerpf(0.08, 0.62, day) * (1.0 - cur_dark)
 	mat.set_shader_parameter("night", clampf(night * 1.1 + cur_dark * 0.4, 0.0, 1.0))
-	beam.visible = in_car and (night > 0.4 or cur_far < gfx_far() * 0.5)
+	beam.visible = in_car and (light_on == 1 or (light_on == 0 and (night > 0.4 or cur_far < gfx_far() * 0.5)))
 	rain_a = (1.0 if w["rain"] else 0.0) if dt >= 1.0 else move_toward(rain_a, 1.0 if w["rain"] else 0.0, dt / 14.0)
 	rain_mat.albedo_color.a = 0.45 * rain_a
 	rain.emitting = rain_a > 0.05 and mode == "play"
@@ -3879,8 +4091,6 @@ func _slow() -> void:
 	b_bell.set_badge(panels.fresh_n)
 	b_bag.set_badge(0)
 	cash_lbl.text = money(cash)
-	b_radio.lit = radio_on or music.on
-	b_radio.queue_redraw()
 	task_lbl.visible = task_lbl.text != ""
 	b_spray.visible = wash.hold != ""
 	b_hand.visible = not in_car and (me_pose == "" or me_pose.begins_with("d")) and wash.hold == "" and (not buddy.on() or buddy.st == "sit")
@@ -3922,9 +4132,6 @@ func _slow() -> void:
 	dial.hp = clampf((float(mc["b"]) - 0.05) / 0.95, 0.0, 1.0)
 	dial.top = float(Cars.DATA[mc["k"]]["mx"])
 	dial.gear = "R" if v < -0.3 else ("N" if absf(v) < 0.3 else "D")
-	b_radio.visible = in_car and mc["k"] != "bike"
-	b_up.visible = b_radio.visible and music.has()
-	b_down.visible = b_up.visible
 	profile.queue_redraw()
 	dial.visible = in_car or buddy.st == "sit"
 	clock.text = clock_text()
@@ -4012,7 +4219,7 @@ func _save() -> void:
 
 
 func _save_settings() -> void:
-	Store.write(Store.SET, {"pid": pid, "made": made, "last": last_slot, "q": quality, "aq": auto_q, "gfx2": gfx_safe if (gfx_ok and gfx_seen == 3) else 0, "pads": pad_cfg, "pall": pad_all, "jf": joy_float, "js": joy_size, "fps": show_fps, "vol": sounds.vol, "opt": {"gfx": gfx, "names": names_on, "red": red_on, "arr": arrows_on, "vib": vibrate, "steer": steer_kind, "sx": sens.x, "sy": sens.y, "ra": radio_auto, "mute": chat_off}, "who": {"name": pname, "g": gender, "skin": skin, "wear": wear, "face": face, "owned": owned, "age": age, "idle": idle_i}, "fresh": fresh})
+	Store.write(Store.SET, {"pid": pid, "made": made, "last": last_slot, "q": quality, "aq": auto_q, "gfx2": gfx_safe if (gfx_ok and gfx_seen == 3) else 0, "pads": pad_cfg, "pall": pad_all, "jf": joy_float, "js": joy_size, "fps": show_fps, "vol": sounds.vol, "opt": {"gfx": gfx, "names": names_on, "red": red_on, "arr": arrows_on, "vib": vibrate, "steer": steer_kind, "sx": sens.x, "sy": sens.y, "ra": radio_auto, "rs": radio_st, "mute": chat_off}, "who": {"name": pname, "g": gender, "skin": skin, "wear": wear, "face": face, "owned": owned, "age": age, "idle": idle_i}, "fresh": fresh})
 
 
 # حالة آخر لعب، حتى تظهر آخر سيارة بالقائمة
@@ -4085,7 +4292,6 @@ func apply_state(d: Dictionary) -> void:
 	var jd: Dictionary = d.get("jobs", {})
 	for k in jobs.stat:
 		jobs.stat[k] = int(jd.get(k, 0))
-	b_radio.lit = radio_on
 	trade.lot_seed = int(d.get("lot", trade.lot_seed))
 	trade.lot_sold = []
 	for i in d.get("sold", []):
@@ -4114,6 +4320,8 @@ func _load_settings() -> void:
 	steer_kind = clampi(int(o.get("steer", 1)), 0, 2)
 	sens = Vector2(clampf(float(o.get("sx", 1.0)), 0.3, 2.0), clampf(float(o.get("sy", 1.0)), 0.0, 2.0))
 	radio_auto = bool(o.get("ra", false))
+	radio_st = clampi(int(o.get("rs", 0)), 0, sounds.FM.size() - 1)
+	sounds.tune(radio_st)
 	chat_off = bool(o.get("mute", false))
 	last_slot = str(d.get("last", "solo"))
 	quality = clampi(int(d.get("q", 1)), 0, 2)

@@ -505,7 +505,7 @@ func _arrive() -> void:
 
 
 func open() -> void:
-	var box: VBoxContainer = game._scroll(game._open("الشغل", true, game.close_now, {"t": "me", "d": 3.8, "h": 1.6, "yaw": 0.3, "look": 1.05}))
+	var box: VBoxContainer = game._scroll(game._open("الشغل", true, game.close_now))
 	for q in [["taxi", "تكسي", "توصّل الناس بسيارتك. الأجرة حسب المسافة، والإكرامية حسب سياقتك."], ["food", "توصيل طلبات", "تستلم من المطعم أو السوبرماركت وتوصّل للزبون. بالماطور أسرع، وكل ما تسرع تزيد الإكرامية."]]:
 		var k: String = q[0]
 		game._label(box, q[1], 28, game.GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

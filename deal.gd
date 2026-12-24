@@ -7,7 +7,8 @@ const SUB := Color("9fc3c7")
 const GOLD := Color("ffc93c")
 const RED := Color("e8432e")
 const TEAL := Color("12908f")
-const ME := {"t": "me", "d": 3.8, "h": 1.6, "yaw": 0.3, "look": 1.05}
+# القوائم ما تلف الكاميرا، تبقى مثل ما هي
+const ME := {}
 const NEAR := 10.0
 
 var game: Variant = null
@@ -225,7 +226,7 @@ func act(a: String, id: int = 0) -> void:
 
 func open_sell() -> void:
 	var c: Dictionary = game.my_car()
-	var box: VBoxContainer = game._open("اعرض %s للبيع" % game.trade.title(c), true, game.close_now, {"t": "car", "d": 7.4, "h": 2.4, "yaw": 0.7, "look": 0.8})
+	var box: VBoxContainer = game._open("اعرض %s للبيع" % game.trade.title(c), true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	if game.garage.size() < 2:
 		_none(pg, "عندك سيارة وحدة بس، ما تنباع حتى ما تبقى بلا سيارة.")
@@ -470,7 +471,7 @@ func _places() -> Array:
 
 
 func open_race() -> void:
-	var box: VBoxContainer = game._open("سباق", true, game.close_now, {"t": "car", "d": 7.4, "h": 2.4, "yaw": 0.7, "look": 0.8})
+	var box: VBoxContainer = game._open("سباق", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	if not race.is_empty():
 		_none(pg, "أنت بسباق هسه ويه %s" % race["n"])
@@ -536,7 +537,7 @@ func _race_ask(place: String, b: int) -> void:
 		return
 	var box: VBoxContainer = game._open("تحدي سباق", true, func() -> void:
 		_race_no.rpc_id(id, "ما قبل التحدي")
-		game.close_now(), {"t": "car", "d": 7.4, "h": 2.4, "yaw": 0.7, "look": 0.8})
+		game.close_now())
 	game._label(box, "%s يتحداك!" % name_of(id), 34, GOLD)
 	game._label(box, "إلى %s" % _pn(place), 27, TXT)
 	game._label(box, "الرهان %s من كل واحد" % game.money(b) if b > 0 else "بدون رهان", 25, SUB)

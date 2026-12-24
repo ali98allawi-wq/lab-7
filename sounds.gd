@@ -1,6 +1,14 @@
 extends Node
 # كل الأصوات. ثلاث قنوات: المؤثرات، الناس، الموسيقى
 
+const M3d = preload("res://m3d.gd")
+# إذاعات الراديو: الملف، رقمها، ورمزها
+const FM := [["mus_oud", "88.5", "fm_oud"], ["mus_dabke", "91.0", "fm_drum"], ["mus_drive", "95.5", "fm_car"], ["mus_night", "99.0", "fm_moon"], ["mus_sad", "103", "fm_drop"], ["mus_east", "105", "fm_arch"], ["mus_old", "107", "fm_palm"]]
+# الأصوات المسجلة: فهرس وبعده كل صوت ogg
+var pack: Dictionary = {}
+var songs: Dictionary = {}
+var fm: int = -1
+
 var vol: Dictionary = {"all": 1.0, "fx": 0.8, "eng": 0.8, "people": 0.7, "music": 0.6}
 var loops: Dictionary = {}
 var shots: Dictionary = {}
@@ -25,23 +33,24 @@ func setup() -> void:
 			lp.db = AudioEffectFilter.FILTER_12DB
 			AudioServer.add_bus_effect(bi, lp)
 			AudioServer.set_bus_effect_enabled(bi, 0, b == "cars")
-	for q in [["engine", "eng"], ["rain", "fx"], ["city", "people"], ["radio", "car"]]:
-		var s: AudioStreamWAV = load("res://snd/%s.wav" % q[0])
+	_read_pack()
+	for q in [["engine", "eng"], ["idle", "eng"], ["truck", "eng"], ["rain", "fx"], ["river", "fx"], ["city", "people"], ["night", "people"], ["radio", "car"], ["menu", "music"]]:
+		var s: AudioStream = pack.get(q[0])
 		if q[0] == "engine":
 			s = _engine()
-		elif s.loop_mode == AudioStreamWAV.LOOP_DISABLED:
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_begin = 0
-			s.loop_end = int(s.get_length() * s.mix_rate) - 1
+		elif q[0] == "menu":
+			s = song("mus_menu")
+		elif q[0] == "radio":
+			s = null
 		var p := AudioStreamPlayer.new()
 		p.stream = s
 		p.bus = q[1]
 		p.volume_db = -60.0
 		add_child(p)
 		loops[q[0]] = p
-	for q in [["hit", "fx"], ["click", "fx"], ["door", "fx"], ["cash", "fx"], ["level", "fx"], ["horn", "eng"], ["eat", "fx"]]:
+	for q in [["level", "fx"], ["eat", "fx"], ["click", "fx"], ["cash", "fx"], ["horn", "eng"], ["crash", "fx"], ["bump", "fx"], ["door_open", "fx"], ["door_close", "fx"], ["door_truck", "fx"], ["start1", "eng"], ["start2", "eng"], ["stop", "eng"], ["skid1", "eng"], ["skid2", "eng"], ["jump", "fx"], ["land", "fx"], ["switch", "fx"], ["thunder1", "fx"], ["thunder2", "fx"], ["thunder3", "fx"]]:
 		var p := AudioStreamPlayer.new()
-		p.stream = load("res://snd/%s.wav" % q[0])
+		p.stream = pack[q[0]] if pack.has(q[0]) else (load("res://snd/%s.wav" % q[0]) if q[0] in ["level", "eat", "click", "cash", "horn"] else null)
 		p.bus = q[1]
 		p.max_polyphony = 3
 		add_child(p)
@@ -78,6 +87,17 @@ func setup() -> void:
 			p.max_polyphony = 2
 			add_child(p)
 			shots["%s%d" % [k, i]] = p
+	# خطوات الشارع: ست للمشي وست للركض
+	for k in ["walk", "run"]:
+		for i in 6:
+			if not pack.has("%s%d" % [k, i + 1]):
+				continue
+			var p := AudioStreamPlayer.new()
+			p.stream = pack["%s%d" % [k, i + 1]]
+			p.bus = "people"
+			p.max_polyphony = 2
+			add_child(p)
+			shots["%s%d" % [k, i]] = p
 	# همهمة الناس: ولد وبنت، ثلاث نغمات لكل واحد
 	for k in 6:
 		var p := AudioStreamPlayer.new()
@@ -89,6 +109,45 @@ func setup() -> void:
 	apply()
 
 
+func _read_pack() -> void:
+	var b: PackedByteArray = FileAccess.get_file_as_bytes(M3d.path("snd"))
+	if b.size() < 12 or b.slice(0, 4).get_string_from_ascii() != "SND1":
+		return
+	var n: int = b.decode_u32(4)
+	var d: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8())
+	for k in d:
+		var at: int = 8 + n + int(d[k][0])
+		var s: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_buffer(b.slice(at, at + int(d[k][1])))
+		s.loop = int(d[k][2]) == 1
+		pack[k] = s
+
+
+# أغنية كاملة من ملفها. نقراها لما تنطلب بس
+func song(id: String) -> AudioStream:
+	if not songs.has(id):
+		var f: String = M3d.path(id)
+		if f == "":
+			return null
+		var s: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(f))
+		s.loop = true
+		songs[id] = s
+	return songs[id]
+
+
+# وين وصلت الإذاعة هسه: الكل يسمع نفس المقطع لأنها تمشي ويه الساعة
+func fm_at(s: AudioStream) -> float:
+	return fposmod(Time.get_unix_time_from_system(), maxf(1.0, s.get_length())) if s != null else 0.0
+
+
+func tune(i: int) -> void:
+	if i == fm:
+		return
+	fm = clampi(i, 0, FM.size() - 1)
+	loops["radio"].stop()
+	loops["radio"].stream = song(FM[fm][0])
+	now["radio"] = 0.0
+
+
 var step_i: int = 0
 
 
@@ -96,8 +155,11 @@ var step_i: int = 0
 func step(kind: String, a: float) -> void:
 	# يسار ويمين بالدور، وما نعيد نفس التسجيل مرتين ورا بعض
 	step_i = (step_i + 1 + 2 * randi_range(0, 1)) % 6
+	var fast: bool = a > 0.6
+	if kind == "road" and shots.has("run5" if fast else "walk5"):
+		kind = "run" if fast else "walk"
 	var p: AudioStreamPlayer = shots["%s%d" % [kind, step_i]]
-	p.pitch_scale = randf_range(0.95, 1.05) * lerpf(0.95, 1.06, a)
+	p.pitch_scale = randf_range(0.95, 1.05) * (1.0 if kind == "run" or kind == "walk" else lerpf(0.95, 1.06, a))
 	p.volume_db = linear_to_db(lerpf(0.26, 0.7, a)) + randf_range(-1.5, 0.8)
 	p.play()
 
@@ -248,7 +310,14 @@ func apply() -> void:
 
 
 func hit(n: String, pitch: float = 1.0) -> void:
-	if not shots.has(n):
+	# الباب صوتين: فتح وغلق، والدعمة قوية أو خفيفة
+	if n == "door":
+		n = "door_open" if pitch > 1.1 else "door_close"
+		pitch = 1.0
+	elif n == "hit":
+		n = "crash" if pitch < 1.08 else "bump"
+		pitch = clampf(pitch, 0.85, 1.15)
+	if not shots.has(n) or shots[n].stream == null:
 		return
 	var p: AudioStreamPlayer = shots[n]
 	p.pitch_scale = pitch
@@ -258,6 +327,8 @@ func hit(n: String, pitch: float = 1.0) -> void:
 # مستوى صوت مستمر من 0 إلى 1. يتغير بنعومة، والصفر يوقفه حتى ما يستهلك
 func level(n: String, a: float, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer = loops[n]
+	if p.stream == null:
+		return
 	var c: float = lerpf(float(now.get(n, 0.0)), a, 0.12)
 	now[n] = c
 	if c <= 0.01 and a <= 0.01:
@@ -265,6 +336,6 @@ func level(n: String, a: float, pitch: float = 1.0) -> void:
 			p.stop()
 		return
 	if not p.playing:
-		p.play()
+		p.play(fm_at(p.stream) if n == "radio" else 0.0)
 	p.volume_db = linear_to_db(maxf(c, 0.001))
 	p.pitch_scale = lerpf(p.pitch_scale, pitch, 0.2)

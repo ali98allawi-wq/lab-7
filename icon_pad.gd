@@ -1,7 +1,7 @@
 extends Control
 # أزرار مرسومة: دواسات، ترس، راديو، هورن، باب
 
-const BIG := ["gas", "brake", "side", "horn", "left", "right", "door", "jump", "radio", "louder", "quieter", "hand", "chat", "cam3", "smile", "park", "car_seat", "lift", "run", "getin", "getout", "ride", "cross", "tie", "untie", "bed", "phone", "up", "down", "bag", "wrench", "cut", "food", "shirt", "gavel", "pump", "hose", "truck", "skip", "stand", "car", "tag", "paint", "tune", "boat", "taxi", "hosa", "shake", "bow", "chobi", "cig", "sad", "copy", "burger", "pack", "bell", "list", "book", "dots", "cam", "can", "face", "deal", "flag", "map", "dice", "water", "cola", "snack", "band", "wheelic", "arrows", "stickic", "mv_phone", "mv_watch", "mv_hip", "mv_arms", "mv_stretch", "mv_fix", "mv_call", "mv_look"]
+const BIG := ["gas", "brake", "side", "horn", "left", "right", "door", "jump", "radio", "louder", "quieter", "hand", "chat", "cam3", "smile", "park", "car_seat", "lift", "run", "getin", "getout", "ride", "cross", "tie", "untie", "bed", "phone", "up", "down", "bag", "wrench", "cut", "food", "shirt", "gavel", "pump", "hose", "truck", "skip", "stand", "car", "tag", "paint", "tune", "boat", "taxi", "hosa", "shake", "bow", "chobi", "cig", "sad", "copy", "burger", "pack", "bell", "list", "book", "dots", "cam", "can", "face", "deal", "flag", "map", "dice", "water", "cola", "snack", "band", "wheelic", "arrows", "stickic", "mv_phone", "mv_watch", "mv_hip", "mv_arms", "mv_stretch", "mv_fix", "mv_call", "mv_look", "key", "lamp", "heart", "mosque", "bed", "home", "fm_oud", "fm_drum", "fm_car", "fm_moon", "fm_drop", "fm_arch", "fm_palm", "eye", "eyeoff", "pin", "bin", "letter_p", "runner", "dj"]
 
 var kind: String = "gas"
 var down: bool = false
@@ -17,6 +17,12 @@ var round: bool = false
 # لمعة صفرة حول الزر لما ينضغط
 var hot: float = 0.0
 var bare: bool = false
+# تصغر الأيقونة وتكبر على كد مكانها. col لون ثابت، ink حافة غامقة حواليها (للخريطة)
+var fit: bool = false
+var col := Color.TRANSPARENT
+var ink := Color.TRANSPARENT
+var _off := Vector2.ZERO
+var _over := Color.TRANSPARENT
 # رقم أخضر بالزاوية
 var badge: int = 0
 
@@ -106,6 +112,14 @@ func _box(r: Rect2, c: Color, rad: int, border: Color = Color.TRANSPARENT, bw: i
 
 
 func _draw() -> void:
+	if ink.a > 0.0:
+		_over = ink
+		var th: float = maxf(1.6, size.x * 0.055)
+		for i in 8:
+			_off = Vector2.from_angle(TAU * i / 8.0) * th
+			_shape()
+		_over = Color.TRANSPARENT
+		_off = Vector2.ZERO
 	_shape()
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if hot > 0.0 and not bare:
@@ -141,10 +155,23 @@ func _shape() -> void:
 		_glass()
 	# الأيقونات الكبيرة ترسم بنفس الشكل بس أكبر
 	var big: float = maxf(1.0, minf(size.x, size.y) / 68.0) if BIG.has(kind) else 1.0
-	if big > 1.0:
-		draw_set_transform(c, 0.0, Vector2(big, big))
+	if fit:
+		big = minf(size.x, size.y) / 62.0
+	if big != 1.0 or _off != Vector2.ZERO:
+		draw_set_transform(c + _off, 0.0, Vector2(big, big))
 		c = Vector2.ZERO
 	var w := Color("ffd23c") if lit or (down and round) else Color(0.95, 0.96, 0.96)
+	if col.a > 0.0:
+		w = col
+	var tone0: Color = tone
+	if _over.a > 0.0:
+		w = _over
+		tone = _over
+	_kind(c, w)
+	tone = tone0
+
+
+func _kind(c: Vector2, w: Color) -> void:
 	match kind:
 		"gear":
 			for i in 8:
@@ -501,6 +528,84 @@ func _shape() -> void:
 			_man(c, w, Vector2(0, -16), [Vector2(0, -8), Vector2(0, 7)], [[Vector2(0, -6), Vector2(7, 4), Vector2(6, 10)], [Vector2(0, -6), Vector2(-7, 4), Vector2(-6, 10)], [Vector2(0, 7), Vector2(-6, 23)], [Vector2(0, 7), Vector2(6, 23)]])
 			for q in [-1.0, 1.0]:
 				_line(c, Color("ffc93c"), 3.5, [Vector2(11 * q, -21), Vector2(18 * q, -16), Vector2(11 * q, -11)])
+		"key":
+			draw_arc(c + Vector2(-10, 0), 9.0, 0, TAU, 26, w, 6.0, true)
+			draw_line(c + Vector2(-2, 0), c + Vector2(22, 0), w, 6.0)
+			draw_line(c + Vector2(12, 0), c + Vector2(12, 10), w, 5.0)
+			draw_line(c + Vector2(20, 0), c + Vector2(20, 12), w, 5.0)
+		"lamp":
+			# ضوا السيارة وأشعته
+			_poly(c, w, [Vector2(0, -17), Vector2(8, -16), Vector2(16, -11), Vector2(21, 0), Vector2(16, 11), Vector2(8, 16), Vector2(0, 17)])
+			for q in 4:
+				draw_line(c + Vector2(-6, -13 + q * 8.6), c + Vector2(-23, -9 + q * 8.6), w, 4.0, true)
+		"heart":
+			draw_circle(c + Vector2(-9, -7), 11.0, w)
+			draw_circle(c + Vector2(9, -7), 11.0, w)
+			_poly(c, w, [Vector2(-19, -2), Vector2(19, -2), Vector2(0, 21)])
+		"mosque":
+			_poly(c, w, [Vector2(0, -20), Vector2(9, -13), Vector2(14, -5), Vector2(14, 3), Vector2(-14, 3), Vector2(-14, -5), Vector2(-9, -13)])
+			_box(Rect2(c + Vector2(-16, 2), Vector2(32, 20)), w, 1)
+			for q in [-1.0, 1.0]:
+				draw_line(c + Vector2(23 * q, -14), c + Vector2(23 * q, 22), w, 6.0)
+				_poly(c, w, [Vector2(23 * q - 4, -13), Vector2(23 * q + 4, -13), Vector2(23 * q, -24)])
+			_poly(c, tone, [Vector2(-5, 22), Vector2(-5, 13), Vector2(0, 8), Vector2(5, 13), Vector2(5, 22)])
+		"fm_oud":
+			# عود: بطن مدور ورقبة
+			draw_circle(c + Vector2(-6, 7), 14.0, w)
+			draw_line(c + Vector2(2, -2), c + Vector2(16, -18), w, 6.0, true)
+			draw_line(c + Vector2(15, -17), c + Vector2(23, -17), w, 5.0, true)
+			draw_circle(c + Vector2(-6, 7), 4.5, tone)
+		"fm_drum":
+			_poly(c, w, [Vector2(-17, -18), Vector2(17, -18), Vector2(8, 1), Vector2(13, 21), Vector2(-13, 21), Vector2(-8, 1)])
+			draw_line(c + Vector2(-14, -11), c + Vector2(14, -11), tone, 3.0)
+		"fm_car":
+			_car(c + Vector2(0, 2), w, tone)
+		"fm_moon":
+			var mp := PackedVector2Array()
+			for q in 17:
+				mp.append(c + Vector2(-2, 0) + Vector2.from_angle(PI * 0.32 + PI * 1.36 * q / 16.0) * 20.0)
+			for q in 17:
+				mp.append(c + Vector2(6, 0) + Vector2.from_angle(PI * 1.62 - PI * 1.24 * q / 16.0) * 15.5)
+			draw_colored_polygon(mp, w)
+		"fm_drop":
+			draw_circle(c + Vector2(0, 7), 14.0, w)
+			_poly(c, w, [Vector2(-12.6, 1), Vector2(0, -22), Vector2(12.6, 1)])
+		"fm_arch":
+			_line(c, w, 5.0, [Vector2(-18, 21), Vector2(-18, -2), Vector2(-11, -13), Vector2(0, -21), Vector2(11, -13), Vector2(18, -2), Vector2(18, 21)])
+			_line(c, w, 4.0, [Vector2(-7, 21), Vector2(-7, 7), Vector2(0, -1), Vector2(7, 7), Vector2(7, 21)])
+		"fm_palm":
+			_line(c, w, 5.0, [Vector2(-3, 22), Vector2(0, 4), Vector2(1, -8)])
+			for q in [Vector2(-20, -5), Vector2(-14, -18), Vector2(14, -19), Vector2(21, -5)]:
+				_line(c, w, 4.6, [Vector2(1, -8), Vector2(q.x * 0.55, minf(q.y, -12.0) - 3.0), q])
+		"eye", "eyeoff":
+			_poly(c, w, [Vector2(-23, 0), Vector2(-12, -10), Vector2(0, -13), Vector2(12, -10), Vector2(23, 0), Vector2(12, 10), Vector2(0, 13), Vector2(-12, 10)])
+			draw_circle(c, 8.0, tone)
+			draw_circle(c, 3.6, w)
+			if kind == "eyeoff":
+				draw_line(c + Vector2(-18, 17), c + Vector2(18, -17), tone, 8.0)
+				draw_line(c + Vector2(-18, 17), c + Vector2(18, -17), w, 4.0)
+		"pin":
+			draw_circle(c + Vector2(0, -7), 13.0, w)
+			_poly(c, w, [Vector2(-11.5, -1), Vector2(11.5, -1), Vector2(0, 22)])
+			draw_circle(c + Vector2(0, -7), 5.0, tone)
+		"bin":
+			_poly(c, w, [Vector2(-14, -9), Vector2(14, -9), Vector2(11, 21), Vector2(-11, 21)])
+			draw_line(c + Vector2(-18, -14), c + Vector2(18, -14), w, 5.0)
+			draw_line(c + Vector2(-6, -19), c + Vector2(6, -19), w, 4.0)
+			for q in 3:
+				draw_line(c + Vector2(-6 + q * 6, -4), c + Vector2(-5 + q * 5, 16), tone, 2.6)
+		"letter_p":
+			_line(c, w, 11.0, [Vector2(-9, 22), Vector2(-9, -19)])
+			draw_arc(c + Vector2(-1, -9), 10.5, -PI / 2.0, PI / 2.0, 16, w, 11.0, true)
+			draw_line(c + Vector2(-9, -19.5), c + Vector2(0, -19.5), w, 11.0)
+			draw_line(c + Vector2(-9, 1.5), c + Vector2(0, 1.5), w, 11.0)
+		"runner":
+			_man(c, w, Vector2(9, -18), [Vector2(5, -10), Vector2(-2, 3)], [[Vector2(5, -9), Vector2(-7, -9), Vector2(-12, 0)], [Vector2(5, -8), Vector2(10, 0), Vector2(19, -2)], [Vector2(-2, 3), Vector2(8, 9), Vector2(6, 21)], [Vector2(-2, 3), Vector2(-6, 13), Vector2(-19, 13)]])
+		"dj":
+			draw_circle(c + Vector2(-2, 3), 18.0, w)
+			draw_circle(c + Vector2(-2, 3), 6.0, tone)
+			draw_circle(c + Vector2(-2, 3), 2.0, w)
+			_line(c, w, 4.5, [Vector2(20, -21), Vector2(20, -4), Vector2(9, 6)])
 		"job":
 			_box(Rect2(c.x - 20, c.y - 9, 40, 27), w, 5)
 			_box(Rect2(c.x - 9, c.y - 18, 18, 12), Color.TRANSPARENT, 4, w, 4)

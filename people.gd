@@ -95,7 +95,7 @@ static func look(g: String, skin: String, wear: Dictionary, face: Dictionary) ->
 		"hair": find(hairs(g), str(face.get("hair", "short")))[0], "hairc": face.get("hairc", "231815"),
 		"beard": face.get("beard", "none") if g == "m" else "none", "beardc": face.get("beardc", "231815"),
 		"mus": face.get("mus", "none") if g == "m" else "none", "musc": face.get("musc", "231815"),
-		"body": face.get("body", "fit"),
+		"body": face.get("body", "fit"), "watch": true,
 	}
 
 
@@ -119,6 +119,7 @@ static func random_look(g: String) -> Dictionary:
 	var wear: Dictionary = {"shirt": (SHIRT + shirts(g)).pick_random()[0], "pants": PANTS.pick_random()[0], "cover": cover, "glass": ["none", "none", "none", "clear", "sun"].pick_random()}
 	var l: Dictionary = look(g, ["e9bd98", "cf9a72", "cf9a72", "a9744c", "bb8660"].pick_random(), wear, face)
 	l["av"] = (AV_F if g == "f" else AV_M).pick_random()
+	l["watch"] = false
 	return l
 
 

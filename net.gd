@@ -337,7 +337,7 @@ func _who(d: Dictionary) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _pos(a: PackedFloat32Array) -> void:
 	var id: int = multiplayer.get_remote_sender_id()
-	if a.size() != 20 or not players.has(id):
+	if a.size() != 22 or not players.has(id):
 		return
 	for x in a:
 		if not is_finite(x):
@@ -481,7 +481,7 @@ func car_boxes() -> Array:
 		var n: Node3D = players[id]["car"]
 		if n.visible:
 			var d: Dictionary = Cars.DATA[players[id]["kind"]]
-			out.append([n.position.x, n.position.z, n.rotation.y, d["l"], d["w"], float(players[id]["s"][4]) if players[id]["s"].size() > 4 and players[id]["s"][3] > 0.5 else 0.0])
+			out.append([n.position.x, n.position.z, n.rotation.y, d["l"], d["w"], float(players[id]["s"][4]) if players[id]["s"].size() > 4 and players[id]["s"][3] > 0.5 else 0.0, players[id]["kind"]])
 		var gh: Variant = players[id].get("ghost")
 		if is_instance_valid(gh):
 			var e: Dictionary = Cars.DATA[players[id]["gk"]]
@@ -518,7 +518,7 @@ func _process(dt: float) -> void:
 	if send_t <= 0.0 and not players.is_empty():
 		send_t = 0.08
 		var p: Vector2 = game.pos2()
-		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.pose_now()))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code()])
+		var ps: PackedFloat32Array = PackedFloat32Array([p.x, p.y, game.heading(), 1.0 if game.in_car else 0.0, game.v, game.steer, game.car_x, game.car_z, game.car_h, float(maxi(0, POSES.find(game.pose_now()))), (0.0 if game.wash.hold == "" else (1.0 if game.wash.hold == "water" else 2.0) * (1.0 if game.wash.spraying else -1.0)), float(0 if game.shops.cur.is_empty() else game.city.place_no(game.shops.cur["p"]["id"])), game.door_k, game.seat_k, game.brake_k, game.pas_door, game.lift, game.stand, game.me_node.beat if game.me_pose.begins_with("d") else 0.0, game.rides.code(), game.me_y, game.lamp()])
 		if game.rides.on_boat():
 			ps[4] = game.rides.bv
 		elif game.rides.shown():
@@ -577,7 +577,7 @@ func _move(q: Dictionary, dt: float) -> void:
 	q["stand"] = lerpf(float(q.get("stand", 0.0)), s[17], k)
 	Cars.sway(cn, (s[4] - float(q.get("pv", s[4]))) / maxf(dt, 0.001), s[4] * s[5] * 0.5, dt)
 	q["pv"] = s[4]
-	Cars.lights(cn, game.dark if inside else 0.0, s[14] if inside else 0.0)
+	Cars.lights(cn, s[21] if inside else 0.0, s[14] if inside else 0.0)
 	var dn: String = Cars.door_name(cn, true)
 	for q0 in cn.get_meta("doors", {}):
 		Cars.door(cn, q0, 0.0)
@@ -606,7 +606,7 @@ func _move(q: Dictionary, dt: float) -> void:
 	elif ps != "hold" and is_instance_valid(q.get("gun")):
 		q["gun"].queue_free()
 		q["gun"] = null
-	var g2 := Vector3(s[0], game.foot_y(Vector2(s[0], s[1]), ps), s[1])
+	var g2 := Vector3(s[0], game.foot_y(Vector2(s[0], s[1]), ps) + s[20], s[1])
 	if me.position.distance_to(g2) > 25.0:
 		me.position = g2
 	# راكب ويه واحد: مكانه يجي من مقعده
@@ -636,7 +636,7 @@ func _move(q: Dictionary, dt: float) -> void:
 		q["bk"] = 0.0
 		me.off_board()
 		me.position = g2
-	var step: float = me.position.distance_to(g2) * k
+	var step: float = Vector2(me.position.x - g2.x, me.position.z - g2.z).length() * k
 	me.position = me.position.lerp(g2, k)
 	me.rotation.y = lerp_angle(me.rotation.y, s[2], k)
 	q["walk"] = float(q["walk"]) + step * 2.1

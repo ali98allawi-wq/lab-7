@@ -540,7 +540,7 @@ func open() -> void:
 	if w != "":
 		game.toast(w)
 		return
-	var box: VBoxContainer = game._scroll(game._open("وين تريد تروح؟", true, game.close_now, {"t": "me", "d": 3.8, "h": 1.6, "yaw": 0.3, "look": 1.05}))
+	var box: VBoxContainer = game._scroll(game._open("وين تريد تروح؟", true, game.close_now))
 	var l: Array = []
 	for p in game.city.places:
 		l.append([_price(p), p["n"], p])

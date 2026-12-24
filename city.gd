@@ -15,6 +15,8 @@ const RX1 := (RI + RW) * C - 11.0
 const WATER := 0.16
 # نسخة الخريطة: الحفظ القديم ينتقل مكانه حسبها
 const MAP := 2
+# الجامع بخليته (10، 3)
+const MOSQUE := Vector2(1470.0, 505.0)
 const WX := NX * C
 const WZ := NZ * C
 const WALL := ["f1efe9", "e6d3ad", "f4ead6", "d8b286", "c9785a", "ecdcc6", "b9d3c4", "dedbd3", "a9c3cc", "f1efe9", "d9c3a0", "e9e2d2"]
@@ -41,10 +43,10 @@ var places: Array = [
 
 # شريعات البلم: side جهة الماي من المحطة، to المحطة المقابلة
 var docks: Array = [
-	{"n": "شريعة الكرخ", "x": RX0, "z": 2.5 * C, "side": 1.0, "to": 1},
-	{"n": "شريعة الرصافة", "x": RX1, "z": 2.5 * C, "side": -1.0, "to": 0},
-	{"n": "شريعة الدورة", "x": RX0, "z": 8.5 * C, "side": 1.0, "to": 3},
-	{"n": "شريعة الزعفرانية", "x": RX1, "z": 8.5 * C, "side": -1.0, "to": 2},
+	{"n": "بلم الكرخ", "x": RX0, "z": 2.5 * C, "side": 1.0, "to": 1},
+	{"n": "بلم الرصافة", "x": RX1, "z": 2.5 * C, "side": -1.0, "to": 0},
+	{"n": "بلم الدورة", "x": RX0, "z": 8.5 * C, "side": 1.0, "to": 3},
+	{"n": "بلم الزعفرانية", "x": RX1, "z": 8.5 * C, "side": -1.0, "to": 2},
 ]
 const PIER := 5.0
 const PIER_W := 1.7
@@ -67,6 +69,8 @@ var cell_nodes: Array = []
 var marks: Array = []
 # أثاث وسيارات معروضة: تصدم اللاعب وما تأثر على الكاميرا
 var props: Dictionary = {}
+# جذوع وأعمدة: مربع 10 متر ← [x, z, نصف القطر]
+var poles: Dictionary = {}
 # أبواب ما تدخلها السيارة
 var car_block: Dictionary = {}
 var flags: Flags
@@ -125,6 +129,13 @@ func add_prop(i: int, j: int, a: float, b: float, c: float, d: float) -> void:
 	if not props.has(k):
 		props[k] = []
 	props[k].append(Rect2(a, b, c - a, d - b))
+
+
+func pole(x: float, z: float, r: float) -> void:
+	var k: int = floori(x / 10.0) * 10000 + floori(z / 10.0)
+	if not poles.has(k):
+		poles[k] = []
+	poles[k].append(Vector3(x, z, r))
 
 
 # هل يوجد طريق بين تقاطعين
@@ -199,11 +210,13 @@ func _make_tree() -> void:
 
 
 func _tree(x: float, z: float, k: float = 1.0) -> void:
+	pole(x, z, 0.22 * k)
 	var s: float = k * rr(0.85, 1.2)
 	trees.append(Transform3D(Basis(Vector3.UP, rr(0.0, TAU)).scaled(Vector3(s, s * rr(0.92, 1.1), s)), Vector3(x, 0, z)))
 
 
 func _bush(x: float, z: float) -> void:
+	pole(x, z, 0.42)
 	bushes.append(Transform3D(Basis(Vector3.UP, rr(0.0, TAU)).scaled(Vector3.ONE * rr(0.8, 1.25)), Vector3(x, 0, z)))
 
 
@@ -290,6 +303,7 @@ func _multi(mesh: Mesh, list: Array) -> void:
 
 func _palm_t(x: float, z: float, h: float) -> Transform3D:
 	var s: float = h / 6.0
+	pole(x, z, 0.30 * s)
 	return Transform3D(Basis(Vector3.UP, rr(0.0, TAU)).scaled(Vector3(s, s, s)), Vector3(x, 0, z))
 
 
@@ -329,6 +343,7 @@ func build_cell(i: int, j: int) -> void:
 					_tree(x0 + q + 8.0, z0 + C - 8.9, 0.95)
 			if n % 2 == 1:
 				lamps.append(Transform3D(Basis(), Vector3(x0 + 9.4, 0, z0 + q)))
+				pole(x0 + 9.4, z0 + q, 0.14)
 			n += 1
 			q += 23.0
 	else:
@@ -392,6 +407,7 @@ func _plaza(o: Buf, i: int, j: int, palms: Array) -> void:
 		var a: float = TAU * (q + 0.5) / 8.0
 		var p := Vector3(cx + sin(a) * 14.0, 0, cz + cos(a) * 14.0)
 		o.cyl(p.x, 0.1, p.z, 0.08, 0.06, 6.0, 6, "dfe9ea")
+		pole(p.x, p.z, 0.12)
 		var g: MeshInstance3D = flags.cloth(2.4, 0.4, 8)
 		g.position = Vector3(p.x + 0.06, 6.0, p.z)
 		root.add_child(g)
@@ -402,6 +418,7 @@ func _plaza(o: Buf, i: int, j: int, palms: Array) -> void:
 			var bz: float = cz + (24.0 if q < 2 else -24.0) + (e * 5.0 - 2.5)
 			o.box(bx, 0.35, bz, 2.6, 0.12, 0.7, "8a5430")
 			o.box(bx, 0, bz, 2.2, 0.35, 0.4, "4b555b")
+			add_prop(i, j, bx - 1.3, bz - 0.35, bx + 1.3, bz + 0.35)
 	for q in 14:
 		var x: float = rr(-54, 54)
 		var z: float = rr(-54, 54)
@@ -414,6 +431,7 @@ func _trio(o: Buf, x: float, z: float) -> void:
 	for q in 3:
 		var fx: float = x + (q - 1) * 3.4
 		o.box(fx, 0, z, 0.5, 0.35, 0.5, "d8c7a4")
+		pole(fx, z, 0.3)
 		o.cyl(fx, 0.3, z, 0.09, 0.07, 7.2 + (0.9 if q == 1 else 0.0), 6, "e4ecee")
 		var f: MeshInstance3D = flags.cloth(2.7, 0.45, 10)
 		f.position = Vector3(fx + 0.07, 7.4 + (0.9 if q == 1 else 0.0), z)
@@ -604,6 +622,8 @@ func _park(o: Buf, i: int, j: int, palms: Array) -> void:
 				_bush(gx - sx * 21.5, gz - 20.0 + q * 8.0)
 			# حوض ورد
 			o.cyl(gx, 0.15, gz, 3.4, 3.2, 0.18, 12, "9a6a44")
+			pole(gx, gz, 3.0)
+			add_prop(i, j, gx - 1.3, cz + sz * 6.8 - 0.4, gx + 1.3, cz + sz * 6.8 + 0.4)
 			for q in 9:
 				var a: float = TAU * q / 9.0
 				o.box(gx + sin(a) * 2.1, 0.3, gz + cos(a) * 2.1, 0.55, 0.4, 0.55, ["e85a7a", "ffc93c", "f4f1e8"][q % 3])
@@ -763,6 +783,7 @@ func _place(o: Buf, p: Dictionary) -> void:
 			add_prop(i, j, x + 9.1, b + 78.7, x + 15.7, b + 80.5)
 			for q in 4:
 				o.cyl(x - 11, 0.1, b + 76 + q * 1.3, 0.4, 0.4, 0.9, 8, SHOP[q])
+				pole(x - 11, b + 76 + q * 1.3, 0.42)
 			sg = Vector3(x - 26, 9.6, b + 44.8)
 			ring = 0.0
 		"home":
@@ -799,6 +820,7 @@ func _place(o: Buf, p: Dictionary) -> void:
 			for q in 4:
 				for s in [-46.0, 46.0]:
 					o.box(x + s, 0, b + 60 + q * 17, 0.18, 5.5, 0.18, "dfe9ea")
+					pole(x + s, b + 60 + q * 17, 0.14)
 				for e in 24:
 					var bx: float = x - 44 + e * 3.8
 					var sag: float = 5.3 - 1.1 * sin(PI * e / 23.0)
@@ -816,6 +838,7 @@ func _place(o: Buf, p: Dictionary) -> void:
 			_shell(o, p, 48, 26, 6.2, 5.0, "ffffff", "d6dde0", true)
 			for q in 6:
 				o.box(x + 27 + q * 1.2, 0.3, b + 49, 0.8, 0.8, 1.5, "9fb2b8")
+				add_prop(i, j, x + 26.6 + q * 1.2, b + 48.2, x + 27.4 + q * 1.2, b + 49.8)
 			sg = Vector3(x, 9.8, b + 47)
 		"hotel":
 			_shell(o, p, 44, 24, 6.2, 5.0, "f6ecd8", "d8c6a2", true)
@@ -832,6 +855,7 @@ func _place(o: Buf, p: Dictionary) -> void:
 				o.cyl(x + s * 4.6, 0.1, b + 51.5, 0.5, 0.5, 0.3, 12, hex)
 				add_col(i, j, x + s * 4.6 - 0.35, b + 51.15, x + s * 4.6 + 0.35, b + 51.85)
 				o.cyl(x + s * 6.8, 0.1, b + 48.5, 0.6, 0.75, 0.7, 10, "c4625a")
+				pole(x + s * 6.8, b + 48.5, 0.75)
 				o.dome(x + s * 6.8, 1.35, b + 48.5, 0.7, 10, 6, "1f8a55", true)
 			o.box(x, 4.3, b + 49.6, 11, 0.35, 5.6, hex)
 			o.box(x, 0.12, b + 51, 3.2, 0.03, 9.5, "8a2430")
@@ -852,6 +876,7 @@ func _place(o: Buf, p: Dictionary) -> void:
 							o.box(x + s + e, 6.6 + q * 0.42, b + 46.6, 1.1, 0.44, 0.25, "e5566d")
 			for s in [-6.5, 6.5]:
 				o.cyl(x + s, 0.1, b + 49, 0.75, 0.9, 0.8, 10, "1a8f96")
+				pole(x + s, b + 49, 0.9)
 				o.dome(x + s, 1.5, b + 49, 0.85, 8, 5, "4c9443", true)
 			sg = Vector3(x, 9.4, b + 47)
 		_:
@@ -860,6 +885,10 @@ func _place(o: Buf, p: Dictionary) -> void:
 			var flr: String = {"fix": "6d777b", "paint": "cfd6d8", "tune": "1c2226"}.get(p["ty"], "6d777b")
 			_shell(o, p, 34, 24, 6.4, 9.0, wall, flr, false)
 			for q in 5:
+				if p["ty"] != "fix":
+					pole(x - 15 + q * 1.8, b + 47.8, 0.7)
+				elif q == 0:
+					pole(x + 13, b + 48, 0.75)
 				if p["ty"] == "paint":
 					o.cyl(x - 15 + q * 1.9, 0, b + 48, 0.7, 0.7, 1.6, 8, SHOP[q])
 				elif p["ty"] == "fix":
@@ -900,28 +929,11 @@ func finish() -> void:
 	_water()
 
 
+# صورة المدينة من فوگ، متصورة من نفس المجسمات (ci/map.gd)
 func map_image() -> ImageTexture:
-	var img := Image.create_empty(int(WX / 2.0), int(WZ / 2.0), false, Image.FORMAT_RGB8)
-	img.fill(Color.WHITE)
-	for i in NX:
-		for j in NZ:
-			var k: int = i * 100 + j
-			var p: Dictionary = place_at(i, j)
-			if is_river(i):
-				continue
-			var col := Color("cfe3da")
-			if not p.is_empty():
-				col = Color(p["c"])
-			elif parks.has(k):
-				col = Color("94c97a")
-			img.fill_rect(Rect2i(i * 70 + 5, j * 70 + 5, 60, 60), col)
-			if p.is_empty() and cols.has(k):
-				for q in cols[k]:
-					img.fill_rect(Rect2i(int(q.position.x / 2), int(q.position.y / 2), int(q.size.x / 2), int(q.size.y / 2)), Color("a9cbbf"))
-	var from: float = 0.0
-	for k in BR.size() + 1:
-		var to: float = BR[k] * C - 9.6 if k < BR.size() else WZ
-		img.fill_rect(Rect2i(int(RX0 / 2), int(from / 2), int((RX1 - RX0) / 2), int((to - from) / 2)), Color("35b3bd"))
-		if k < BR.size():
-			from = BR[k] * C + 9.6
+	var img := Image.new()
+	if img.load_webp_from_buffer(FileAccess.get_file_as_bytes("res://map.img")) != OK:
+		img = Image.create_empty(int(WX / 4.0), int(WZ / 4.0), false, Image.FORMAT_RGB8)
+		img.fill(Color("5f6f5a"))
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)

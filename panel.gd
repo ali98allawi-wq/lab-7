@@ -10,7 +10,8 @@ const SUB := Color("9fc3c7")
 const GOLD := Color("ffc93c")
 const RED := Color("e8432e")
 const TEAL := Color("12908f")
-const ME := {"t": "me", "d": 3.8, "h": 1.6, "yaw": 0.3, "look": 1.05}
+# القوائم ما تلف الكاميرا، تبقى مثل ما هي
+const ME := {}
 const GUIDE := [
 	["البداية", "عندك سيارة ورصيد. اشتغل، بيع واشتري سيارات، وكبّر كراجك."],
 	["السياقة", "الأسهم على اليسار، والبانزين والبريك والهندبريك على اليمين. الستيرن موجود بالإعدادات."],
@@ -93,9 +94,12 @@ func _tile(gr: GridContainer, ic: String, txt: String, pic: Texture2D, h: float,
 
 # القائمة الرئيسية داخل اللعب: تسع مربعات
 func menu() -> void:
+	game.menu_sub = false
 	var box: VBoxContainer = game._open("القائمة", true, game.close_now, ME)
 	var head: HBoxContainer = box.get_child(0)
-	var gb: Button = game._button(head, "", game.LINE, game.open_settings)
+	var gb: Button = game._button(head, "", game.LINE, func() -> void:
+		game.menu_sub = true
+		game.open_settings())
 	gb.name = "gear"
 	gb.size_flags_horizontal = Control.SIZE_SHRINK_END
 	gb.custom_minimum_size = Vector2(62, 50)
@@ -119,7 +123,10 @@ func menu() -> void:
 		["me", "face", "الملف الشخصي", profile, 0], ["garage", "car", "كراجي", garage, 0], ["bag", "pack", "الجنطة", bag, 0],
 		["tasks", "list", "المهمات", tasks, game.tasks.ready()], ["work", "job", "الشغل", game.jobs.open, 0], ["auction", "gavel", "المزاد", _auction, 0],
 		["trade", "deal", "المعارض", _shows, 0], ["race", "flag", "سباق", game.deal.open_race, 0], ["map", "map", "الخريطة", game.open_map, 0]]:
-		var t: Button = _tile(gr, q[1], q[2], Pics.tex(q[0]), 142.0, q[3], q[4])
+		var go: Callable = q[3]
+		var t: Button = _tile(gr, q[1], q[2], Pics.tex(q[0]), 142.0, func() -> void:
+			game.menu_sub = true
+			go.call(), q[4])
 		t.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	game._button(box, "العودة إلى القائمة الرئيسية", game.LINE, func() -> void:
 		game.close_now()
@@ -140,7 +147,7 @@ func _auction() -> void:
 
 # الثلاث نقاط: رقص وحركات حزينة
 func moves() -> void:
-	var box: VBoxContainer = game._open("الحركات", true, game.close_now, {"t": "me", "d": 4.4, "h": 1.7, "yaw": 0.25, "look": 1.0})
+	var box: VBoxContainer = game._open("الحركات", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	for s in [["رقص", 0, 4], ["حزين", 4, 6]]:
 		game._label(pg, s[0], 22, GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -239,7 +246,7 @@ func guide() -> void:
 
 # الجنطة: كل شي حصلته، والمربع الفارغ يبين
 func bag() -> void:
-	var box: VBoxContainer = game._open("الجنطة", true, game.close_now, {"t": "me", "d": 3.6, "h": 1.6, "yaw": 2.7 if game.kit.has else 0.3, "look": 1.05})
+	var box: VBoxContainer = game._open("الجنطة", true, game.close_now)
 	var top: String = "%d من %d" % [game.kit.count(), Kit.BIG] if game.kit.has else "بدون جنطة: ماي وغرض واحد"
 	game._label(box, "%s   الدم %d%%" % [top, roundi(game.life.blood)], 22, SUB)
 	var pg: VBoxContainer = game._scroll(box)
@@ -281,7 +288,7 @@ func bag() -> void:
 
 
 func profile() -> void:
-	var box: VBoxContainer = game._open("الملف الشخصي", true, game.close_now, {"t": "me", "d": 3.4, "h": 1.6, "yaw": 0.3, "look": 1.05})
+	var box: VBoxContainer = game._open("الملف الشخصي", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	for q in [["الاسم", game.pname], ["العمر", str(game.age)], ["المستوى", str(game.level)], ["الخبرة", "%d من %d" % [int(game.xp), int(game.xp_need())]], ["الدم", "%d%%" % roundi(game.life.blood)], ["الفلوس", game.money(game.cash)], ["السيارات", str(game.garage.size())], ["ثروتك كلها", game.money(game.trade.wealth())], ["مشاوير وطلبات", str(int(game.jobs.stat["taxi"]) + int(game.jobs.stat["food"]))]]:
 		var r: HBoxContainer = _row(pg)
@@ -303,7 +310,7 @@ func profile() -> void:
 
 # سياراتي: معلومات بس، والتبديل من كراج حويدر
 func garage() -> void:
-	var box: VBoxContainer = game._open("كراجي", true, game.close_now, {"t": "car", "d": 7.4, "h": 2.4, "yaw": 0.7, "look": 0.8})
+	var box: VBoxContainer = game._open("كراجي", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	for i in game.garage.size():
 		var c: Dictionary = game.garage[i]

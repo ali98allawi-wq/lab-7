@@ -277,6 +277,17 @@ func has() -> bool:
 	return on or game.radio_on
 
 
+# يختار إذاعة، ونفس الإذاعة مرة ثانية تطفيها
+func station(i: int) -> void:
+	if on:
+		stop()
+	game.radio_on = not (game.radio_on and game.radio_st == i)
+	game.radio_st = i
+	if game.radio_on:
+		game.sounds.tune(i)
+	tell()
+
+
 # يعلي أو ينصي مسجل سيارتي
 func louder(d: float) -> void:
 	lvl = clampf(snappedf(lvl + d, 0.1), 0.1, 1.0)
@@ -354,7 +365,7 @@ func tell(to: int = 0) -> void:
 	if on and share and cur >= 0 and int(songs[cur]["z"]) <= MAX_SHARE:
 		d = {"on": true, "id": songs[cur]["id"], "x": songs[cur]["x"], "n": songs[cur]["n"], "z": songs[cur]["z"], "at": me.get_playback_position(), "v": lvl}
 	elif share and game.radio_on:
-		d = {"on": true, "id": "radio", "v": lvl}
+		d = {"on": true, "id": "radio", "v": lvl, "st": game.radio_st}
 	if to > 0:
 		_song.rpc_id(to, d)
 	else:
@@ -373,14 +384,18 @@ func _song(d: Dictionary) -> void:
 	var sid: String = str(d.get("id", ""))
 	var v: float = clampf(float(d.get("v", 0.7)), 0.1, 1.0)
 	if sid == "radio":
-		# راديو بغداد موجود عند الكل، فما ينرسل ملف
-		if q.get("song", {}).get("id", "") != "radio" or not is_instance_valid(q.get("mp")):
+		# الإذاعات موجودة عند الكل، فما ينرسل ملف
+		var st: int = clampi(int(d.get("st", 0)), 0, game.sounds.FM.size() - 1)
+		if q.get("song", {}).get("id", "") != "radio" or int(q["song"].get("st", -1)) != st or not is_instance_valid(q.get("mp")):
 			_quiet(q)
-			q["song"] = {"id": "radio"}
+			var fs: AudioStream = game.sounds.song(game.sounds.FM[st][0])
+			if fs == null:
+				return
+			q["song"] = {"id": "radio", "st": st}
 			q["mp"] = Player.new()
 			add_child(q["mp"])
-			q["mp"].open("", game.sounds.loops["radio"].stream)
-			q["mp"].play()
+			q["mp"].open("", fs)
+			q["mp"].play(game.sounds.fm_at(fs))
 		q["song"]["v"] = v
 		return
 	var x: String = str(d.get("x", ""))
@@ -483,7 +498,7 @@ func gone(id: int, q: Dictionary) -> void:
 # ============ النافذة ============
 
 func open() -> void:
-	var box: VBoxContainer = game._open("الموسيقى", true, game.close_now, {"t": "car" if game.in_car else "me", "d": 7.4 if game.in_car else 3.6, "h": 2.4 if game.in_car else 1.6, "yaw": 0.7 if game.in_car else 0.3, "look": 0.8 if game.in_car else 1.05})
+	var box: VBoxContainer = game._open("الموسيقى", true, game.close_now)
 	var pg: VBoxContainer = game._scroll(box)
 	if note != "":
 		game._label(pg, note, 21, game.GOLD)
@@ -509,12 +524,30 @@ func open() -> void:
 		game._button(vr, "أعلي", Color.WHITE, func() -> void:
 			louder(0.1)
 			open())
-	game._button(pg, "راديو بغداد" + ("  ✓" if game.radio_on else ""), game.GOLD if game.radio_on else Color.WHITE, func() -> void:
-		if on:
-			stop()
-		game.radio_on = not game.radio_on
-		tell()
-		open())
+	var fr: GridContainer = game._grid(pg, 7)
+	for i in game.sounds.FM.size():
+		var k: int = i
+		var lit: bool = game.radio_on and not on and game.radio_st == i
+		var b: Button = game._button(fr, "", Color.WHITE, func() -> void:
+			station(k)
+			open())
+		b.name = "fm_%d" % i
+		b.custom_minimum_size = Vector2(0, 92)
+		b.add_theme_stylebox_override("normal", game._style(Color("245563") if lit else Color("16404d"), 14))
+		var ic: Control = game.IconPad.new()
+		ic.kind = game.sounds.FM[i][2]
+		ic.bare = true
+		ic.lit = lit
+		ic.tone = Color("16404d")
+		ic.size = Vector2(56, 56)
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(ic)
+		b.resized.connect(func() -> void:
+			ic.position = Vector2((b.size.x - 56.0) / 2.0, 6.0))
+		var nl: Label = game._label(b, game.sounds.FM[i][1], 16, game.GOLD if lit else game.SUB)
+		nl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		nl.offset_top = -30.0
+		nl.offset_bottom = -4.0
 	game._line(pg)
 	for i in songs.size():
 		var n: int = i
