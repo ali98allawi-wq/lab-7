@@ -306,6 +306,37 @@ func go() -> void:
 	g.bot = {"brake": 1.0}
 	await wait(2.5)
 	g.bot = {"gas": 0.0}
+	# قائمة مفتوحة وهو بالسيارة: ما ترجع ولا تمشي
+	car_to(r[0], r[1])
+	await wait(1.5)
+	for k in ["map", "menu", "bag", "task"]:
+		var b0: Vector3 = g.car.global_position
+		g._tap(k)
+		await wait(2.5)
+		say("car stays " + k, g.ui.busy() and g.car.global_position.distance_to(b0) < 0.2, g.car.global_position.distance_to(b0))
+		g.ui.close()
+		await wait(0.4)
+	g.bot = {"gas": 0.8}
+	await wait(2.0)
+	g._tap("map")
+	g.bot = {"gas": 0.0}
+	var back: float = 0.0
+	for i in 25:
+		await wait(0.2)
+		back = minf(back, g.car.v)
+	say("rolling car stops in map", absf(g.car.v) < 0.3 and back > -0.5, [g.car.v, back])
+	g.ui.close()
+	g.bot = {"brake": 1.0}
+	await wait(2.0)
+	say("brake still reverses", g.car.v < -1.5, g.car.v)
+	g.bot = {"gas": 0.0}
+	g._tap("map")
+	await wait(3.0)
+	say("backing car stops in map", absf(g.car.v) < 0.3, g.car.v)
+	g.ui.close()
+	await wait(0.3)
+	car_to(r[0], r[1])
+	await wait(0.6)
 	# عمود ينكسر
 	var pl: Dictionary = {}
 	for k in g.world.poles:

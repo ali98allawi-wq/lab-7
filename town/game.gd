@@ -1557,7 +1557,11 @@ func _drive(dt: float, ok: bool) -> void:
 	var h: Dictionary = pad.held if ok else {}
 	var q: Dictionary = card()
 	car.gas = bot.get("gas", 1.0 if h.has("gas") else 0.0)
-	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0) if ok else 1.0
+	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0)
+	# قائمة مفتوحة: توگف السيارة وتبقى واگفة. البريك والسيارة واگفة معناه رجوع، فبعدها هاند بريك بس
+	if not ok:
+		car.gas = 1.0 if car.v < -1.0 else 0.0
+		car.brake = 1.0 if car.v > 1.0 else 0.0
 	if want_out > 0.0:
 		want_out -= dt
 		car.gas = 0.0
@@ -1567,7 +1571,7 @@ func _drive(dt: float, ok: bool) -> void:
 		elif absf(car.v) <= 2.4:
 			leave()
 			return
-	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0)
+	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
 	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
