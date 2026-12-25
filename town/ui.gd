@@ -216,7 +216,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 		p.anchor_right = 1.0
 		p.anchor_top = 0.0
 		p.anchor_bottom = 1.0
-		p.offset_left = -w - 20.0
+		p.offset_left = -maxf(w, 660.0) - 20.0
 		p.offset_right = -20.0
 	p.offset_top = 18
 	p.offset_bottom = -18
@@ -226,7 +226,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	_tips_at(full)
 	if bigl != null and is_instance_valid(bigl):
 		bigl.queue_free()
-	var h := row(v, 12)
+	var h := row(v, 9)
 	h.custom_minimum_size.y = 52
 	var bx := PanelContainer.new()
 	bx.add_theme_stylebox_override("panel", sb(tint, 14, Color.TRANSPARENT, 8))

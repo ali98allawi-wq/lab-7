@@ -500,6 +500,9 @@ func go() -> void:
 		if g.mode == "walk":
 			break
 	await hands()
+	for q in g.rec.bad:
+		print("REC ", q["t"], " ", q["k"], " ", q["s"])
+	print("REC n ", g.rec.evs.size(), " size ", JSON.stringify(g.rec.pack(true)).length(), " ", g.rec.evs.slice(-14))
 	print("PHYS ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " proc ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	print("STREET DONE ok ", ok, " bad ", bad)
 	quit()

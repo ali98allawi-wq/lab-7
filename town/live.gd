@@ -14,7 +14,8 @@ var t: float = 6.0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute("user://live")
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/link.bin").strip_edges())
+	var tx: String = FileAccess.get_file_as_string("res://data/link.bin").strip_edges()
+	var d: Variant = JSON.parse_string(tx) if tx != "" else null
 	if d is Dictionary:
 		cfg = d
 	if FileAccess.file_exists("res://live.json"):
