@@ -1333,7 +1333,21 @@ func _struck(dt: float) -> void:
 			return
 
 
+# قياس وقت كل قسم (بالفحص بس)
+var pf: Dictionary = {}
+var pf_t: int = 0
+
+
+func _pf(k: String) -> void:
+	if not dry:
+		return
+	var n: int = Time.get_ticks_usec()
+	pf[k] = int(pf.get(k, 0)) + n - pf_t
+	pf_t = n
+
+
 func _process(dt: float) -> void:
+	_pf("out")
 	dt = minf(dt, 0.05)
 	t += dt
 	if not ready_ok:
@@ -1345,7 +1359,9 @@ func _process(dt: float) -> void:
 		return
 	world.step(dt, here())
 	world.stream(here())
+	_pf("world")
 	_sky(dt)
+	_pf("sky")
 	idle_look += dt
 	if pad.look != Vector2.ZERO:
 		var se: float = float(S["set"]["sens"])
@@ -1386,16 +1402,21 @@ func _process(dt: float) -> void:
 	elif mode in ["enter", "leave"]:
 		_seat(dt)
 	_smoke(dt)
+	_pf("move")
 	_audio()
+	_pf("audio")
 	if stage != null:
 		_stage_cam(dt)
 	else:
 		_camera(dt)
 	_spots(dt)
+	_pf("cam")
 	life.step(dt)
+	_pf("life")
 	nav.step(dt)
 	jobs.step(dt)
 	room.step(dt)
+	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص
 	if float(S["hp"]) > 50.0 and float(S["hp"]) < 100.0:
 		S["hp"] = minf(100.0, float(S["hp"]) + dt * 0.12)
@@ -1404,6 +1425,7 @@ func _process(dt: float) -> void:
 		save_t = 30.0
 		save()
 	_watch_fps(dt)
+	_pf("end")
 
 
 func _drive(dt: float, ok: bool) -> void:

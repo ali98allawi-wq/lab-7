@@ -464,7 +464,7 @@ func shake() -> bool:
 	var b: Man = q["n"]
 	var d: Vector3 = (b.global_position - a.global_position) * Vector3(1, 0, 1)
 	var f: Vector3 = d.normalized() if d.length() > 0.1 else a.fwd()
-	b.global_position = a.global_position + f * 0.92
+	b.global_position = a.global_position + f * 1.12
 	b.global_position.y = 0.15
 	a.yaw = atan2(f.x, f.z)
 	b.yaw = a.yaw + PI

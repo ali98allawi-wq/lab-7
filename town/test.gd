@@ -25,7 +25,8 @@ func wait(s: float) -> void:
 	for i in maxi(1, int(s * 60.0)):
 		await process_frame
 	RenderingServer.render_loop_enabled = true
-	print("WAIT %.1f s: %d ms/frame  proc %.1f phys %.1f" % [s, (Time.get_ticks_msec() - t0) / maxi(1, int(s * 60.0)), Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0])
+	print("WAIT %.1f s: %d ms/frame  " % [s, (Time.get_ticks_msec() - t0) / maxi(1, int(s * 60.0))], g.pf)
+	g.pf.clear()
 
 
 func shot(n: String) -> void:
@@ -112,6 +113,9 @@ func go() -> void:
 	g.bot = {"stick": Vector2.ZERO}
 	await wait(6.0)
 	print("INFO traffic ", g.life.tr.size(), " folk ", g.life.folk.size())
+	if FileAccess.file_exists("res://prof.txt"):
+		quit()
+		return
 	say("traffic", g.life.tr.size() >= 4 and g.life.folk.size() >= 3)
 	await shot("07_people")
 	if g.life.folk.size() > 0:
