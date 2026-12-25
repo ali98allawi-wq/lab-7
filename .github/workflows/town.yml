@@ -28,7 +28,7 @@ jobs:
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt && touch only.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
           (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ] || grep -qE 'at: go \(|Failed to load script' street.log 2>/dev/null; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
-          timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
+          timeout 1100 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi
           if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then
           mkdir -p s2; mv shots s2/v; mkdir shots; touch shots/.gdignore

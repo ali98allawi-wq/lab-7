@@ -1004,6 +1004,8 @@ func crash() -> void:
 			continue
 		var q: Dictionary = g.life.tr[0]
 		var n: RigidBody3D = q["n"]
+		g.S["hp"] = 100.0
+		g.card()["e"] = 1.0
 		var p := PackedVector3Array()
 		for i in 12:
 			p.append(c[4] + c[5] * (i * 5.0))
