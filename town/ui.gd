@@ -248,7 +248,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 		m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var mr := row(m, 6)
 		mr.add_child(pic("cash", 24, Color("7ee2a0")))
-		lab(mr, Data.cash(int(game.S["money"])), 20)
+		lab(mr, Data.full(int(game.S["money"])), 20)
 		h.add_child(m)
 	var bg := btn(h, "", func() -> void: game.rec.send(), BOX2, SUB, "bug", 50.0)
 	bg.size_flags_horizontal = Control.SIZE_SHRINK_END

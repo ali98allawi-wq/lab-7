@@ -55,14 +55,23 @@ static func room_price(n: int) -> Array:
 const ACTS := [["dn_hip", "هيب هوب", "dance"], ["dn_samba", "سامبا", "dance"], ["dn_belly", "شرقي", "dance"], ["dn_silly", "رقصة مضحكة", "dance"], ["sit_m", "اگعد", "sit"], ["drink_m", "اشرب", "tea"], ["shake1", "سلّم", "shake"], ["throw_m", "ارمي", "hand"], ["pick_m", "شيل من الگاع", "box"]]
 
 
+# السعر مختصر: 250K أو 1.8M (الفلوس محفوظة بالألوف)
 static func cash(k: int) -> String:
-	var s: String = str(k)
+	if absi(k) < 1000:
+		return "%dK" % k
+	var s: String = "%.3f" % (k / 1000.0)
+	return s.rstrip("0").trim_suffix(".") + "M"
+
+
+# الرصيد كامل: 6 000 000. الفراغ من النوع الي ما يقلب الرقم بالعربي
+static func full(k: int) -> String:
+	var s: String = str(absi(k) * 1000)
 	var o: String = ""
 	for i in s.length():
 		if i > 0 and (s.length() - i) % 3 == 0:
-			o += ","
+			o += "\u00a0"
 		o += s[i]
-	return o + " ألف"
+	return ("-" if k < 0 else "") + o
 
 
 static func car_price(k: String, cars: Dictionary) -> int:

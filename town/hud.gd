@@ -292,7 +292,7 @@ func _card() -> void:
 	draw_rect(Rect2(x + 82, 33, 132, 10), Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(x + 82, 33, 132 * hp, 10), Color("ff5a5a") if hp > 0.3 else Color("ffb020"))
 	icon(self, "cash", Vector2(x + 66, 64), 21, Color("7ee2a0"))
-	word(self, Vector2(x + 82, 64), game.Data.cash(int(S["money"])), 19, Color.WHITE, -1)
+	word(self, Vector2(x + 82, 64), game.Data.full(int(S["money"])), 19, Color.WHITE, -1)
 	var h: float = game.world.hour
 	icon(self, "moon" if game.world.night > 0.5 else ("rain" if game.weather == "rain" else ("cloud" if game.weather == "cloud" else "sun")), Vector2(x + 14, 98), 20, Color(1, 1, 1, 0.9))
 	word(self, Vector2(x + 30, 98), "%02d:%02d" % [int(h), int(fposmod(h, 1.0) * 60.0)], 17, Color(1, 1, 1, 0.9), -1)
