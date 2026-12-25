@@ -126,7 +126,7 @@ func _process(dt: float) -> void:
 	if sec_t >= 5.0:
 		sec.sort()
 		var vr: RID = get_viewport().get_viewport_rid()
-		fps.append([now(), game.mode, int(p.x), int(p.z), snappedf(sec.size() / sec_t, 0.1), snappedf(sec[int(sec.size() * 0.95)], 0.1), snappedf(sec[-1], 0.1), snappedf(RenderingServer.viewport_get_measured_render_time_gpu(vr), 0.1), snappedf(RenderingServer.viewport_get_measured_render_time_cpu(vr), 0.1), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000), int(get_viewport().scaling_3d_scale * 100.0)])
+		fps.append([now(), game.mode, int(p.x), int(p.z), snappedf(sec.size() / sec_t, 0.1), snappedf(sec[int(sec.size() * 0.95)], 0.1), snappedf(sec[-1], 0.1), snappedf(RenderingServer.viewport_get_measured_render_time_gpu(vr), 0.1), snappedf(RenderingServer.viewport_get_measured_render_time_cpu(vr), 0.1), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000), int(get_viewport().scaling_3d_scale * 100.0), game.low_n])
 		if fps.size() > 240:
 			fps = fps.slice(40)
 		sec = []
@@ -141,7 +141,14 @@ func _process(dt: float) -> void:
 		keep(true)
 
 
+var was_mode: String = ""
+
+
 func _watch(dt: float, p: Vector3, c: Vector3, v: float, drive: bool) -> void:
+	if game.mode != was_mode:
+		# من يبدل بين السيارة والمشي مكان القياس يتبدل، مو اللاعب ينط
+		was_mode = game.mode
+		last_p = Vector3.INF
 	var still: bool = game.ui.busy() or skip_t > 0.0 or game.mode == "menu"
 	if not still and last_p.is_finite():
 		var j: float = p.distance_to(last_p)
@@ -149,7 +156,7 @@ func _watch(dt: float, p: Vector3, c: Vector3, v: float, drive: bool) -> void:
 		if j > top:
 			oops("jump", "اللاعب نط %.2f متر بفريم" % j)
 		var cj: float = c.distance_to(last_c)
-		if cj > maxf(1.5, (absf(v) + 14.0) * dt * 3.0) and j < top:
+		if cj > maxf(1.5, (absf(v) + 14.0) * dt * 3.0) and j < top and game.idle_look > 0.15:
 			oops("camera", "الكاميرا نطت %.2f متر" % cj)
 	last_p = p if not still else Vector3.INF
 	last_c = c

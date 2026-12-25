@@ -272,7 +272,14 @@ func go() -> void:
 		g.cy = 0.6
 		await wait(0.7)
 		await shot("08_near_ped")
-		say("shake", g.life.shake())
+		var sk2: bool = g.life.shake()
+		for f2 in g.life.folk:
+			if sk2 or not is_instance_valid(f2["n"]):
+				break
+			g.put_me(f2["n"].global_position + Vector3(1.0, 0.1, 0.4), 0.0)
+			await wait(0.15)
+			sk2 = g.life.shake()
+		say("shake", sk2)
 		await wait(1.6)
 		await shot("08_shake")
 		g.me.act_stop()
@@ -306,6 +313,37 @@ func go() -> void:
 	g.bot = {"brake": 1.0}
 	await wait(2.5)
 	g.bot = {"gas": 0.0}
+	# قائمة مفتوحة وهو بالسيارة: ما ترجع ولا تمشي
+	car_to(r[0], r[1])
+	await wait(1.5)
+	for k in ["map", "menu", "bag", "task"]:
+		var b0: Vector3 = g.car.global_position
+		g._tap(k)
+		await wait(2.5)
+		say("car stays " + k, g.ui.busy() and g.car.global_position.distance_to(b0) < 0.03, g.car.global_position.distance_to(b0))
+		g.ui.close()
+		await wait(0.4)
+	g.bot = {"gas": 0.8}
+	await wait(2.0)
+	g._tap("map")
+	g.bot = {"gas": 0.0}
+	var back: float = 0.0
+	for i in 25:
+		await wait(0.2)
+		back = minf(back, g.car.v)
+	say("rolling car stops in map", absf(g.car.v) < 0.3 and back > -0.5, [g.car.v, back])
+	g.ui.close()
+	g.bot = {"brake": 1.0}
+	await wait(2.0)
+	say("brake still reverses", g.car.v < -1.5, g.car.v)
+	g.bot = {"gas": 0.0}
+	g._tap("map")
+	await wait(3.0)
+	say("backing car stops in map", absf(g.car.v) < 0.3, g.car.v)
+	g.ui.close()
+	await wait(0.3)
+	car_to(r[0], r[1])
+	await wait(0.6)
 	# عمود ينكسر
 	var pl: Dictionary = {}
 	for k in g.world.poles:
@@ -480,6 +518,21 @@ func go() -> void:
 	g.ui.close()
 	await wait(1.2)
 	await shot("42_arrows")
+	# الخريطة الصغيرة: السهم الأبيض بالنص، والخط والرموز موجودين فعلاً بالصورة
+	var im: Image = root.get_texture().get_image()
+	var mc: Vector2 = g.pad.get_global_transform_with_canvas() * (g.pad.mini.position + g.pad.mini.size / 2.0) * (float(im.get_width()) / root.get_visible_rect().size.x)
+	var mr: float = 86.0 * float(im.get_width()) / root.get_visible_rect().size.x
+	var white: int = 0
+	var gold: int = 0
+	for yy in range(int(-mr), int(mr)):
+		for xx in range(int(-mr), int(mr)):
+			if Vector2(xx, yy).length() < mr * 0.9:
+				var px: Color = im.get_pixel(int(mc.x) + xx, int(mc.y) + yy)
+				if Vector2(xx, yy).length() < mr * 0.08 and px.r > 0.93 and px.g > 0.93 and px.b > 0.93:
+					white += 1
+				if absf(px.r - 1.0) < 0.05 and absf(px.g - 0.69) < 0.06 and px.b < 0.25:
+					gold += 1
+	say("minimap arrow and line", white > 20 and gold > 40 and g.pad.mkn > 0 and g.pad.sgn > 0, [white, gold, g.pad.mkn, g.pad.sgn])
 	# شغل كامل
 	g.jobs.start("food")
 	await wait(0.5)

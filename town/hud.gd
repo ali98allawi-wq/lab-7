@@ -37,10 +37,75 @@ var room: bool = false:
 var flash: float = 0.0
 var big: float = 1.0
 var mini: ColorRect
-var over: Control
 var hot: Dictionary = {}
 const SR := 92.0
 const MR := 86.0
+const MO := 12.0
+# الخريطة الصغيرة كلها بشيدر واحد: الأرض والخط والرموز والسهم والإطار.
+# جانت الرموز رسم منفصل فوگها، وببعض الأجهزة ما يطلع أبد
+const MINI := "
+shader_type canvas_item;
+uniform sampler2D map : filter_linear_mipmap, repeat_disable;
+uniform sampler2D ico : filter_linear, repeat_disable;
+uniform vec2 cells = vec2(10.0, 4.0);
+uniform vec2 pos;
+uniform vec2 f = vec2(0.0, 1.0);
+uniform float zoom = 0.06;
+uniform float rim = 1.14;
+uniform float turn = 0.0;
+uniform vec2 nn = vec2(0.0, -1.0);
+uniform int sn = 0;
+uniform vec4 seg[40];
+uniform int mn = 0;
+uniform vec4 mk[24];
+uniform vec4 mc[24];
+float ln(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.00001), 0.0, 1.0)); }
+void fragment() {
+	vec2 p = (UV * 2.0 - 1.0) * rim;
+	float l = length(p);
+	float e = 0.010;
+	vec2 o = vec2(-f.y * p.x - f.x * p.y, f.x * p.x - f.y * p.y);
+	vec3 c = textureLod(map, pos + o * zoom, 0.0).rgb * 0.96;
+	float al = 0.95 * smoothstep(1.0 + e, 1.0 - e, l);
+	float r = 9.0;
+	for (int i = 0; i < sn; i++) { r = min(r, ln(p, seg[i].xy, seg[i].zw)); }
+	c = mix(c, vec3(0.32, 0.20, 0.02), smoothstep(0.052 + e, 0.052 - e, r) * 0.7);
+	c = mix(c, vec3(1.0, 0.69, 0.125), smoothstep(0.036 + e, 0.036 - e, r));
+	for (int i = 0; i < mn; i++) {
+		vec2 q = p - mk[i].xy;
+		float z = mk[i].z;
+		float d = length(q);
+		if (d < z + 0.03) {
+			c = mix(c, vec3(1.0), smoothstep(z + 0.018 + e, z + 0.018 - e, d));
+			c = mix(c, mc[i].rgb, smoothstep(z + e, z - e, d));
+			vec2 u = q / (z * 0.68);
+			if (max(abs(u.x), abs(u.y)) < 1.0) {
+				vec2 g = vec2(mod(mk[i].w, cells.x), floor(mk[i].w / cells.x));
+				float a = textureLod(ico, (g + u * 0.49 + 0.5) / cells, 0.0).a;
+				c = mix(c, mix(vec3(1.0), vec3(0.10, 0.11, 0.13), mc[i].a), a);
+			}
+		}
+	}
+	vec2 s = vec2(cos(turn) * p.x - sin(turn) * p.y, sin(turn) * p.x + cos(turn) * p.y);
+	float w1 = max(abs(s.x) - (s.y + 0.15) * 0.40, s.y - 0.105 + (0.10 - abs(s.x)) * 0.55);
+	c = mix(c, vec3(0.08, 0.09, 0.11), smoothstep(0.022 + e, 0.022 - e, w1));
+	c = mix(c, vec3(1.0), smoothstep(e, -e, w1));
+	float b = abs(l - 1.0);
+	float k = smoothstep(0.030 + e, 0.030 - e, b);
+	c = mix(c, vec3(0.05, 0.06, 0.08), k);
+	al = max(al, k * 0.9);
+	k = smoothstep(0.010 + e, 0.010 - e, abs(l - 0.99));
+	c = mix(c, vec3(0.80), k);
+	vec2 n = nn;
+	vec2 q = p - n * 1.0;
+	k = smoothstep(0.115 + e, 0.115 - e, length(q));
+	c = mix(c, vec3(0.08, 0.09, 0.11), k);
+	al = max(al, k);
+	vec2 v = vec2(dot(q, vec2(-n.y, n.x)), dot(q, n));
+	c = mix(c, vec3(1.0, 0.33, 0.30), smoothstep(e, -e, max(abs(v.x) - (0.07 - v.y) * 0.45, -v.y - 0.055)));
+	COLOR = vec4(c, al);
+}
+"
 const GOLD := Color("ffc233")
 var clock_t: float = 0.0
 
@@ -58,16 +123,15 @@ func _ready() -> void:
 	mini.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var m := ShaderMaterial.new()
 	var s := Shader.new()
-	s.code = "shader_type canvas_item;\nuniform sampler2D map : filter_linear_mipmap, repeat_disable;\nuniform vec2 pos;\nuniform vec2 f;\nuniform float zoom = 0.06;\nvoid fragment() { vec2 p = UV * 2.0 - 1.0; float l = length(p); vec2 o = vec2(-f.y * p.x - f.x * p.y, f.x * p.x - f.y * p.y); vec3 c = texture(map, pos + o * zoom).rgb; COLOR = vec4(c * 0.96, 0.95 * smoothstep(1.0, 0.98, l)); }"
+	s.code = MINI
 	m.shader = s
 	m.set_shader_parameter("map", load("res://data/map.jpg"))
 	mini.material = m
-	mini.size = Vector2(MR, MR) * 2.0
+	m.set_shader_parameter("ico", icons)
+	m.set_shader_parameter("cells", icons.get_size() / icz)
+	m.set_shader_parameter("rim", (MR + MO) / MR)
+	mini.size = Vector2(MR + MO, MR + MO) * 2.0
 	add_child(mini)
-	over = Control.new()
-	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over.draw.connect(_over)
-	add_child(over)
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 
@@ -76,9 +140,7 @@ func _fit() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	size = get_viewport().get_visible_rect().size
 	position = Vector2.ZERO
-	mini.position = Vector2(26, 22)
-	over.position = Vector2.ZERO
-	over.size = size
+	mini.position = Vector2(26 - MO, 22 - MO)
 	queue_redraw()
 
 
@@ -145,7 +207,7 @@ func _input(e: InputEvent) -> void:
 					tap.emit(k)
 					queue_redraw()
 					return
-			if p.distance_to(mini.position + Vector2(MR, MR)) < MR and not room:
+			if p.distance_to(mini.position + Vector2(MR + MO, MR + MO)) < MR and not room:
 				get_viewport().set_input_as_handled()
 				tap.emit("map")
 				return
@@ -215,7 +277,7 @@ func _process(dt: float) -> void:
 		mini.material.set_shader_parameter("pos", Vector2((p.x - float(m[0])) / float(m[2]), (p.z - float(m[1])) / float(m[2])))
 		mini.material.set_shader_parameter("f", f)
 		mini.material.set_shader_parameter("zoom", _zoom() / float(m[2]))
-		over.queue_redraw()
+		_marks(p, f)
 
 
 func _zoom() -> float:
@@ -333,56 +395,57 @@ func _dash() -> void:
 		draw_rect(Rect2(x, c.y + 8, 66 * v, 7), col)
 
 
-# رموز الخريطة الصغيرة
-func _over() -> void:
-	if room or game == null or not game.ready_ok:
+# رموز الخريطة الصغيرة: مواقعها تنرسل للشيدر. الوحدة نص قطر الخريطة
+var mkn: int = 0
+var sgn: int = 0
+
+
+func _marks(p: Vector3, f: Vector2) -> void:
+	if room:
 		return
-	var o: Vector2 = mini.position + Vector2(MR, MR)
-	var p: Vector3 = game.here()
-	var f := Vector2(sin(game.cy), cos(game.cy))
 	var r := Vector2(-f.y, f.x)
-	var k: float = MR / _zoom()
+	var k: float = 1.0 / _zoom()
 	var at := func(x: float, z: float) -> Vector2:
 		var d := Vector2(x - p.x, z - p.z)
 		return Vector2(d.dot(r), -d.dot(f)) * k
-	if game.nav.path.size() > 1:
-		var l := PackedVector2Array()
-		for q in game.nav.path:
-			var v: Vector2 = at.call(q.x, q.z)
-			if v.length() < MR - 3.0:
-				l.append(o + v)
-			elif l.size() > 0:
-				break
-		if l.size() > 1:
-			over.draw_polyline(l, Color("ffb020"), 5.0, true)
+	var sg := PackedVector4Array()
+	var pa: PackedVector3Array = game.nav.path
+	if pa.size() > 1:
+		var a: Vector2 = at.call(pa[0].x, pa[0].z)
+		for i in range(1, pa.size()):
+			var b: Vector2 = at.call(pa[i].x, pa[i].z)
+			if a.distance_to(b) < 0.05 and i < pa.size() - 1:
+				continue
+			if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() < 1.0 and sg.size() < 40:
+				sg.append(Vector4(a.x, a.y, b.x, b.y))
+			a = b
+	var mk := PackedVector4Array()
+	var mc := PackedVector4Array()
+	var put := func(v: Vector2, z: float, i: String, c: Color, dark: float) -> void:
+		if mk.size() < 24:
+			mk.append(Vector4(v.x, v.y, z, float(ic.get(i, 0))))
+			mc.append(Vector4(c.r, c.g, c.b, dark))
 	for s in game.world.J["spot"]:
 		var v: Vector2 = at.call(float(s["p"][0]), float(s["p"][1]))
-		if v.length() < MR - 10.0:
+		if v.length() < 0.88 and mk.size() < 18:
 			var d: Array = game.Data.SHOPS[s["k"]]
-			over.draw_circle(o + v, 10.0, Color(str(d[2])))
-			over.draw_arc(o + v, 10.0, 0, TAU, 24, Color.WHITE, 1.5, true)
-			icon(over, str(d[1]), o + v, 13.0)
+			put.call(v, 0.115, str(d[1]), Color(str(d[2])), 0.0)
 	for c in game.fleet:
 		if c != game.car or game.mode == "walk":
-			var v: Vector2 = at.call(c.global_position.x, c.global_position.z).limit_length(MR - 8.0)
-			over.draw_circle(o + v, 8.0, Color("2fbf71"))
-			icon(over, "car", o + v, 11.0)
+			put.call((at.call(c.global_position.x, c.global_position.z) as Vector2).limit_length(0.88), 0.10, "car", Color("2fbf71"), 0.0)
 	if not game.nav.goal.is_empty():
 		var g: Vector3 = game.nav.goal["p"]
-		var v: Vector2 = at.call(g.x, g.z).limit_length(MR - 4.0)
-		over.draw_circle(o + v, 9.0, GOLD)
-		icon(over, "flag", o + v, 12.0, Color("1a1d22"))
-	# اللاعب: سهم بالنص، ويلف إذا الكاميرا مو باتجاهه
-	var a: float = angle_difference(game.cy, game.facing())
-	var pt := PackedVector2Array()
-	for v in [Vector2(0, -12), Vector2(8.5, 9), Vector2(0, 4.5), Vector2(-8.5, 9)]:
-		pt.append(o + v.rotated(-a))
-	over.draw_colored_polygon(pt, Color.WHITE)
-	pt.append(pt[0])
-	over.draw_polyline(pt, Color("14181d"), 1.6, true)
-	over.draw_arc(o, MR, 0, TAU, 72, Color(0.05, 0.06, 0.08, 0.9), 5.0, true)
-	over.draw_arc(o, MR - 1.0, 0, TAU, 72, Color(1, 1, 1, 0.75), 1.6, true)
-	# الشمال
-	var nn: Vector2 = Vector2(at.call(p.x, p.z - 100.0)).normalized() * MR
-	over.draw_circle(o + nn, 10, Color("14181d"))
-	word(over, o + nn, "ش", 14)
+		put.call((at.call(g.x, g.z) as Vector2).limit_length(0.88), 0.115, "flag", GOLD, 1.0)
+	mkn = mk.size()
+	sgn = sg.size()
+	mk.resize(24)
+	mc.resize(24)
+	sg.resize(40)
+	var m: ShaderMaterial = mini.material
+	m.set_shader_parameter("mn", mkn)
+	m.set_shader_parameter("mk", mk)
+	m.set_shader_parameter("mc", mc)
+	m.set_shader_parameter("sn", sgn)
+	m.set_shader_parameter("seg", sg)
+	m.set_shader_parameter("turn", angle_difference(game.cy, game.facing()))
+	m.set_shader_parameter("nn", (at.call(p.x, p.z - 100.0) as Vector2).normalized())

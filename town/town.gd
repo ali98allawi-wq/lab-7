@@ -222,6 +222,7 @@ void fragment() {
 "
 const SKY := "
 shader_type sky;
+global uniform float sky_t;
 uniform sampler2D noi : filter_linear_mipmap, repeat_enable;
 uniform vec3 top : source_color = vec3(0.13, 0.30, 0.62);
 uniform vec3 mid : source_color = vec3(0.33, 0.55, 0.80);
@@ -246,13 +247,13 @@ void sky() {
 		vec2 id = floor(g);
 		float r = hs(id);
 		float d = length(fract(g) - 0.5 - (vec2(hs(id + 3.1), hs(id + 7.7)) - 0.5) * 0.6);
-		c += vec3(0.9, 0.95, 1.0) * step(0.93, r) * smoothstep(0.11, 0.0, d) * (0.5 + 0.5 * sin(TIME * 2.0 + r * 90.0)) * stars * smoothstep(0.0, 0.2, y);
+		c += vec3(0.9, 0.95, 1.0) * step(0.93, r) * smoothstep(0.11, 0.0, d) * (0.5 + 0.5 * sin(sky_t * 2.0 + r * 90.0)) * stars * smoothstep(0.0, 0.2, y);
 	}
 	float m = dot(EYEDIR, md);
 	if (!AT_CUBEMAP_PASS && stars > 0.0) { c += vec3(0.95, 0.96, 0.90) * smoothstep(0.99955, 0.9997, m) * stars * 1.3 + vec3(0.3, 0.36, 0.45) * pow(max(m, 0.0), 260.0) * 0.4 * stars; }
 	if (EYEDIR.y > 0.02) {
 		vec2 u = EYEDIR.xz / (EYEDIR.y + 0.14) * 0.085;
-		vec2 t = vec2(TIME * 0.0006, TIME * 0.0002);
+		vec2 t = vec2(sky_t * 0.0006, sky_t * 0.0002);
 		float n = texture(noi, u + t).b * 0.55 + texture(noi, u * 2.3 + 0.3 + t * 1.6).b * 0.28 + texture(noi, u * 5.1 + 0.7 + t * 2.2).b * 0.17;
 		float lim = mix(0.72, 0.30, cloud);
 		float k = smoothstep(lim, lim + 0.20, n) * smoothstep(0.02, 0.16, y);
@@ -414,6 +415,9 @@ func ground_y(x: float, z: float) -> float:
 
 
 func _light() -> void:
+	if not sky_reg:
+		sky_reg = true
+		RenderingServer.global_shader_parameter_add("sky_t", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
 	var we := WorldEnvironment.new()
 	env = Environment.new()
 	var sk := Sky.new()
@@ -452,7 +456,15 @@ func _light() -> void:
 	add_child(sun)
 
 
-func set_hour(h: float) -> void:
+# السما تنعكس على كل شي، وحساب انعكاسها ثقيل. فتتحدث كل ما تتغير فعلاً (تقريباً كل 10 ثواني)
+static var sky_reg: bool = false
+var sky_k: float = 0.0
+var sky_h: float = -9.0
+var sky_c: float = -9.0
+var sky_live: bool = false
+
+
+func set_hour(h: float, all: bool = true) -> void:
 	hour = fposmod(h, 24.0)
 	var i: int = 0
 	while i < DAY.size() - 2 and hour >= float(DAY[i + 1][0]):
@@ -479,13 +491,20 @@ func set_hour(h: float) -> void:
 	sun.light_energy = e * (1.0 - gr * 0.72)
 	night = smoothstep(0.10, -0.10, sd.y)
 	RenderingServer.global_shader_parameter_set("night", night)
-	for q in [["top", c[0]], ["mid", c[1]], ["low", c[2]], ["glow", c[3]], ["cl", c[4].lerp(Color(0.42, 0.44, 0.48), gr * 0.6)]]:
-		skym.set_shader_parameter(q[0], q[1])
-	skym.set_shader_parameter("sd", sd)
-	skym.set_shader_parameter("md", md)
-	skym.set_shader_parameter("stars", smoothstep(0.55, 1.0, night) * (1.0 - gr))
-	skym.set_shader_parameter("sunk", smoothstep(-0.12, 0.02, sd.y) * (1.0 - gr))
-	skym.set_shader_parameter("cloud", cloud)
+	if all or absf(hour - sky_h) > 0.028 or absf(cloud - sky_c) > 0.02:
+		sky_h = hour
+		sky_c = cloud
+		sky_live = true
+	else:
+		sky_live = false
+	if sky_live:
+		for q in [["top", c[0]], ["mid", c[1]], ["low", c[2]], ["glow", c[3]], ["cl", c[4].lerp(Color(0.42, 0.44, 0.48), gr * 0.6)]]:
+			skym.set_shader_parameter(q[0], q[1])
+		skym.set_shader_parameter("sd", sd)
+		skym.set_shader_parameter("md", md)
+		skym.set_shader_parameter("stars", smoothstep(0.55, 1.0, night) * (1.0 - gr))
+		skym.set_shader_parameter("sunk", smoothstep(-0.12, 0.02, sd.y) * (1.0 - gr))
+		skym.set_shader_parameter("cloud", cloud)
 	env.ambient_light_color = Color("7d93c4").lerp(Color("cfcdc8"), 1.0 - night)
 	env.ambient_light_sky_contribution = lerpf(0.55, 0.35, maxf(night, gr * 0.6))
 	env.ambient_light_energy = lerpf(float(a[8]), float(b[8]), k) * lerpf(1.12, 1.5, night) * (1.0 + gr * 0.5 * (1.0 - night))
@@ -908,6 +927,8 @@ func strike(p: Dictionary, v: Vector3, at: Vector3) -> void:
 
 
 func step(dt: float, at: Vector3) -> void:
+	sky_k += dt
+	RenderingServer.global_shader_parameter_set("sky_t", sky_k)
 	for p in down.duplicate():
 		p["free"] -= dt
 		if p["free"] <= 0.0:
@@ -939,12 +960,12 @@ func step(dt: float, at: Vector3) -> void:
 
 
 # الجودة: 0 خفيف، 1 متوسط، 2 عالي
-func set_quality(q: int) -> void:
+func set_quality(q: int, cut: int = 0) -> void:
 	quality = q
-	var k: float = [0.55, 0.8, 1.0][q]
+	var k: float = [0.55, 0.8, 1.0][q] * [1.0, 0.85, 0.72, 0.62][cut]
 	for r in ranged:
 		r[0].visibility_range_end = r[2] * k
 		r[1].visibility_range_begin = r[2] * k
-	sun.directional_shadow_max_distance = [34.0, 48.0, 62.0][q]
+	sun.directional_shadow_max_distance = [34.0, 48.0, 62.0][q] * [1.0, 0.85, 0.70, 0.60][cut]
 	sun.shadow_enabled = true
-	get_viewport().mesh_lod_threshold = [4.0, 3.0, 2.0][q]
+	get_viewport().mesh_lod_threshold = [4.0, 3.0, 2.0][q] + cut * 0.7

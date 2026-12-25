@@ -501,6 +501,7 @@ func apply_settings() -> void:
 	var goal: float = [640.0, 800.0, 1000.0][int(s["q"])]
 	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0 if dry else 0.97)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if int(s["q"]) == 0 else Viewport.MSAA_2X
+	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	low_n = 0
 	for k in s["vol"]:
 		snd.vol[k] = float(s["vol"][k])
@@ -589,7 +590,7 @@ func _sky(dt: float) -> void:
 	world.hour = h
 	if _sky_t <= 0.0:
 		_sky_t = 0.5
-		world.set_hour(h)
+		world.set_hour(h, false)
 		cars.sky(Color("2f66a8").lerp(Color("060a16"), world.night), Color("b9c9d6").lerp(Color("141d30"), world.night))
 
 
@@ -950,6 +951,7 @@ var sk_off: float = 9.0
 var sk_v: float = 0.0
 var _hs: float = -9.0
 var cam_low: float = 0.0
+var cam_k: float = 1.0
 var _pc: bool = false
 
 
@@ -1438,6 +1440,15 @@ func _camera(dt: float) -> void:
 	var e: Vector3 = o + b.z * dist
 	# ما تدخل بالحايط
 	var hit: Dictionary = me._ray(piv, e + b.z * 0.25, 1) if mode != "boat" else {}
+	if not hit.is_empty() and mode != "room":
+		# شي رفيع (عمود، شجرة، إشارة) ما يحرك الكاميرا: لازم الشعاعين الي على الجنبين يضربون هم
+		var n_hit: int = 0
+		for q in [-0.32, 0.32]:
+			if not me._ray(piv + b.x * q * 0.4, e + b.z * 0.25 + b.x * q, 1).is_empty():
+				n_hit += 1
+		if n_hit == 0:
+			hit = {}
+	var near_k: float = 1.0
 	var want_l: float = 0.0
 	if not hit.is_empty() and not (hit["collider"] is RigidBody3D):
 		var hd: float = piv.distance_to(hit["position"])
@@ -1449,7 +1460,12 @@ func _camera(dt: float) -> void:
 				if me._ray(piv, piv + b2.x * side + b2.z * (dist + 0.25), 1).is_empty():
 					want_l = q
 					break
-		e = piv.lerp(e, clampf((hd - 0.22) / piv.distance_to(e), 0.10, 1.0))
+		near_k = clampf((hd - 0.22) / piv.distance_to(e), 0.10, 1.0)
+	# تقرب بسرعة وتبعد على مهلها، وما تنط بفريم واحد
+	cam_k = lerpf(cam_k, near_k, 1.0 - exp(-dt * (22.0 if near_k < cam_k else 4.0)))
+	if near_k < cam_k and cam_k - near_k > 0.45:
+		cam_k = near_k + 0.45
+	e = piv.lerp(e, cam_k)
 	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
 	if mode != "room":
 		e.y = maxf(e.y, World.SEA + 0.35)
@@ -1581,7 +1597,13 @@ func _drive(dt: float, ok: bool) -> void:
 	var h: Dictionary = pad.held if ok else {}
 	var q: Dictionary = card()
 	car.gas = bot.get("gas", 1.0 if h.has("gas") else 0.0)
-	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0) if ok else 1.0
+	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0)
+	# قائمة مفتوحة: توگف السيارة وتبقى واگفة. البريك والسيارة واگفة معناه رجوع، فبعدها هاند بريك بس
+	if not ok:
+		car.gas = 1.0 if car.v < -1.0 else 0.0
+		car.brake = 1.0 if car.v > 1.0 else 0.0
+		if car.linear_velocity.length() < 0.25:
+			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
 	if want_out > 0.0:
 		want_out -= dt
 		car.gas = 0.0
@@ -1591,7 +1613,7 @@ func _drive(dt: float, ok: bool) -> void:
 		elif absf(car.v) <= 2.4:
 			leave()
 			return
-	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0)
+	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
 	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
@@ -1690,10 +1712,15 @@ func _watch_fps(dt: float) -> void:
 	if bot.is_empty() and t > 12.0:
 		var goal: float = minf(46.0, float(S["set"]["fps"]) * 0.78)
 		slow_t = slow_t + dt if Engine.get_frames_per_second() < goal and gpu_ms > 15.0 else maxf(0.0, slow_t - dt)
-		if slow_t > 3.0 and low_n < 3:
+		if slow_t > 3.0 and low_n < 4:
+			# القياس على التابلت: تنزيل الدقة يخرب الصورة وما يفيد. فأول شي نخفف البعيد والظل
 			low_n += 1
 			slow_t = 0.0
-			get_viewport().scaling_3d_scale *= 0.87
+			if low_n < 4:
+				world.set_quality(int(S["set"]["q"]), low_n)
+			else:
+				get_viewport().scaling_3d_scale = maxf(0.45, get_viewport().scaling_3d_scale * 0.90)
+			rec.ev("lighter", "درجة %d" % low_n)
 
 
 func _confirm(a: String, b: String, yes: String, cb: Callable, no: Callable = Callable()) -> void:
