@@ -217,6 +217,10 @@ func go() -> void:
 	g.bot = {"stick": Vector2.ZERO}
 	say("guest", press("guest"))
 	await wait(1.6)
+	if g.ui.kind == "cities":
+		await shot("03_cities")
+		press("city0")
+		await wait(1.6)
 	say("play", g.mode == "walk", g.mode)
 	await shot("04_welcome")
 	g.ui.close()
@@ -1379,8 +1383,15 @@ func p_bike() -> void:
 		await shot("87_lean_%s" % k)
 		say("leans " + k, absf(b.lean) > 0.12, b.lean)
 		g.bot = {"brake": 1.0}
-		await wait(2.2)
+		for i in 40:
+			await wait(0.1)
+			if b.v < 1.0:
+				break
 		g.bot = {}
+		await wait(0.6)
+		g.cy = b.global_rotation.y + PI / 2.0
+		await wait(0.7)
+		await shot("87_side_%s" % k)
 		say("bike upright " + k, b.global_basis.y.y > 0.93 and absf(b.v) < 1.5, [b.global_basis.y.y, b.v])
 		g._tap("exit")
 		await wait(1.8)
@@ -1409,10 +1420,10 @@ func p_bike() -> void:
 func p_dent() -> void:
 	g.ui.close()
 	var c: Array = g.free_curb(g.home())
-	var b: Node3D = g.fleet[0]
+	var q0: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	var b: Node3D = g.spawn_car(q0, c[0] + Vector3(0, 0.2, 0), c[1])
+	await wait(0.8)
 	g.put_me(c[0] + Vector3(3.2, 0.1, 0), 0.0)
-	b.global_transform = Transform3D(Basis(Vector3.UP, c[1]), c[0])
-	b.wake()
 	b.add_dent(b.global_basis.z, 0.17)
 	b.add_dent(b.global_basis.x, 0.14)
 	await wait(0.6)
@@ -1424,6 +1435,9 @@ func p_dent() -> void:
 	await wait(0.8)
 	await shot("88_dent")
 	g.me.visible = true
+	b.queue_free()
+	g.fleet.erase(b)
+	await wait(0.2)
 	# سيارة وحش: النزول والكاميرا
 	var q: Dictionary = {"k": "sedan", "c": "24435f", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 3, "r": 2, "t": 1, "s": 2, "n": 0}}
 	g.S["cars"].append(q)

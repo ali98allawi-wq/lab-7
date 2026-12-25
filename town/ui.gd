@@ -738,7 +738,7 @@ func garage() -> void:
 # ============ حركات ============
 
 func acts() -> void:
-	var v := open("acts", "حركات ورقصات", "dance", 600.0)
+	var v := open("acts", "الرقصات", "dance", 600.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
 	for q in Data.ACTS:
