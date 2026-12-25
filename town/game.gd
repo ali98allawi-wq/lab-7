@@ -802,7 +802,7 @@ func _swim(dt: float) -> bool:
 	var to: Vector3 = p + me.fwd() * me.vel * dt
 	if me._ray(Vector3(p.x, World.SEA - 0.3, p.z), Vector3(to.x, World.SEA - 0.3, to.z) + me.fwd() * 0.45, 1).is_empty():
 		p = to
-	var deep: float = -0.84 if k == "swim_m" else -1.36
+	var deep: float = -0.88 if k == "swim_m" else -1.36
 	p.y = lerpf(p.y, World.SEA + deep + sin(t * 1.7) * 0.04, minf(1.0, dt * 4.0))
 	me.global_position = p
 	me.state("walk")
@@ -834,9 +834,9 @@ func _swim_out() -> void:
 
 # ============ البلم ============
 
-const BOAT_Y := -0.20
+const BOAT_Y := -0.15
 # گعدته بالمصطبة الورا ومسكة الماطور، بإحداثيات البلم
-const SEAT := Vector3(0.40, 0.06, -0.97)
+const SEAT := Vector3(0.40, 0.10, -0.97)
 const TILLER := Vector3(0.18, 1.03 + BOAT_Y, -1.74)
 
 

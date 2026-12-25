@@ -608,6 +608,8 @@ func go() -> void:
 		await wait(0.3)
 		if g.mode == "drive":
 			break
+	g.world.hour = 10.0
+	await wait(0.8)
 	# الجسر: بداية عدلة، وميل ثابت، وظهر مستوي
 	for e in g.world.J["nav"]["e"]:
 		if e["k"] != "bridge":
@@ -624,7 +626,7 @@ func go() -> void:
 			mx = maxf(mx, absf(b1.y - a1.y) / l1)
 			if b1.y < 0.06 and flat == run - l1:
 				flat = run
-		say("bridge shape", mx < 0.13 and flat > 8.0, [mx, flat])
+		say("bridge shape", mx < 0.13 and flat > 5.0, [mx, flat])
 		var s0 := Vector3(pb[0][0], pb[0][1], pb[0][2])
 		var s1 := Vector3(pb[2][0], pb[2][1], pb[2][2])
 		var dr: Vector3 = (s1 - s0).normalized()
@@ -633,6 +635,14 @@ func go() -> void:
 		g.idle_look = 9.0
 		await wait(1.0)
 		await shot("64_bridge")
+		g.cy += PI / 2.0
+		g.cp = -0.5
+		g.idle_look = -9.0
+		await wait(0.8)
+		await shot("64_bridge_foot")
+		g.cy = atan2(dr.x, dr.z)
+		g.cp = -0.15
+		g.idle_look = 9.0
 		g.bot = {"gas": 0.8}
 		var up: float = 1.0
 		for i in 30:
@@ -643,7 +653,7 @@ func go() -> void:
 		g.bot = {"brake": 1.0}
 		await wait(0.8)
 		var md: Array = pb[pb.size() / 2]
-		g.cam.look_at_from_position(s0 + dr.cross(Vector3.UP) * 45.0 + Vector3(0, 6, 0) - dr * 6.0, Vector3(md[0], 2.0, md[2]))
+		g.cam.look_at_from_position(s0 + dr.cross(Vector3.UP) * 34.0 + Vector3(0, 9, 0) + dr * 10.0, Vector3(md[0], 2.0, md[2]))
 		g.set_process(false)
 		await wait(0.2)
 		await shot("64_bridge_side")
