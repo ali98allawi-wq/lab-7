@@ -107,22 +107,22 @@ func _build(k: String) -> void:
 	else:
 		_ward()
 	var rp := ReflectionProbe.new()
-	rp.size = Vector3(17, 6.4, 17)
-	rp.position = Vector3(0, 2.6, 0)
-	rp.origin_offset = Vector3(0, -1.2, 0)
+	rp.size = Vector3(17, 5.2, 17)
+	rp.position = Vector3(0, 2.0, 0)
+	rp.origin_offset = Vector3(0, -0.6, 0)
 	rp.interior = true
 	rp.box_projection = true
 	rp.update_mode = ReflectionProbe.UPDATE_ONCE
-	rp.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	rp.intensity = 0.75
 	n.add_child(rp)
 
 
 func _garage() -> void:
 	env.ambient_light_color = Color("c4d2e2")
-	env.ambient_light_energy = 0.55
-	_floor(Vector2(17, 17), "3a3f46", "1c1f24", 1.7)
-	var wall := _m("2b3037", 0.8)
-	var dark := _m("16191e", 0.6)
+	env.ambient_light_energy = 0.85
+	_floor(Vector2(17, 17), "565d66", "2a2e34", 1.7)
+	var wall := _m("4c5560", 0.8)
+	var dark := _m("23282f", 0.6)
 	for s in [-1.0, 1.0]:
 		_box(Vector3(s * 8.4, 2.6, 0), Vector3(0.2, 5.4, 17), wall)
 		_box(Vector3(0, 2.6, s * 8.4), Vector3(17, 5.4, 0.2), wall)
@@ -130,15 +130,15 @@ func _garage() -> void:
 		_box(Vector3(s * 8.18, 1.14, 0), Vector3(0.05, 0.05, 16.8), _m("ffb531", 0.5, 2.2))
 	_box(Vector3(0, 0.55, -8.25), Vector3(16.8, 1.1, 0.12), dark)
 	_box(Vector3(0, 1.14, -8.18), Vector3(16.8, 0.05, 0.05), _m("ffb531", 0.5, 2.2))
-	_box(Vector3(0, 5.35, 0), Vector3(17, 0.2, 17), dark)
+	_box(Vector3(0, 4.25, 0), Vector3(17, 0.2, 17), dark)
 	# أضوية السقف: خلية نحل
 	var led := BoxMesh.new()
 	led.size = Vector3(1.12, 0.05, 0.075)
-	led.material = _m("f2f7ff", 0.5, 3.4)
+	led.material = _m("f2f7ff", 0.5, 4.2)
 	var l: Array[Transform3D] = []
 	for i in range(-3, 4):
 		for j in range(-2, 3):
-			var c := Vector3(float(i) * 1.95, 5.16, float(j) * 2.25 + (1.125 if posmod(i, 2) == 1 else 0.0))
+			var c := Vector3(float(i) * 1.95, 4.10, float(j) * 2.25 + (1.125 if posmod(i, 2) == 1 else 0.0))
 			for q in 3:
 				var a: float = PI / 3.0 * float(q) + PI / 6.0
 				l.append(Transform3D(Basis(Vector3.UP, PI / 2.0 - a), c + Vector3(cos(a), 0, sin(a)) * 1.125))
@@ -192,16 +192,16 @@ func _garage() -> void:
 		_cyl(Vector3(q[0], 0.46, q[1]), 0.3, 0.92, _m(q[2], 0.4), -1.0, 24)
 		for y in [0.3, 0.62]:
 			_cyl(Vector3(q[0], y, q[1]), 0.315, 0.03, _m(q[2], 0.4), -1.0, 24)
-	_spot(Vector3(1.6, 5.0, 2.8), Vector3(0, 0.4, 0), "ffffff", 5.5, 46.0)
-	_omni(Vector3(-4.4, 4.2, 3.6), "dce9ff", 1.8, 10.0)
-	_omni(Vector3(4.6, 4.2, 4.0), "fff1dc", 1.8, 10.0)
-	_omni(Vector3(0, 3.6, -5.6), "ffd9a0", 1.5, 8.5)
+	_spot(Vector3(1.6, 3.95, 3.0), Vector3(0, 0.4, 0), "ffffff", 6.5, 52.0)
+	_omni(Vector3(-4.4, 3.4, 3.6), "dce9ff", 3.2, 10.0)
+	_omni(Vector3(4.6, 3.4, 4.0), "fff1dc", 3.2, 10.0)
+	_omni(Vector3(0, 3.0, -5.0), "ffd9a0", 3.0, 9.5)
 
 
 func _ward() -> void:
 	env.background_color = Color("181410")
 	env.ambient_light_color = Color("fff0de")
-	env.ambient_light_energy = 0.62
+	env.ambient_light_energy = 0.42
 	_floor(Vector2(11, 11), "8d7f70", "5d5348", 1.15)
 	var wall := _m("cfc4b4", 0.9)
 	var wood := _m("5b4030", 0.55)

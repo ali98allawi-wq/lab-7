@@ -6,9 +6,10 @@ static var H: Dictionary = {}
 static var B := PackedByteArray()
 static var meshes: Dictionary = {}
 static var mats: Dictionary = {}
+static var pcs: Dictionary = {}
 static var sh: Shader
 static var sh2: Shader
-const HAT_CUT := 0.035
+const HAT_CUT := 0.030
 
 const CODE := "
 shader_type spatial;
@@ -102,8 +103,13 @@ static func _mat(k: String, gain: Vector3, dye: String, lum: float, thin: float)
 
 
 # قطعة من مجسم موجود: بس المثلثات المطلوبة، ونقاطها بدون الزايد
-static func _piece(am: ArrayMesh, a: Array, ix: PackedInt32Array, off: Vector3, m: Material) -> void:
+static func _piece(am: ArrayMesh, a: Array, ix: PackedInt32Array, off: Vector3, m: Material, ck: String = "", at: PackedVector3Array = PackedVector3Array()) -> void:
 	if ix.is_empty():
+		return
+	# نفس القطعة ما تنحسب مرتين
+	if ck != "" and pcs.has(ck):
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pcs[ck])
+		am.surface_set_material(am.get_surface_count() - 1, m)
 		return
 	var mp: Dictionary = {}
 	var v := PackedVector3Array()
@@ -124,7 +130,7 @@ static func _piece(am: ArrayMesh, a: Array, ix: PackedInt32Array, off: Vector3, 
 		if k < 0:
 			k = v.size()
 			mp[q] = k
-			v.append(av[q] + off)
+			v.append((av[q] if at.is_empty() else at[k]) + off)
 			n.append(an[q])
 			u.append(au[q])
 			for j in range(q * 4, q * 4 + 4):
@@ -139,6 +145,8 @@ static func _piece(am: ArrayMesh, a: Array, ix: PackedInt32Array, off: Vector3, 
 	o[Mesh.ARRAY_BONES] = b
 	o[Mesh.ARRAY_WEIGHTS] = w
 	o[Mesh.ARRAY_INDEX] = ni
+	if ck != "":
+		pcs[ck] = o
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o)
 	am.surface_set_material(am.get_surface_count() - 1, m)
 
@@ -206,29 +214,36 @@ static func mesh(av: String, f: Dictionary, lv: int, arr: Callable, bones: Calla
 	var ey: float = d[0]
 	var hm: ShaderMaterial = _mat(hd, Vector3.ONE, "", 0.2, 0.0)
 	var hi: PackedInt32Array = _ix(ga["head"])
-	hi.append_array(_ix(ga["face"]))
-	var hr: PackedInt32Array = _ix(ga["hair"])
+	var hr: PackedInt32Array = _ix(ga["face"])
+	hr.append_array(_ix(ga["hair"]))
 	if hat != "":
 		var lim: float = ey - 0.05 if helm else ey + HAT_CUT
 		var vv: PackedVector3Array = ha[Mesh.ARRAY_VERTEX]
 		var o := PackedInt32Array()
+		# خوذة العامل تنشال من يلبس شفقة
+		var own: Dictionary = {}
+		if hd == "x11":
+			for q in _ix(ga["acc"]):
+				own[q] = true
 		for i in range(0, hr.size(), 3):
+			if own.has(hr[i]):
+				continue
 			if (vv[hr[i]].y + vv[hr[i + 1]].y + vv[hr[i + 2]].y) / 3.0 < lim:
 				o.append(hr[i])
 				o.append(hr[i + 1])
 				o.append(hr[i + 2])
 		hr = o
 	hi.append_array(hr)
-	_piece(am, ha, hi, off, hm)
+	_piece(am, ha, hi, off, hm, "%s|%s|%d|%d" % [av, hd, lv, 0 if hat == "" else (2 if helm else 1)])
 	var lu: Array = qb["lum"]
-	_piece(am, ba, _ix(gb["top"]), Vector3.ZERO, _mat(av, Vector3.ONE, str(f.get("top", "")), lu[0], 0.0))
-	_piece(am, ba, _ix(gb["bot"]), Vector3.ZERO, _mat(av, Vector3.ONE, str(f.get("bot", "")), lu[1], 0.0))
+	_piece(am, ba, _ix(gb["top"]), Vector3.ZERO, _mat(av, Vector3.ONE, str(f.get("top", "")), lu[0], 0.0), "t%s%d" % [av, lv])
+	_piece(am, ba, _ix(gb["bot"]), Vector3.ZERO, _mat(av, Vector3.ONE, str(f.get("bot", "")), lu[1], 0.0), "b%s%d" % [av, lv])
 	var tf: Array = qa["tone"][0]
 	var tb: Array = qb["tone"][1]
 	var gn := Vector3.ONE
 	if hd != av:
 		gn = Vector3(clampf(tf[0] / maxf(tb[0], 0.01), 0.35, 2.6), clampf(tf[1] / maxf(tb[1], 0.01), 0.35, 2.6), clampf(tf[2] / maxf(tb[2], 0.01), 0.35, 2.6))
-	_piece(am, ba, _ix(gb["skin"]), Vector3.ZERO, _mat(av, gn, "", 0.2, 0.005))
+	_piece(am, ba, _ix(gb["skin"]), Vector3.ZERO, _mat(av, gn, "", 0.2, 0.005), "s%s%d" % [av, lv])
 	if lv < 2:
 		var mid := Vector3(0, ey, (float(d[3]) + float(d[4])) / 2.0 - 0.004) + off
 		var hw: float = d[2]
@@ -242,8 +257,9 @@ static func mesh(av: String, f: Dictionary, lv: int, arr: Callable, bones: Calla
 			_thing(am, str(f["glass"]), Vector3(0, ey + 0.002, float(d[1]) + 0.016) + off, Vector3(maxf(1.0, (hw + 0.004) / 0.077), 1, 1), 5)
 		if str(f.get("mask", "")) != "" and not helm:
 			var ma: Array = arr.call("av_x9", lv)
-			var mo: Vector3 = _joint(hb, 5) - _joint(bones.call("av_x9"), 5) + off
-			_piece(am, ma, _ix(H["k"]["x9"]["l"][lv]["acc"]), mo + Vector3(0, 0, 0.004), _mat("x9", Vector3.ONE, {"mask_black": "17191d", "mask_white": "eceef0"}.get(str(f["mask"]), ""), 0.45, 0.0))
+			var mq: Array = ga["mask"]
+			var mp: PackedVector3Array = B.slice(int(mq[0]), int(mq[0]) + int(mq[1]) * 12).to_vector3_array()
+			_piece(am, ma, _ix(H["k"]["x9"]["l"][lv]["acc"]), off, _mat("x9", Vector3.ONE, {"mask_black": "17191d", "mask_white": "eceef0"}.get(str(f["mask"]), ""), 0.45, 0.0), "", mp)
 		if str(f.get("bag", "")) != "":
 			var bo: Vector3 = _joint(bb, 3) + Vector3(0, 0.03, -0.075)
 			_thing(am, str(f["bag"]), bo, Vector3.ONE, 3)

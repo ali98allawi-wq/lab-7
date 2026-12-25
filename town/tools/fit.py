@@ -39,6 +39,21 @@ for k in KS:
             fa=w&(Y.mean(1)>ny+.05)&(Y.mean(1)<ny+.12)&(Z.mean(1)>.02);tf=lin_(np.median(C[fa],0)[:3]);tb=tone(a,lab,C,2);tb=tf if tb is None else tb
             cl=lambda m:(lin_(np.median(C[m],0)[:3])@[.0722,.7152,.2126] if m.any() else .2)
             H['k'][k]['tone']=[[round(float(v),4) for v in tf[::-1]],[round(float(v),4) for v in tb[::-1]]];H['k'][k]['lum']=[round(float(cl((lab==0)&t)),4),round(float(cl((lab==0)&~t&(Y.mean(1)>.25))),4)]
+# ---- الماسك مفصّل على كل وجه: كل نقطة تنطلع برّه الجلد
+def rayr(P,T,o,d):
+    A,B,C=P[T[:,0]],P[T[:,1]],P[T[:,2]];e1=B-A;e2=C-A;h=np.cross(d,e2);a=(e1*h).sum(1);ok=abs(a)>1e-12;f=np.where(ok,1/np.where(ok,a,1),0);s_=o-A;u=f*(s_*h).sum(1);q=np.cross(s_,e1);v=f*(q@d);t=f*(e2*q).sum(1);m=ok&(u>=-.01)&(v>=-.01)&(u+v<=1.02)&(t>0);return t[m].max() if m.any() else 0.
+for lv in(0,1):
+    a9,l9,_=split('x9',lv);q=H['k']['x9']['l'][lv]['acc'];ix=np.frombuffer(bytes(blob),'<i4',q[1],q[0]);_,fi=np.unique(ix,return_index=True);U=ix[np.sort(fi)];P9=a9['V'][U];mp={v:i for i,v in enumerate(U)};TT=np.array([mp[v] for v in ix]).reshape(-1,3);w=np.unique(np.round(P9*4e3).astype(int),axis=0,return_inverse=True)[1].reshape(-1);d9=DIM['x9'];E=np.concatenate([w[TT[:,[0,1]]],w[TT[:,[1,2]]],w[TT[:,[2,0]]]]);E=np.concatenate([E,E[:,::-1]]);nw=w.max()+1
+    for k in KS:
+        a,lab,C=split(k,lv);d=DIM[k];g=H['k'][k]['l'][lv];rd=lambda n:np.frombuffer(bytes(blob),'<i4',g[n][1],g[n][0]).reshape(-1,3)
+        T_=np.concatenate([rd('head')]+([rd('face')] if k!='x9' else []));P=P9.copy();P[:,1]+=d['eye'][0]-d9['eye'][0];P[:,2]+=d['eye'][1]-d9['eye'][1];P[:,0]*=max(1,d['hw']/d9['hw'])
+        zc=(d['zf']+d['zb'])/2;Q=np.zeros((nw,3));Q[w]=P;up=np.zeros(nw);r0=np.zeros(nw);D=np.zeros((nw,3))
+        for i in range(nw):
+            v=Q[i]-[0,Q[i,1],zc];r=np.linalg.norm(v);D[i]=v/max(r,1e-6);r0[i]=r;hit=rayr(a['V'],T_,np.array([0,Q[i,1],zc]),D[i]);up[i]=max(0,(hit if hit<r+.05 else 0)+.0065-r)
+        z=up.copy();cn=np.maximum(np.bincount(E[:,0],minlength=nw),1)
+        for _ in range(4):z=np.maximum(up,.5*z+.5*np.bincount(E[:,0],z[E[:,1]],minlength=nw)/cn)
+        Q+=D*z[:,None];F=Q[w];o=len(blob);blob.extend(F.astype('<f4').tobytes());g['mask']=[o,len(F)]
+        if lv==0:print(k,'mask lift',up.max().round(3),z.mean().round(3))
 # ---- قطع مرسومة: نقاط، اتجاه، لون، خشونة، عظم
 class M:
     def __init__(s):s.P=[];s.N=[];s.C=[];s.R=[];s.T=[];s.n=0

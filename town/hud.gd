@@ -214,6 +214,7 @@ func _pin_step() -> void:
 		pin_a.rotation = d.angle()
 	pin_a.visible = not inn
 	pin.position = p.round()
+	pin_t.position.y = 28.0 if p.y < hi.y - 4.0 else -58.0
 	pin.visible = true
 	if pin_n != str(g["i"]):
 		pin_n = str(g["i"])

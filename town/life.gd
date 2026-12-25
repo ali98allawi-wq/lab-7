@@ -38,17 +38,17 @@ func _rings() -> void:
 		var at := Vector3(s["p"][0], 0.19, s["p"][1])
 		_ring(at, r, col, sh, fs, 4.6)
 		var q := QuadMesh.new()
-		q.size = Vector2(1.7, 1.7)
+		q.size = Vector2(1.35, 1.35)
 		var m := ShaderMaterial.new()
 		m.shader = si
-		m.set_shader_parameter("c", Vector3(col.r, col.g, col.b))
+		m.set_shader_parameter("c", col)
 		m.set_shader_parameter("ico", p.icons)
 		var i: int = p.ic.get(d[1], 0)
 		m.set_shader_parameter("cell", Vector4(float(i % p.icn) * p.icz / sz.x, float(i / p.icn) * p.icz / sz.y, p.icz / sz.x, p.icz / sz.y))
 		q.material = m
 		var o := MeshInstance3D.new()
 		o.mesh = q
-		o.position = at + Vector3(0, 3.35, 0)
+		o.position = at + Vector3(0, 3.25, 0)
 		o.visibility_range_end = 130.0
 		o.custom_aabb = AABB(Vector3(-1.2, -1.2, -1.2), Vector3(2.4, 2.4, 2.4))
 		var t := Label3D.new()
@@ -56,7 +56,7 @@ func _rings() -> void:
 		t.font = p.font
 		t.font_size = 72
 		t.outline_size = 20
-		t.pixel_size = 0.0066
+		t.pixel_size = 0.0052
 		t.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		t.outline_modulate = Color(0.03, 0.04, 0.06, 0.85)
 		t.position = at + Vector3(0, 2.14, 0)

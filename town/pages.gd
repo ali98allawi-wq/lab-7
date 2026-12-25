@@ -92,6 +92,7 @@ func shell(k: String, title_t: String, icon_k: String, tint: Color, w: float, ba
 	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	ui.tips.anchor_left = (1.0 - w) / 2.0 if w < 1.0 else 0.5
 	ui.tips.anchor_right = ui.tips.anchor_left
+	ui.tips.offset_top = 82.0 if w < 1.0 else ui.get_viewport_rect().size.y - 150.0
 	if ui.bigl != null and is_instance_valid(ui.bigl):
 		ui.bigl.queue_free()
 	ui.header(v, title_t, icon_k, tint, back)
@@ -276,7 +277,7 @@ func _cat(p: Node, q: Array, tint: Color) -> void:
 	var on: bool = q[0] == cat
 	var b := Button.new()
 	b.name = "cat_" + q[0]
-	b.custom_minimum_size = Vector2(92, 72)
+	b.custom_minimum_size = Vector2(92, 54)
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.focus_mode = Control.FOCUS_NONE
 	for z in ["normal", "hover", "pressed"]:
@@ -293,7 +294,7 @@ func _cat(p: Node, q: Array, tint: Color) -> void:
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
 	var t := photo(q[2] if q[2] != "" else "face_" + str(wr["hd"]))
-	t.custom_minimum_size.y = 40
+	t.custom_minimum_size.y = 28
 	t.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c.add_child(t)
 	ui.lab(c, q[1], 15, TXT if on else SUB, HORIZONTAL_ALIGNMENT_CENTER)
@@ -304,7 +305,7 @@ func _style(id: String) -> void:
 	var b: Button = cards[id]
 	var on: bool = id == pick
 	for z in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(z, shade(BOX2 if on else BOX, 12, Color.WHITE if on else Color.TRANSPARENT, 4))
+		b.add_theme_stylebox_override(z, shade(Color("46525f") if on else Color("2c3641"), 12, Color.WHITE if on else Color.TRANSPARENT, 4))
 
 
 func _card(p: Node, id: String) -> void:
@@ -793,7 +794,7 @@ func dealer(i: int) -> void:
 	var tint := Color(str(h[2]))
 	var hex: String = Data.COLORS[d_c] if k != "taxi" else "e0a010"
 	game.stage_show("car", {"k": k, "c": hex})
-	var v := shell("cars", h[0], h[1], tint, 0.44)
+	var v := shell("cars", h[0], h[1], tint, 0.5)
 	var r: HBoxContainer = ui.row(v)
 	var a: Button = ui.btn(r, "", func() -> void: dealer(d_i - 1), BOX2, TXT, "right", 60.0)
 	a.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -891,7 +892,7 @@ func tune() -> void:
 	var tint := Color("b05cff")
 	game.stage_show("car", {"k": q["k"], "c": t_c, "m": t_m})
 	game.car.visible = false
-	var v := shell("tune", ui._head()[0], "tune", tint, 0.5)
+	var v := shell("tune", ui._head()[0], "tune", tint, 0.54)
 	ui.on_close = func() -> void:
 		if game.car != null:
 			game.car.visible = true
@@ -980,7 +981,7 @@ func tune_cart() -> void:
 	if l.is_empty():
 		re_tune()
 		return
-	var v := shell("tune", "السلة", "bag", Color("b05cff"), 0.5, re_tune)
+	var v := shell("tune", "السلة", "bag", Color("b05cff"), 0.54, re_tune)
 	var s: VBoxContainer = ui.scroll(v)
 	var sum: int = 0
 	var q: Dictionary = game.card()

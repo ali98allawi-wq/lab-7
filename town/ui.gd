@@ -248,10 +248,9 @@ func header(v: VBoxContainer, title_t: String, icon_k: String, tint: Color, back
 	bx.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bx.add_child(pic(icon_k, 32, INK))
 	h.add_child(bx)
-	lab(h, title_t, 28)
-	var sp := Control.new()
-	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(sp)
+	var tl := lab(h, title_t, 28)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tl.clip_text = true
 	if game.mode != "menu":
 		var m := PanelContainer.new()
 		m.add_theme_stylebox_override("panel", sb(BOX, 14, Color.TRANSPARENT, 10))
@@ -326,6 +325,7 @@ func _tips_at(mid: bool) -> void:
 	tips.anchor_right = a
 	tips.offset_left = -330
 	tips.offset_right = 330
+	tips.offset_top = 82
 
 
 func toast(t: String, bad: bool = false) -> void:

@@ -1768,7 +1768,7 @@ func _stage_cam(dt: float) -> void:
 	# الهدف: ارتفاع النظر، البعد، وارتفاع العين
 	var w := Vector4(0.95, 3.5, 1.35, 0.0)
 	if big:
-		w = Vector4(0.62, 7.4, 1.75, 0.0)
+		w = Vector4(0.86, 8.6, 1.55, 0.0)
 	elif st_focus == "head":
 		w = Vector4(1.60, 1.25, 1.66, 0.0)
 	elif st_focus == "back":
