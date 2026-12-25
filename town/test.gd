@@ -357,7 +357,33 @@ func go() -> void:
 			say("pick x10", press("x10"))
 			await wait(0.3)
 			await shot("30_clothes2")
+			var fp: Array = []
+			for c5 in g.fleet:
+				fp.append(c5.global_position)
 			say("buy look", press("buy"))
+			await wait(0.6)
+			say("cars keep place", g.fleet.size() == fp.size() and (fp.is_empty() or g.fleet[0].global_position.distance_to(fp[0]) < 0.7), [g.fleet.size(), fp.size()])
+			for c5 in g.fleet:
+				say("driver looks like me", str(c5.get_meta("look_av")) == str(g.S["av"]), c5.get_meta("look_av"))
+			if not g.fleet.is_empty():
+				g.ui.close()
+				g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+				await wait(0.4)
+				g._tap("ride")
+				for z5 in 20:
+					await wait(0.3)
+					if g.mode == "drive":
+						break
+				say("rides after new look", g.mode == "drive", g.mode)
+				g.cy += 2.4
+				await wait(0.4)
+				await shot("33_new_driver")
+				g.leave()
+				for z5 in 20:
+					await wait(0.3)
+					if g.mode == "walk":
+						break
+				say("out after new look", g.mode == "walk", g.mode)
 			await wait(0.3)
 			say("wears", g.S["av"] == "x10")
 		if k == "cars":

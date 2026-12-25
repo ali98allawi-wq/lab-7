@@ -262,9 +262,22 @@ func _make_me(av: String = "") -> void:
 		if v > 9.5:
 			hurt((v - 9.0) * 6.0)
 		snd.hit("land", 1.0))
-	# سيارات الأسطول بيها نسخة السايق: تنبني من جديد بشكله
-	for c in fleet:
-		c.set_meta("old", true)
+	_fresh_cars()
+
+
+# السيارة بيها نسخة من السايق: إذا اللاعب بدّل شكله تنبني من جديد بنفس مكانها
+func _fresh_cars() -> void:
+	for c in fleet.duplicate():
+		if not c.has_meta("card") or str(c.get_meta("look_av", "")) == str(S["av"]):
+			continue
+		var at: Transform3D = c.global_transform
+		var q: Dictionary = c.get_meta("card")
+		if car == c:
+			car = null
+		fleet.erase(c)
+		remove_child(c)
+		c.queue_free()
+		spawn_car(q, at.origin + Vector3(0, 0.05, 0), atan2(at.basis.z.x, at.basis.z.z))
 
 
 func home() -> Vector3:
