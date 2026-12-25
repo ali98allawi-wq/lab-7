@@ -418,6 +418,8 @@ func _faint() -> void:
 
 func put_me(p: Vector3, yw: float) -> void:
 	world.stream(p, true)
+	if me.act_on != "":
+		me.act_stop()
 	me.reset()
 	me.visible = true
 	me.global_position = p
@@ -1333,10 +1335,10 @@ func _camera(dt: float) -> void:
 	else:
 		var d: Dictionary = Cars.DATA[car.kind]
 		var ct: Transform3D = car.get_global_transform_interpolated()
-		h = float(d["top"]) * 0.78
+		h = float(d["top"]) * 0.60
 		at = ct.origin + Vector3(0, h, 0)
 		var k: float = smoothstep(4.0, 34.0, absf(car.v))
-		want_d = (float(d["l"]) + 3.3 + 0.7 * k) * [1.0, 1.25, 0.82][cam_far]
+		want_d = (float(d["l"]) + 3.7 + 0.8 * k) * [1.0, 1.25, 0.82][cam_far]
 		want_f = 56.0 + 14.0 * k
 		if mode != "drive":
 			var fs: Vector3 = ct.basis.z

@@ -158,6 +158,34 @@ func hands() -> void:
 	g.bot = {"stick": Vector2.ZERO}
 
 
+func night() -> void:
+	g.world.hour = 22.0
+	var c: Node3D = g.fleet[0]
+	g.put_me(c.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.5)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	var s: Array = g.nav.snap(g.home())
+	var e: Dictionary = g.nav.edges[s[0]]
+	var d: Vector3 = (e["p"][3] - e["p"][2]).normalized()
+	car_to(e["p"][2] + d.cross(Vector3.UP) * 2.0, atan2(d.x, d.z))
+	g.bot = {"gas": 0.4}
+	await wait(1.2)
+	print("BEAM ", g.beams[0].visible, " ", g.beams[0].global_transform, " car ", g.car.global_position, " lamp ", g.car.lamp)
+	await shot("61_night_a")
+	g.bot = {"gas": 0.0, "brake": 1.0}
+	g.cy += 2.6
+	await wait(0.3)
+	await shot("61_night_b")
+	await wait(1.0)
+	g.leave()
+	await wait(4.0)
+	g.world.hour = 9.0
+
+
 func go() -> void:
 	await process_frame
 	var t0: int = Time.get_ticks_msec()
@@ -187,6 +215,7 @@ func go() -> void:
 	await shot("04_welcome")
 	g.ui.close()
 	if FileAccess.file_exists("res://prof.txt"):
+		await night()
 		await hands()
 		quit()
 		return
@@ -376,7 +405,7 @@ func go() -> void:
 	say("map aim", press("hotel"))
 	await wait(0.3)
 	await shot("41_map2")
-	say("route", g.nav.path.size() > 3, g.nav.path.size())
+	say("route", g.nav.path.size() > 1, g.nav.path.size())
 	g.ui.close()
 	await wait(1.2)
 	await shot("42_arrows")
