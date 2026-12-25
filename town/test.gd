@@ -881,6 +881,18 @@ func online() -> void:
 	await shot("72_chat")
 	say("friend hears me", hear.size() == 3, hear)
 	g.ui.close()
+	# عداد المشاهدين بالفندق
+	g.ui.spot = g.world.J["spot"][spot_i("hotel")]
+	g.ui.spot_i = spot_i("hotel")
+	g.ui.pg.hotel("all", 204)
+	tx.call("v", {"r": g.ui.spot_i * 1000 + 204})
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 5000 and g.ui.win.find_child("eyes", true, false) == null:
+		pump.call()
+		await process_frame
+	say("eye counter", g.ui.win.find_child("eyes", true, false) != null)
+	await shot("73_eyes")
+	g.ui.close()
 	tx.call("x", {})
 	t0 = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 4000 and not N.others.is_empty():

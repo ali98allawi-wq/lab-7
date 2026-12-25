@@ -529,6 +529,7 @@ func hotel(tab: String = "", n: int = 0, page: int = -1) -> void:
 	var l: Array = all.filter(func(q: int) -> bool: return h_tab == "all" or room_state(q) == h_tab)
 	if h_n == 0 or not h_n in all:
 		h_n = all[0]
+	game.net.eye(ui.spot_i * 1000 + h_n)
 	var pages: int = maxi(1, int(ceilf(l.size() / 12.0)))
 	h_page = clampi(h_page, 0, pages - 1)
 	var v := shell("hotel", ui._head()[0], "hotel", tint, 1.0)
@@ -610,6 +611,10 @@ func _room_info(c: VBoxContainer, n: int, tint: Color) -> void:
 	var sp := Control.new()
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(sp)
+	var ey: int = game.net.eyes(ui.spot_i * 1000 + n)
+	if ey > 0:
+		h.add_child(ui.pic("eye", 26, GOLD))
+		ui.lab(h, str(ey), 22, GOLD).name = "eyes"
 	h.add_child(ui.pic("car", 26, TXT))
 	ui.lab(h, "+%d" % Data.room_spots(n), 22)
 	var p: Array = Data.room_price(n)

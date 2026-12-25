@@ -489,11 +489,12 @@ func _card() -> void:
 	var g: Dictionary = game.nav.goal
 	if not g.is_empty() and not room:
 		var t: String = "%s  %s" % [g["n"], game.nav.far_text(game.nav.total)]
-		var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 64.0
-		var r := Rect2(size.x / 2.0 - w / 2.0, 22, w, 44)
+		var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 54.0
+		# بين بطاقة اللاعب وأزرار فوگ
+		var r := Rect2((x + 216.0 + size.x - 544.0) / 2.0 - w / 2.0, 28, w, 38)
 		_pill(r, Color(0.04, 0.05, 0.07, 0.6))
-		icon(self, str(g["i"]), Vector2(r.end.x - 24, 44), 26, GOLD)
-		word(self, Vector2(r.position.x + (w - 34) / 2.0, 44), t, 20)
+		icon(self, str(g["i"]), Vector2(r.end.x - 21, 47), 22, GOLD)
+		word(self, Vector2(r.position.x + (w - 30) / 2.0, 47), t, 17)
 
 
 func _pill(r: Rect2, c: Color) -> void:

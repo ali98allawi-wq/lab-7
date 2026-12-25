@@ -179,6 +179,8 @@ func close() -> void:
 		win = null
 	kind = ""
 	_tips_at(true)
+	if game.net != null:
+		game.net.eye(0)
 	game.stage_clear()
 	if on_close.is_valid():
 		var c: Callable = on_close

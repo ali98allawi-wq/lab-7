@@ -30,6 +30,8 @@ var last_l: String = ""
 var last_p: Array = []
 var still: float = 0.0
 var clock: float = 0.0
+var eye_t: float = -9.0
+var eye_n: int = 0
 
 
 func _ready() -> void:
@@ -187,6 +189,17 @@ func _who() -> void:
 	cast("w", {"n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
 
 
+# أي غرفة أباوع عليها: رقم الفندق والغرفة. صفر = ولا وحدة
+func eye(r: int) -> void:
+	if r != eye_n:
+		eye_n = r
+		cast("v", {"r": r})
+
+
+func eyes(r: int) -> int:
+	return others.values().filter(func(o: Dictionary) -> bool: return int(o["eye"]) == r).size()
+
+
 func say(t: String) -> bool:
 	t = clean(t, 90)
 	if t == "":
@@ -253,7 +266,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 	if not others.has(i):
 		if others.size() >= MAX:
 			return
-		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0}
+		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0}
 		# لاعب جديد: نعرّفه بنفسنا
 		full_t = minf(full_t, randf_range(0.1, 0.6))
 	var o: Dictionary = others[i]
@@ -280,6 +293,11 @@ func _hear(ev: String, d: Dictionary) -> void:
 			o["q"].append({"t": t, "m": int(num(s[0], 0, 4)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11])})
 			if o["q"].size() > 14:
 				o["q"].pop_front()
+		"v":
+			o["eye"] = int(num(d.get("r", 0), 0.0, 1e6))
+			if game.ui.kind == "hotel" and clock - eye_t > 1.0:
+				eye_t = clock
+				game.ui.pg.hotel()
 		"m":
 			if clock - float(o["msg"]) < 0.8:
 				return
