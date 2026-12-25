@@ -31,6 +31,7 @@ var last_p: Array = []
 var still: float = 0.0
 var clock: float = 0.0
 var eye_t: float = -9.0
+var last_ms: int = 0
 var eye_n: int = 0
 
 
@@ -58,6 +59,8 @@ func _open() -> void:
 
 
 func _drop() -> void:
+	if ws != null and game.rec != null:
+		game.rec.ev("net", "انقطع %d %s" % [ws.get_close_code(), ws.get_close_reason()])
 	if ws != null:
 		ws.close()
 	ws = null
@@ -80,7 +83,11 @@ func cast(ev: String, d: Dictionary) -> void:
 		sent += 1
 
 
-func step(dt: float) -> void:
+func step(_d: float) -> void:
+	# وقت حقيقي مو وقت اللعبة: حتى النبضات ما تتأخر من الجهاز يتقطع
+	var now: int = Time.get_ticks_msec()
+	var dt: float = clampf(float(now - last_ms) / 1000.0, 0.0, 1.0) if last_ms > 0 else 0.0
+	last_ms = now
 	clock += dt
 	if not want():
 		if ws != null:

@@ -132,12 +132,19 @@ func price(p: Node, k: int, g: int, z: int = 18, al: int = HORIZONTAL_ALIGNMENT_
 	r.alignment = BoxContainer.ALIGNMENT_CENTER if al == HORIZONTAL_ALIGNMENT_CENTER else BoxContainer.ALIGNMENT_BEGIN
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if g > 0:
-		r.add_child(ui.pic("star", z + 2, GEM))
+		r.add_child(gem(z + 8))
 		ui.lab(r, str(g), z, GEM)
 	if k > 0:
 		ui.lab(r, Data.cash(k), z, Color("7ee2a0"))
 	if g <= 0 and k <= 0:
 		ui.lab(r, "مجاني", z, Color("7ee2a0"))
+
+
+func gem(z: float) -> TextureRect:
+	var t := photo("gem")
+	t.custom_minimum_size = Vector2(z, z)
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return t
 
 
 func wipe(c: Node) -> void:

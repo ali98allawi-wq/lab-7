@@ -265,7 +265,7 @@ func header(v: VBoxContainer, title_t: String, icon_k: String, tint: Color, back
 		gm.add_theme_stylebox_override("panel", sb(BOX, 14, Color.TRANSPARENT, 10))
 		gm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var gr := row(gm, 6)
-		gr.add_child(pic("star", 22, Color("5fe0d8")))
+		gr.add_child(pg.gem(28))
 		lab(gr, str(int(game.S["gem"])), 20)
 		h.add_child(gm)
 	var bg := btn(h, "", func() -> void: game.rec.send(), BOX2, SUB, "bug", 50.0)

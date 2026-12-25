@@ -246,6 +246,8 @@ func go() -> void:
 	if FileAccess.file_exists("res://prof.txt"):
 		await night()
 		await hands()
+		for z in 3:
+			await online()
 		quit()
 		return
 	await wait(2.0)
@@ -802,6 +804,7 @@ func go() -> void:
 func online() -> void:
 	var N: Node = g.net
 	N.room_n = "citytest%d" % randi()
+	N.log_l = []
 	N.on = true
 	var acc: Script = load("res://account.gd")
 	var w := WebSocketPeer.new()
@@ -809,6 +812,7 @@ func online() -> void:
 	var t0: int = Time.get_ticks_msec()
 	var up: bool = false
 	var hear: Dictionary = {}
+	var hb: Array = [Time.get_ticks_msec(), Time.get_ticks_msec(), 0, ""]
 	var tx := func(ev: String, d: Dictionary) -> void:
 		d["i"] = "abcdef0123"
 		w.send_text(JSON.stringify({"topic": "realtime:" + N.room_n, "event": "broadcast", "payload": {"type": "broadcast", "event": ev, "payload": d}, "ref": "5"}))
@@ -816,12 +820,17 @@ func online() -> void:
 		# بسرعة حقيقية: الخادم يقطع الي يرسل دفعات
 		OS.delay_msec(12)
 		w.poll()
+		if Time.get_ticks_msec() - int(hb[0]) > 15000 and w.get_ready_state() == WebSocketPeer.STATE_OPEN:
+			hb[0] = Time.get_ticks_msec()
+			w.send_text(JSON.stringify({"topic": "phoenix", "event": "heartbeat", "payload": {}, "ref": "hb"}))
 		if w.get_ready_state() == WebSocketPeer.STATE_CLOSED and not hear.has("cut"):
 			hear["cut"] = true
-			print("NET cut ", w.get_close_code(), " ", w.get_close_reason())
+			print("NET cut ", w.get_close_code(), " ", w.get_close_reason(), " ms ", Time.get_ticks_msec() - int(hb[1]), " heard ", hb[2], " last ", hb[3])
 		var r: bool = false
 		while w.get_available_packet_count() > 0:
 			var x: String = w.get_packet().get_string_from_utf8()
+			hb[2] = int(hb[2]) + 1
+			hb[3] = x.substr(0, 300)
 			if x.contains("phx_reply") and x.contains("ok"):
 				r = true
 			for k in ["\"w\"", "\"p\"", "\"m\""]:

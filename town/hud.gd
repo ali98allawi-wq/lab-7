@@ -485,6 +485,10 @@ func _card() -> void:
 	var h: float = game.world.hour
 	icon(self, "moon" if game.world.night > 0.5 else ("rain" if game.weather == "rain" else ("cloud" if game.weather == "cloud" else "sun")), Vector2(x + 14, 98), 20, Color(1, 1, 1, 0.9))
 	word(self, Vector2(x + 30, 98), "%02d:%02d" % [int(h), int(fposmod(h, 1.0) * 60.0)], 17, Color(1, 1, 1, 0.9), -1)
+	var gt: Texture2D = game.ui.Pages.tex("gem")
+	if gt != null:
+		draw_texture_rect(gt, Rect2(x + 94, 85, 26, 26), false)
+		word(self, Vector2(x + 124, 98), str(int(S["gem"])), 17, Color("8ff2ea"), -1)
 	# الهدف
 	var g: Dictionary = game.nav.goal
 	if not g.is_empty() and not room:
