@@ -50,7 +50,7 @@ func _process(dt: float) -> void:
 			changed.emit()
 
 
-func _get(u: String, hd: PackedStringArray, sec: float) -> PackedByteArray:
+func _pull(u: String, hd: PackedStringArray, sec: float) -> PackedByteArray:
 	var h := HTTPRequest.new()
 	h.timeout = sec
 	h.use_threads = true
@@ -73,7 +73,7 @@ func _urls(f: String, ref: String) -> Array:
 # يرجع صح إذا وصلنا للسيرفر
 func look() -> bool:
 	for u in _urls("news.json", BRANCH):
-		var b: PackedByteArray = await _get(u[0], u[1], 10.0)
+		var b: PackedByteArray = await _pull(u[0], u[1], 10.0)
 		if b.is_empty():
 			continue
 		var d: Variant = JSON.parse_string(b.get_string_from_utf8())
@@ -102,7 +102,7 @@ func press() -> void:
 	game.ui.toast("ننزل التحديث %d" % int(next["n"]))
 	var z := PackedByteArray()
 	for u in _urls(str(next["f"]), str(next.get("ref", BRANCH))):
-		var b: PackedByteArray = await _get(u[0], u[1], 90.0)
+		var b: PackedByteArray = await _pull(u[0], u[1], 90.0)
 		if not b.is_empty():
 			z = _open(b)
 			if not z.is_empty():
