@@ -147,7 +147,7 @@ func go() -> void:
 			break
 	say("drive", g.mode == "drive", g.mode)
 	# سياقة وحدها على خط الشارع
-	var r: Array = g.nav.curb(g.car.global_position)
+	var r: Array = g.free_curb(g.car.global_position, g.car)
 	car_to(r[0], r[1])
 	await wait(0.6)
 	var a: Vector3 = g.car.global_position
@@ -168,10 +168,10 @@ func go() -> void:
 		var o: Vector3 = pl["at"].origin
 		var rr: Array = g.nav.snap(o)
 		var e: Dictionary = g.nav.edges[rr[0]]
-		var d: Vector3 = (e["p"][rr[1]] - e["p"][rr[1] - 1]).normalized()
-		car_to(o - d * 22.0, atan2(d.x, d.z))
+		var d: Vector3 = ((o - rr[3]) * Vector3(1, 0, 1)).normalized()
+		car_to(o - d * 8.0, atan2(d.x, d.z))
 		await wait(0.3)
-		g.car.linear_velocity = d * 17.0
+		g.car.linear_velocity = d * 14.0
 		g.bot = {"gas": 1.0}
 		for i in 14:
 			await wait(0.12)
@@ -334,7 +334,12 @@ func go() -> void:
 		g.world.hour = h
 		await wait(1.0)
 		await shot("60_h%d" % int(h))
-	var cc: Node3D = g.fleet[0]
+	g.call_car(0, true)
+	await wait(0.6)
+	var cc: Node3D = g.near_car()
+	for q in g.fleet:
+		if q.has_meta("card") and q.get_meta("card") == g.S["cars"][0]:
+			cc = q
 	g.put_me(cc.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
 	await wait(0.4)
 	g._tap("ride")
@@ -342,7 +347,7 @@ func go() -> void:
 		await wait(0.3)
 		if g.mode == "drive":
 			break
-	var r2: Array = g.nav.curb(g.home())
+	var r2: Array = g.free_curb(g.home(), g.car)
 	car_to(r2[0], r2[1])
 	g.bot = {"gas": 0.5}
 	await wait(2.0)

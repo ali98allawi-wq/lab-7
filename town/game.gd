@@ -317,12 +317,33 @@ func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
 
 
 # يستدعي سيارته لأقرب موقف أو لأقرب شارع
+# مكان فارغ يم الرصيف: ما بيه سيارة ولا عمود
+func free_curb(p: Vector3, skip: Node3D = null) -> Array:
+	world.stream(p, true)
+	var sh := BoxShape3D.new()
+	sh.size = Vector3(2.0, 1.0, 5.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	var ex: Array[RID] = [me.get_rid()] if me is CollisionObject3D else []
+	if skip is CollisionObject3D:
+		ex.append(skip.get_rid())
+	q.exclude = ex
+	var first: Array = nav.curb(p)
+	var f := Vector3(sin(first[1]), 0, cos(first[1]))
+	for k in [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0, 25.0, -25.0]:
+		var r: Array = nav.curb(p + f * k)
+		q.transform = Transform3D(Basis(Vector3.UP, r[1]), r[0] + Vector3(0, 0.95, 0))
+		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			return r
+	return first
+
+
 func call_car(i: int, free: bool = false) -> bool:
 	var q: Dictionary = S["cars"][i]
 	if not free and not pay(50, "استدعاء سيارة"):
 		return false
 	S["cur"] = i
-	var r: Array = nav.curb(me.global_position)
+	var r: Array = free_curb(me.global_position)
 	spawn_car(q, r[0] + Vector3(0, 0.15, 0), r[1])
 	return true
 
@@ -1375,7 +1396,7 @@ func _process(dt: float) -> void:
 				me.move(d if mode == "walk" else d * 0.5, fast and mode == "walk", dt)
 			else:
 				me.state("walk")
-			if me.global_position.y < -14.0:
+			if mode == "walk" and me.global_position.y < -14.0:
 				put_me(home(), 0.0)
 		if s.length() < 0.1:
 			pad.run_lock = false
@@ -1463,7 +1484,7 @@ func _sunk() -> void:
 		return
 	ghost_t = t + 4.0
 	ui.dark("السيارة وگعت بالمي", func() -> void:
-		var r: Array = nav.curb(car.global_position)
+		var r: Array = free_curb(car.global_position, car)
 		world.stream(r[0], true)
 		car.linear_velocity = Vector3.ZERO
 		car.angular_velocity = Vector3.ZERO

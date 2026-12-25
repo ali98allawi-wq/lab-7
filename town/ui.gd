@@ -49,6 +49,7 @@ func _ready() -> void:
 	theme = th
 	tips = VBoxContainer.new()
 	tips.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	tips.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	tips.anchor_left = 0.5
 	tips.anchor_right = 0.5
 	tips.offset_left = -330
@@ -101,7 +102,7 @@ func pic(k: String, z: float, col: Color = Color.WHITE) -> TextureRect:
 	return t
 
 
-func lab(p: Node, t: String, z: int = 22, col: Color = TXT, al: int = HORIZONTAL_ALIGNMENT_RIGHT) -> Label:
+func lab(p: Node, t: String, z: int = 22, col: Color = TXT, al: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l := Label.new()
 	l.text = t
 	l.add_theme_font_size_override("font_size", z)
@@ -169,6 +170,7 @@ func close() -> void:
 		win.queue_free()
 		win = null
 	kind = ""
+	_tips_at(true)
 	game.stage_clear()
 	if on_close.is_valid():
 		var c: Callable = on_close
@@ -199,7 +201,7 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	sh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(sh)
 	var p := PanelContainer.new()
-	p.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	p.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	p.add_theme_stylebox_override("panel", sb(Color(INK, 0.93), 22, Color(LINE, 0.8), 18))
 	if full:
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -216,6 +218,10 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	p.offset_bottom = -18
 	win.add_child(p)
 	var v := col(p, 12)
+	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	_tips_at(full)
+	if bigl != null and is_instance_valid(bigl):
+		bigl.queue_free()
 	var h := row(v, 12)
 	h.custom_minimum_size.y = 52
 	var bx := PanelContainer.new()
@@ -285,6 +291,15 @@ func item(p: Node, k: String, nm: String, desc: String, price: String, cb: Calla
 
 # ============ إشعارات ============
 
+# الإشعارات بالنص، ومن تنفتح لوحة تنزاح لليسار حتى ما تغطيها
+func _tips_at(mid: bool) -> void:
+	var a: float = 0.5 if mid else 0.26
+	tips.anchor_left = a
+	tips.anchor_right = a
+	tips.offset_left = -330
+	tips.offset_right = 330
+
+
 func toast(t: String, bad: bool = false) -> void:
 	while tips.get_child_count() > 2:
 		var o: Node = tips.get_child(0)
@@ -295,6 +310,7 @@ func toast(t: String, bad: bool = false) -> void:
 	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var r := row(p, 10)
+	r.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	r.add_child(pic("info", 24, RED if bad else GOLD))
 	var l := lab(r, t, 21)
 	l.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -444,17 +460,21 @@ func title() -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	win.add_child(g)
 	var v := VBoxContainer.new()
-	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	v.anchor_left = 1.0
-	v.anchor_right = 1.0
-	v.anchor_bottom = 1.0
-	v.offset_left = -470
-	v.offset_right = -56
-	v.offset_top = 70
-	v.offset_bottom = -50
+	var hold := PanelContainer.new()
+	hold.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	hold.anchor_left = 1.0
+	hold.anchor_right = 1.0
+	hold.anchor_bottom = 1.0
+	hold.offset_left = -470
+	hold.offset_right = -56
+	hold.offset_top = 70
+	hold.offset_bottom = -50
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 14)
-	win.add_child(v)
+	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
+	win.add_child(hold)
+	hold.add_child(v)
 	lab(v, "مزاد السيارات", 62, GOLD)
 	lab(v, "المدينة الجديدة", 26, TXT)
 	var sp := Control.new()
@@ -548,7 +568,7 @@ func unstick() -> void:
 		game.mode = "walk"
 		game.boat = null
 		game.pad.driving = false
-	var r: Array = game.nav.curb(game.here())
+	var r: Array = game.free_curb(game.here(), game.car if game.mode == "drive" else null)
 	if game.mode == "drive":
 		game.car.linear_velocity = Vector3.ZERO
 		game.car.global_transform = Transform3D(Basis(Vector3.UP, r[1]), r[0] + Vector3(0, 0.4, 0))
@@ -615,7 +635,7 @@ func garage() -> void:
 		for c in game.fleet:
 			if c.has_meta("card") and c.get_meta("card") == q:
 				here = true
-		item(s, "car", d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else "استدعيها 50 ألف", func() -> void:
+		item(s, "car", d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else "استدعيها\n50 ألف", func() -> void:
 			if here:
 				for c in game.fleet:
 					if c.has_meta("card") and c.get_meta("card") == q:
@@ -632,7 +652,7 @@ func garage() -> void:
 # ============ حركات ============
 
 func acts() -> void:
-	var v := open("acts", "حركات ورقصات", "dance", 520.0)
+	var v := open("acts", "حركات ورقصات", "dance", 600.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
 	for q in Data.ACTS:
@@ -830,7 +850,7 @@ func dealer(i: int) -> void:
 	var h: Array = _head()
 	var hex: String = Data.COLORS[pick_c] if k != "taxi" else ""
 	game.stage_show("car", {"k": k, "c": hex if hex != "" else "e0a010"}, spot)
-	var v := open("cars", h[0], h[1], 520.0, Color(str(h[2])))
+	var v := open("cars", h[0], h[1], 600.0, Color(str(h[2])))
 	var r := row(v)
 	var a := btn(r, "", func() -> void: dealer(pick_i - 1), BOX2, TXT, "right", 56.0)
 	a.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -899,7 +919,7 @@ func _stat(p: Node, t: String, k: float, val: String) -> void:
 	b.add_theme_stylebox_override("background", sb(BOX2, 5, Color.TRANSPARENT, 0))
 	b.add_theme_stylebox_override("fill", sb(GOLD, 5, Color.TRANSPARENT, 0))
 	r.add_child(b)
-	var v := lab(r, val, 19, TXT, HORIZONTAL_ALIGNMENT_LEFT)
+	var v := lab(r, val, 19, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
 	v.custom_minimum_size.x = 104
 
 
@@ -944,7 +964,7 @@ func _tune() -> void:
 	var q: Dictionary = game.card()
 	game.stage_show("car", {"k": q["k"], "c": mod_hex, "m": mod_c}, spot)
 	game.car.visible = false
-	var v := open("tune", _head()[0], "tune", 540.0, Color("b05cff"))
+	var v := open("tune", _head()[0], "tune", 610.0, Color("b05cff"))
 	on_close = func() -> void:
 		if game.car != null:
 			game.car.visible = true
@@ -1084,7 +1104,7 @@ func hotel() -> void:
 		var g := grid(v, 3, 10)
 		for r in mine:
 			var t: String = "ملكك" if r["how"] == "own" else "لحد يوم %d" % int(r["till"])
-			_tile(g, "غرفة %d\n%s" % [int(r["n"]), t], "key", func() -> void:
+			_tile(g, "غرفة %d   %s" % [int(r["n"]), t], "key", func() -> void:
 				close()
 				game.room.enter(spot, int(r["n"])), Color("e8b04a"), 118.0).name = "in%d" % int(r["n"])
 		lab(v, "غرف ثانية", 20, SUB)
@@ -1366,7 +1386,7 @@ func settings(tab: String) -> void:
 			lab(s, "مزاد السيارات، نسخة تجربة 5.0", 24)
 			lab(s, "هذي نسخة تجربة للمدينة الجديدة. تقدمها منفصل عن النسخة 4.0", 19, SUB).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lab(s, "أصحاب المجسمات", 22, GOLD)
-			var l := lab(s, FileAccess.get_file_as_string("res://data/credits.txt"), 16, SUB, HORIZONTAL_ALIGNMENT_LEFT)
+			var l := lab(s, FileAccess.get_file_as_string("res://data/credits.txt"), 16, SUB, HORIZONTAL_ALIGNMENT_RIGHT)
 			l.text_direction = Control.TEXT_DIRECTION_LTR
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -1403,7 +1423,7 @@ func _slide(p: Node, t: String, v0: float, lo: float, hi: float, cb: Callable) -
 	var r := row(v)
 	var l := lab(r, t, 21)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := lab(r, "%d%%" % int(v0 * 100.0), 19, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	var n := lab(r, "%d%%" % int(v0 * 100.0), 19, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var s := HSlider.new()
 	s.min_value = lo
 	s.max_value = hi
