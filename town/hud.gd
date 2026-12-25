@@ -141,10 +141,12 @@ func _input(e: InputEvent) -> void:
 					fingers[e.index] = [k, p]
 					held[k] = true
 					hot[k] = 1.0
+					get_viewport().set_input_as_handled()
 					tap.emit(k)
 					queue_redraw()
 					return
 			if p.distance_to(mini.position + Vector2(MR, MR)) < MR and not room:
+				get_viewport().set_input_as_handled()
 				tap.emit("map")
 				return
 			if not driving and p.x < size.x * 0.42 and p.y > size.y * 0.35:

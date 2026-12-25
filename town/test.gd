@@ -72,6 +72,90 @@ func car_to(at: Vector3, yw: float) -> void:
 	g.piv = at
 
 
+# لمسة حقيقية على الشاشة
+func touch(p: Vector2, on: bool, i: int = 0) -> void:
+	var e := InputEventScreenTouch.new()
+	e.position = root.get_final_transform() * p
+	e.index = i
+	e.pressed = on
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func drag(a: Vector2, b: Vector2, i: int = 0) -> void:
+	for k in 8:
+		var e := InputEventScreenDrag.new()
+		e.position = root.get_final_transform() * a.lerp(b, (k + 1) / 8.0)
+		e.relative = (b - a) / 8.0
+		e.index = i
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		await process_frame
+
+
+func finger(p: Vector2) -> void:
+	touch(p, true)
+	await process_frame
+	await process_frame
+	touch(p, false)
+	await process_frame
+	await process_frame
+
+
+func mid(n: String) -> Vector2:
+	var b: Control = g.ui.win.find_child(n, true, false)
+	return b.get_global_rect().get_center()
+
+
+func hands() -> void:
+	g.bot = {}
+	g.put_me(g.home(), 0.0)
+	await wait(0.5)
+	var p0: Vector3 = g.me.global_position
+	var b: Vector2 = g.pad.base()
+	touch(b, true, 0)
+	await drag(b, b + Vector2(0, -90), 0)
+	await wait(1.0)
+	say("touch stick", g.me.global_position.distance_to(p0) > 1.5, g.me.global_position.distance_to(p0))
+	var c0: float = g.cy
+	touch(Vector2(800, 300), true, 1)
+	await drag(Vector2(800, 300), Vector2(950, 300), 1)
+	say("touch look", absf(angle_difference(g.cy, c0)) > 0.3, g.cy - c0)
+	touch(Vector2(950, 300), false, 1)
+	touch(b, false, 0)
+	await wait(0.3)
+	await finger(g.pad.spots()["menu"][0])
+	say("touch menu", g.ui.kind == "menu", g.ui.kind)
+	await finger(mid("map"))
+	say("touch tile", g.ui.kind == "map", g.ui.kind)
+	await process_frame
+	var z0: float = g.ui.mz
+	var m: Vector2 = g.ui.mv.get_global_rect().get_center()
+	touch(m + Vector2(-60, 0), true, 0)
+	touch(m + Vector2(60, 0), true, 1)
+	await drag(m + Vector2(60, 0), m + Vector2(170, 0), 1)
+	say("pinch", g.ui.mz > z0 * 1.2, g.ui.mz / z0)
+	touch(m + Vector2(-60, 0), false, 0)
+	touch(m + Vector2(170, 0), false, 1)
+	var o0: Vector2 = g.ui.mo
+	touch(m, true, 0)
+	await drag(m, m + Vector2(-100, -40), 0)
+	touch(m + Vector2(-100, -40), false, 0)
+	say("map drag", g.ui.mo.distance_to(o0) > 40.0, g.ui.mo - o0)
+	g.nav.stop()
+	await finger(m)
+	say("map tap", not g.nav.goal.is_empty())
+	await finger(mid("close"))
+	say("touch close", g.ui.win == null)
+	g.nav.stop()
+	g.ui.settings("ctl")
+	await process_frame
+	await finger(mid("snd"))
+	await shot("70_sound")
+	g.ui.close()
+	g.bot = {"stick": Vector2.ZERO}
+
+
 func go() -> void:
 	await process_frame
 	var t0: int = Time.get_ticks_msec()
@@ -372,6 +456,12 @@ func go() -> void:
 	await wait(1.5)
 	say("on hill", g.car.global_position.y > float(tp[1]) - 1.0, g.car.global_position)
 	await shot("63_top")
+	g.leave()
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "walk":
+			break
+	await hands()
 	print("PHYS ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " proc ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	print("STREET DONE ok ", ok, " bad ", bad)
 	quit()
