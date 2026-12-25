@@ -318,7 +318,7 @@ func apply() -> void:
 		AudioServer.set_bus_mute(i, vol[b] <= 0.01)
 
 
-func hit(n: String, pitch: float = 1.0) -> void:
+func hit(n: String, pitch: float = 1.0, loud: float = 1.0) -> void:
 	# الباب صوتين: فتح وغلق، والدعمة قوية أو خفيفة
 	if n == "door":
 		n = "door_open" if pitch > 1.1 else "door_close"
@@ -329,6 +329,9 @@ func hit(n: String, pitch: float = 1.0) -> void:
 	if not shots.has(n) or shots[n].stream == null:
 		return
 	var p: AudioStreamPlayer = shots[n]
+	if not p.has_meta("db"):
+		p.set_meta("db", p.volume_db)
+	p.volume_db = float(p.get_meta("db")) + linear_to_db(clampf(loud, 0.02, 1.8))
 	p.pitch_scale = pitch
 	p.play()
 

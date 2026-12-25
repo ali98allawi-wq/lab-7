@@ -1785,7 +1785,13 @@ func _audio() -> void:
 			shake = maxf(shake, clampf(h * 0.16, 0.12, 1.0))
 			if t - _hs > 0.18:
 				_hs = t
-				snd.hit("crash" if h > 3.2 else "bump", randf_range(0.92, 1.05))
+				# الصوت على گد الضربة: خفيفة دگة، وقوية حديد وزجاج
+				if h > 3.2:
+					snd.hit("crash", randf_range(0.97, 1.06) - clampf(h * 0.012, 0.0, 0.2), clampf(0.45 + h * 0.075, 0.5, 1.5))
+					if h > 7.0:
+						snd.hit("bump", 0.72, 1.4)
+				else:
+					snd.hit("bump", randf_range(0.92, 1.08), clampf(0.25 + h * 0.25, 0.3, 1.0))
 
 
 func _camera(dt: float) -> void:
