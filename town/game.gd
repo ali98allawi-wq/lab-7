@@ -397,7 +397,7 @@ func pay(k: int, _why: String = "") -> bool:
 func earn(k: int, xp: int, why: String) -> void:
 	S["money"] = int(S["money"]) + k
 	snd.hit("cash", 1.0)
-	ui.toast("%s   +%s" % [why, Data.cash(k)])
+	ui.toast("%s   \u200e+%s" % [why, Data.cash(k)])
 	add_xp(xp)
 	pad.queue_redraw()
 

@@ -997,7 +997,7 @@ func _tune() -> void:
 		var g := grid(s, 3, 8)
 		for i in m[3].size():
 			var on: bool = int(mod_c[m[0]]) == i
-			btn(g, m[3][i][0] + ("" if int(m[3][i][1]) == 0 else "  %d" % int(m[3][i][1])), func() -> void:
+			btn(g, m[3][i][0] + ("" if int(m[3][i][1]) == 0 else "  " + Data.cash(int(m[3][i][1]))), func() -> void:
 				mod_c[m[0]] = i
 				_retune(), GOLD if on else BOX2, INK if on else TXT, "", 46.0, 18)
 	var p: int = _tune_sum(q)

@@ -223,6 +223,7 @@ func go() -> void:
 	# الفلوس: الرصيد كامل والسعر مختصر
 	var D = g.Data
 	say("money text", D.full(5504) == "5\u00a0504\u00a0000" and D.full(0) == "0" and D.cash(250) == "250K" and D.cash(1800) == "1.8M" and D.cash(20000) == "20M" and D.cash(1000) == "1M" and D.cash(1234) == "1.234M", [D.full(5504), D.full(0), D.cash(250), D.cash(1800), D.cash(20000), D.cash(1000), D.cash(1234)])
+	var home: Vector3 = g.me.global_position
 	# ألعاب المتنزه: ولا كرسي ولا عمود ولا شجرة جواها
 	for q in g.world.J["ins"]:
 		if String(q[0]).begins_with("play_"):
@@ -238,9 +239,10 @@ func go() -> void:
 			say("play clear " + q[0], near > 9.0, near)
 			var side: float = 1.0 if q[0] == "play_a" else -1.0
 			g.put_me(Vector3(c.x - 17.0 * side, 0.3, c.y + 2.0), 0.0)
-			g.cy = -PI / 2.0 * side
+			g.cy = PI / 2.0 * side
 			await wait(1.5)
 			await shot("04_" + q[0])
+	g.put_me(home, 0.0)
 	if FileAccess.file_exists("res://prof.txt"):
 		await night()
 		await hands()
