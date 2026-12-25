@@ -117,6 +117,11 @@ var beat: float = 0.0
 static var blob: PlaneMesh
 # الملابس المركبة (بالمدينة بس)
 var fit: Variant = null
+# الشخصيات الجديدة: folk يبني القطع، sync يعني لازم هسه
+var folk: Variant = null
+var fk_on: bool = false
+var sync: bool = true
+var need_lod: int = -1
 var foot_sh: MeshInstance3D
 var base_at: Vector3 = Vector3.ZERO
 
@@ -157,6 +162,8 @@ static func pieces(l: Dictionary) -> Array:
 
 
 static func pack_of(l: Dictionary) -> String:
+	if l.has("mh"):
+		return "mh_" + str(l["mh"]["b"])
 	var a: String = str(l.get("av", ""))
 	return "av_" + a if a != "" and M3d.has("av_" + a) else "hum_" + str(l["g"])
 
@@ -254,6 +261,8 @@ static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
 
 # عظام الهيكل ويه مفاصل الأصابع
 static func bones_of(pk: String) -> Array:
+	if pk.begins_with("mh_"):
+		return load("res://folk.gd").bones(pk.substr(3))
 	var l: Array = M3d.head(pk)["bones"].duplicate()
 	var q: Array = FING_AT.get(pk, FING_AT[""])
 	for i in 2:
@@ -405,7 +414,10 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 		shader = Shader.new()
 		shader.code = SHADER
 	var pk: String = pack_of(l)
-	av = pk if pk.begins_with("av_") else ""
+	av = pk if pk.begins_with("av_") or pk.begins_with("mh_") else ""
+	fk_on = pk.begins_with("mh_")
+	if fk_on:
+		folk = load("res://folk.gd")
 	style = randi()
 	var bones: Array = bones_of(pk)
 	sk = Skeleton3D.new()
@@ -449,7 +461,9 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 	mi.skin = skins[pk]
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
-	if av != "":
+	if fk_on:
+		pass
+	elif av != "":
 		fit = null
 		if look.has("fit") and ResourceLoader.exists("res://fit.gd"):
 			fit = load("res://fit.gd")
@@ -598,6 +612,18 @@ func dye(l: Dictionary) -> void:
 
 
 func _set_lod(k: int) -> void:
+	if fk_on:
+		if k == lod:
+			need_lod = -1
+			return
+		var m: ArrayMesh = folk.mesh(look["mh"], k, sync or fixed_lod == 0)
+		if m == null:
+			need_lod = k
+			return
+		need_lod = -1
+		lod = k
+		mi.mesh = m
+		return
 	if k != lod:
 		lod = k
 		if fit != null:
@@ -624,6 +650,8 @@ func _process(dt: float) -> void:
 	acc += dt
 	tm += dt
 	lod_t -= dt
+	if need_lod >= 0 and lod_t > 0.05:
+		lod_t = 0.05
 	if lod_t <= 0.0:
 		lod_t = randf_range(0.25, 0.5)
 		var cam: Camera3D = get_viewport().get_camera_3d()

@@ -13,7 +13,7 @@ const GOLD := Color("ffc233")
 const GREEN := Color("2fbf71")
 const RED := Color("e5484d")
 const BLUE := Color("3b82f6")
-const GEM := Color("5fe0d8")
+const GEM := Color("ffd45e")
 var ui: Control = null
 var game: Node = null
 static var pj: Dictionary = {}
@@ -154,9 +154,9 @@ func wipe(c: Node) -> void:
 
 
 # ============ الملابس ============
-const CATS := [["fit", "الأطقم", "x7c"], ["hat", "شفقات", "cap_red"], ["glass", "نظارات", "gl_gold"], ["mask", "ماسكات", "mask_blue"], ["helm", "خوذ", "helm_white"], ["bag", "جنط", "bag_army"], ["face", "الوجه", ""]]
+const CATS := [["top", "فوگاني", "p2"], ["bot", "تحتاني", "b2"], ["shoes", "أحذية", "h7"], ["hat", "شفقات", "cap_red"], ["glass", "نظارات", "gl_gold"], ["mask", "ماسكات", "mask_blue"], ["helm", "خوذ", "helm_moto"], ["bag", "جنط", "bag_army"], ["face", "شكلي", "beard_full"]]
 const SORTS := ["الأحدث", "الأندر", "الأرخص", "الأغلى"]
-var cat: String = "fit"
+var cat: String = "top"
 var mine: bool = false
 var sort: int = 0
 var rare: int = -1
@@ -168,29 +168,22 @@ var foot: VBoxContainer = null
 var shown: String = ""
 
 
-func girl(hd: String) -> bool:
-	return hd in Data.GIRLS
-
-
 func has(id: String) -> bool:
 	if id in game.S["have"]:
 		return true
-	var o: Array = Data.outfit(id)
-	return not o.is_empty() and int(o[3]) == 0 and int(o[7]) == 0
+	var o: Array = Data.piece(id)
+	return not o.is_empty() and int(o[3]) == 0 and int(o[5]) == 0
 
 
 # الاسم، السعر، الندرة، السعر النادر
 func about(id: String) -> Array:
-	var o: Array = Data.outfit(id)
-	if not o.is_empty():
-		return [o[1], o[3], o[4], o[7]]
-	o = Data.piece(id)
+	var o: Array = Data.piece(id)
 	return [o[2], o[3], o[4], o[5]] if not o.is_empty() else ["", 0, 0, 0]
 
 
 func slot(id: String) -> String:
 	var o: Array = Data.piece(id)
-	return "fit" if o.is_empty() else ("hat" if o[0] == "helm" else str(o[0]))
+	return "top" if o.is_empty() else ("hat" if o[0] == "helm" else str(o[0]))
 
 
 func worn(id: String, w: Dictionary) -> bool:
@@ -199,35 +192,30 @@ func worn(id: String, w: Dictionary) -> bool:
 
 func wear_open() -> void:
 	game.look()
-	wr = game.S["wear"].duplicate()
+	wr = game.S["wear"].duplicate(true)
 	cart = []
-	cat = "fit"
-	pick = str(wr["fit"])
+	cat = "top"
+	pick = str(wr["top"])
 	mine = false
 	shown = ""
 	wear()
 
 
 func _model() -> void:
-	game.st_focus = "head" if cat in ["hat", "glass", "mask", "helm", "face"] else ("back" if cat == "bag" else "")
+	game.st_focus = "head" if cat in ["hat", "glass", "mask", "helm"] or cat == "face" and f_tab != "body" else ("back" if cat == "bag" else "")
 	if shown == str(wr) and game.stage != null:
 		return
 	shown = str(wr)
-	game.stage_show("man", {"look": game.look_of(wr)})
+	var l: Dictionary = game.look_of(wr)
+	l["mh"]["me"] = true
+	game.stage_show("man", {"look": l})
 
 
 func ids() -> Array:
 	var l: Array = []
-	if cat == "face":
-		return Data.FACES.duplicate()
-	if cat == "fit":
-		for o in Data.OUTFITS:
-			if girl(o[2]) == girl(str(wr["hd"])):
-				l.append(o[0])
-	else:
-		for o in Data.WEAR:
-			if o[0] == cat:
-				l.append(o[1])
+	for o in Data.WEAR:
+		if o[0] == cat and str(wr["g"]) in str(o[8]):
+			l.append(o[1])
 	l = l.filter(func(i: String) -> bool: return (not mine or has(i)) and (rare < 0 or int(about(i)[2]) == rare))
 	var cost := func(i: String) -> int: return int(about(i)[1]) + int(about(i)[3]) * 25
 	match sort:
@@ -245,6 +233,9 @@ func ids() -> Array:
 
 func wear() -> void:
 	_model()
+	if cat == "face":
+		face()
+		return
 	var tint := Color("9a7bff")
 	var v: VBoxContainer = shell("wear", ui._head()[0], "clothes", tint, 0.56)
 	var r: HBoxContainer = ui.row(v, 8)
@@ -284,7 +275,7 @@ func _cat(p: Node, q: Array, tint: Color) -> void:
 	var on: bool = q[0] == cat
 	var b := Button.new()
 	b.name = "cat_" + q[0]
-	b.custom_minimum_size = Vector2(92, 54)
+	b.custom_minimum_size = Vector2(92, 48)
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	b.focus_mode = Control.FOCUS_NONE
 	for z in ["normal", "hover", "pressed"]:
@@ -292,7 +283,7 @@ func _cat(p: Node, q: Array, tint: Color) -> void:
 	b.pressed.connect(func() -> void:
 		game.snd.hit("click", 1.0)
 		cat = q[0]
-		pick = str(wr["hd"]) if cat == "face" else ""
+		pick = ""
 		game.st_auto = false
 		game.st_yaw = PI * 0.86 if cat == "bag" else 0.25
 		wear())
@@ -300,7 +291,7 @@ func _cat(p: Node, q: Array, tint: Color) -> void:
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.alignment = BoxContainer.ALIGNMENT_CENTER
-	var t := photo(q[2] if q[2] != "" else "face_" + str(wr["hd"]))
+	var t := photo(q[2])
 	t.custom_minimum_size.y = 28
 	t.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c.add_child(t)
@@ -332,12 +323,10 @@ func _card(p: Node, id: String) -> void:
 	c.offset_top = 4
 	c.offset_bottom = -8
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var t := photo(("face_" if cat == "face" else "") + id)
+	var t := photo(id)
 	t.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	c.add_child(t)
 	p.add_child(b)
-	if cat == "face":
-		return
 	var a: Array = about(id)
 	var n: Label = ui.lab(c, a[0], 15, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	n.clip_text = true
@@ -371,18 +360,12 @@ func _mark(b: Button) -> void:
 func choose(id: String) -> void:
 	var was: String = pick
 	pick = id
-	if cat == "face":
-		var swap: bool = girl(id) != girl(str(wr["hd"]))
-		wr["hd"] = id
-		if swap:
-			wr["fit"] = "x3" if girl(id) else "x7"
+	var s: String = slot(id)
+	# ضغطة ثانية على نفس القطعة تنزعها
+	if not s in ["top", "bot", "shoes"] and was == id and worn(id, wr):
+		wr[s] = ""
 	else:
-		var s: String = slot(id)
-		# ضغطة ثانية على نفس القطعة تنزعها
-		if s != "fit" and was == id and worn(id, wr):
-			wr[s] = ""
-		else:
-			wr[s] = id
+		wr[s] = id
 	for q in [was, id]:
 		if cards.has(q):
 			_style(q)
@@ -403,9 +386,7 @@ func _sum() -> Array:
 func _foot() -> void:
 	wipe(foot)
 	var r: HBoxContainer = ui.row(foot, 10)
-	if cat == "face":
-		ui.lab(r, "اختار وجهك. الملابس تبقى نفسها", 20, SUB)
-	elif pick != "":
+	if pick != "":
 		var a: Array = about(pick)
 		var q: Array = Data.RARE[int(a[2])]
 		ui.lab(r, a[0], 24)
@@ -419,7 +400,7 @@ func _foot() -> void:
 	else:
 		ui.lab(r, "اختار قطعة حتى تشوفها عليك", 20, SUB)
 	var c: HBoxContainer = ui.row(foot, 10)
-	if cat != "face" and pick != "" and not has(pick):
+	if pick != "" and not has(pick):
 		var inn: bool = pick in cart
 		ui.btn(c, "شيلها من السلة" if inn else "حطها بالسلة", func() -> void:
 			if inn:
@@ -444,14 +425,14 @@ func _foot() -> void:
 
 
 func _all_mine() -> bool:
-	for s in ["fit", "hat", "glass", "mask", "bag"]:
+	for s in Data.CATS:
 		if str(wr[s]) != "" and not has(str(wr[s])):
 			return false
 	return true
 
 
 func save() -> void:
-	game.S["wear"] = wr.duplicate()
+	game.S["wear"] = wr.duplicate(true)
 	game._make_me()
 	game.me.visible = false
 	game.save()
@@ -498,12 +479,189 @@ func basket() -> void:
 			ui.count("buy", 1)
 		cart = []
 		# الي مجربها وما شراها ترجع لقطعته القديمة
-		for z in ["fit", "hat", "glass", "mask", "bag"]:
+		for z in Data.CATS:
 			if str(wr[z]) != "" and not has(str(wr[z])):
 				wr[z] = game.S["wear"][z]
-		if girl(str(Data.outfit(str(wr["fit"]))[2])) != girl(str(wr["hd"])):
-			wr["fit"] = "x3" if girl(str(wr["hd"])) else "x7"
 		save(), GREEN, Color.WHITE, "check", 62.0, 24).name = "buy"
+
+
+# ============ شكلي: الجسم والوجه والشعر ============
+const F_TABS := [["body", "الجسم"], ["face", "الوجه"], ["hair", "الشعر"], ["beard", "اللحية"], ["eye", "العيون"]]
+var f_tab: String = "body"
+# أول مرة: قبل دخول المدينة
+var f_first: Callable = Callable()
+
+
+func face() -> void:
+	game.st_focus = "" if f_tab == "body" else "head"
+	var tint := Color("9a7bff")
+	var back: Callable = Callable() if not f_first.is_valid() else func() -> void: pass
+	var v: VBoxContainer = shell("wear", "شكلي", "user", tint, 0.56, (func() -> void:
+		cat = "top"
+		pick = str(wr["top"])
+		wear()) if not f_first.is_valid() else back)
+	var r: HBoxContainer = ui.row(v, 8)
+	for q in F_TABS:
+		if q[0] == "beard" and wr["g"] == "f":
+			continue
+		chip(r, q[1], f_tab == q[0], func() -> void:
+			f_tab = q[0]
+			face(), "f_" + q[0], tint)
+	var s: VBoxContainer = ui.scroll(v)
+	match f_tab:
+		"body":
+			var g: HBoxContainer = ui.row(s, 8)
+			for q in [["m", "رجال"], ["f", "نسوان"]]:
+				chip(g, q[1], wr["g"] == q[0], func() -> void:
+					if wr["g"] != q[0]:
+						var n: Dictionary = Data.starter(q[0])
+						n["skin"] = wr["skin"]
+						n["hc"] = wr["hc"]
+						wr = n
+						_redo(), "g_" + q[0], tint, "", 52.0)
+			_pics(s, "الجسم", Data.BODIES[wr["g"]].map(func(q: Array) -> Array: return [q[0], "body_" + q[0], q[1]]), "b", 4)
+			_dots(s, "لون البشرة", range(5), Data.SKINS, "skin")
+		"face":
+			ui.lab(s, "اسحب حتى تغيّر ملامحك", 19, SUB)
+			for q in Data.FACE:
+				_bar(s, q[0], q[1])
+			ui.btn(s, "رجّع الوجه عادي", func() -> void:
+				wr["face"] = {}
+				_redo(), BOX2, TXT, "flip", 50.0, 19)
+		"hair":
+			_dots(s, "لون الشعر", Data.HAIRC, Data.HAIRC, "hc")
+			_pics(s, "القصة", Data.HAIRS[wr["g"]].map(func(q: String) -> Array: return [q, "hair_%s_%s" % [wr["g"], q], ""]), "hair", 4)
+		"beard":
+			_pics(s, "اللحية", Data.BEARDS.map(func(q: Array) -> Array: return [q[0], "beard_" + q[0], q[1]]), "beard", 4)
+			chip(s, "الشوارب: موجودة" if wr["must"] else "الشوارب: بدون", wr["must"], func() -> void:
+				wr["must"] = not wr["must"]
+				_redo(), "must", tint, "", 52.0)
+		"eye":
+			_dots(s, "لون العيون", Data.EYES.map(func(q: Array) -> String: return q[0]), Data.EYES.map(func(q: Array) -> String: return q[1]), "eye")
+			var c: Array = []
+			for i in Data.BROWS.size():
+				c.append([Data.BROWS[i], "", "شكل %d" % (i + 1)])
+			_pics(s, "الحواجب", c, "brow", 4)
+	var b: HBoxContainer = ui.row(v, 10)
+	ui.btn(b, "شكل عشوائي", func() -> void:
+		_dice()
+		_redo(), BOX2, TXT, "swap", 58.0, 21).name = "dice"
+	if f_first.is_valid():
+		ui.btn(b, "كمّل", func() -> void:
+			var cb: Callable = f_first
+			f_first = Callable()
+			game.S["wear"] = wr.duplicate(true)
+			game._make_me()
+			game.stage_clear()
+			cb.call(), GREEN, Color.WHITE, "check", 58.0, 22).name = "put"
+	else:
+		ui.btn(b, "احفظ شكلي", func() -> void:
+			for k in Data.CATS:
+				if str(wr[k]) != "" and not has(str(wr[k])):
+					wr[k] = Data.starter(wr["g"])[k]
+			save(), GREEN, Color.WHITE, "check", 58.0, 22).name = "put"
+
+
+func _redo() -> void:
+	_model()
+	var at: int = 0
+	for n in ui.win.find_children("*", "ScrollContainer", true, false):
+		at = n.scroll_vertical
+	face()
+	for n in ui.win.find_children("*", "ScrollContainer", true, false):
+		n.set_deferred("scroll_vertical", at)
+
+
+func _pics(p: Node, t: String, l: Array, k: String, n: int) -> void:
+	ui.lab(p, t, 20, TXT)
+	var g: GridContainer = ui.grid(p, n, 10)
+	for q in l:
+		var on: bool = str(wr[k]) == str(q[0])
+		var b := Button.new()
+		b.name = k + "_" + str(q[0])
+		b.custom_minimum_size = Vector2(0, 142 if q[1] != "" else 54)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.focus_mode = Control.FOCUS_NONE
+		b.clip_contents = true
+		for z in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(z, shade(Color("46525f") if on else Color("2c3641"), 12, Color("9a7bff") if on else Color.TRANSPARENT, 4))
+		b.pressed.connect(func() -> void:
+			game.snd.hit("click", 1.0)
+			wr[k] = q[0]
+			_redo())
+		var c: VBoxContainer = ui.col(b, 0)
+		c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.alignment = BoxContainer.ALIGNMENT_CENTER
+		if q[1] != "":
+			var i := photo(q[1])
+			i.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			c.add_child(i)
+		if q[2] != "":
+			ui.lab(c, q[2], 16, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+		g.add_child(b)
+
+
+func _dots(p: Node, t: String, l: Array, hex: Array, k: String) -> void:
+	ui.lab(p, t, 20, TXT)
+	var r := HFlowContainer.new()
+	r.add_theme_constant_override("h_separation", 10)
+	r.add_theme_constant_override("v_separation", 10)
+	r.mouse_filter = Control.MOUSE_FILTER_PASS
+	p.add_child(r)
+	for i in l.size():
+		var on: bool = str(wr[k]) == str(l[i])
+		var b := Button.new()
+		b.name = "%s_%s" % [k, l[i]]
+		b.custom_minimum_size = Vector2(54, 54)
+		b.focus_mode = Control.FOCUS_NONE
+		for z in ["normal", "hover", "pressed"]:
+			var bx: StyleBoxFlat = shade(Color(str(hex[i])), 27, Color.WHITE if on else Color(0, 0, 0, 0.35), 0)
+			bx.set_border_width_all(4 if on else 2)
+			b.add_theme_stylebox_override(z, bx)
+		b.pressed.connect(func() -> void:
+			game.snd.hit("click", 1.0)
+			wr[k] = l[i]
+			_redo())
+		r.add_child(b)
+
+
+func _bar(p: Node, k: String, t: String) -> void:
+	var r: HBoxContainer = ui.row(p, 12)
+	var l: Label = ui.lab(r, t, 18, TXT)
+	l.custom_minimum_size.x = 130
+	l.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var s := HSlider.new()
+	s.name = "s_" + k
+	s.min_value = 0.0 if k == "old" else -1.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = float(wr["face"].get(k, 0.0))
+	s.custom_minimum_size = Vector2(0, 40)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.focus_mode = Control.FOCUS_NONE
+	r.add_child(s)
+	s.drag_ended.connect(func(_c: bool) -> void:
+		if absf(s.value) < 0.03:
+			wr["face"].erase(k)
+		else:
+			wr["face"][k] = snappedf(s.value, 0.05)
+		_model())
+
+
+func _dice() -> void:
+	var g: String = wr["g"]
+	wr["b"] = Data.BODIES[g].pick_random()[0]
+	wr["skin"] = [0, 1, 1, 1, 2, 2, 3].pick_random()
+	wr["hair"] = Data.HAIRS[g].pick_random()
+	wr["hc"] = [Data.HAIRC[0], Data.HAIRC[0], Data.HAIRC[1], Data.HAIRC[2]].pick_random()
+	wr["brow"] = (Data.BROWS.slice(0, 4) if g == "m" else Data.BROWS.slice(4)).pick_random()
+	wr["eye"] = ["brown", "brown", "brownlight", "green"].pick_random()
+	wr["beard"] = Data.BEARDS.pick_random()[0] if g == "m" else ""
+	wr["face"] = {}
+	for q in Data.FACE:
+		if q[0] != "old":
+			wr["face"][q[0]] = snappedf(randf_range(-0.6, 0.6), 0.05)
 
 
 # ============ الفندق ============

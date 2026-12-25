@@ -99,14 +99,13 @@ func _aim() -> void:
 
 
 func _rider(p: Vector3) -> void:
-	var av: String = ["x1", "x3", "x4", "x5", "x7", "x10", "x12", "x9"].pick_random()
 	man = Man.new()
 	man.lite = true
 	man.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(man)
 	var l: Dictionary = game.look()
-	l["av"] = av
-	l["g"] = "f" if av in game.Data.GIRLS else "m"
+	l["mh"] = load("res://folk.gd").anyone(100 + randi() % 60)
+	l["g"] = str(l["mh"]["b"]).left(1)
 	man.setup(l, 1)
 	man.ready_up()
 	var r: Array = game.nav.curb(p)

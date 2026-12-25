@@ -1,0 +1,67 @@
+# التحديث الجاي (5) — ملاحظات علي بعد تجربة التحديث 4 (26/12/2026 00:11)
+لا يبدأ البناء إلا بعد: طريقة الشخصيات + قائمة الناقص + «بلش». كلها بتحديث واحد. الصور يم هذا الملف.
+
+| # | الملاحظة | السبب / الفكرة |
+|---|---|---|
+| 1 | درج السفينة يتداخل ويه الجسم | r5_fd91cd4c. القدم على الميل الأملس مو على الدرجة، ومسكات الدرج القديمة تعبر من الجسم. قدم على كل درجة، وشيل/تبعيد المسكات |
+| 2 | يطفر من السفينة ويبقى يمشي فوگ الماي | r5_1fbf62bc. man.gd move(): إذا الشعاع ما يلگي گاع يستعمل gy = 0.0، والماي بـ SEA = -1.7. لازم يوگع للماي ويسبح |
+| 3 | السلم يتداخل ويه اللاعب | r5_10f1378f. الجسم لازگ بالسلم والإيدين بعد الحبل داخل البدن. تبعيد الجسم ومسك الدرجة نفسها |
+| 4 | يرجف من يوصل للساحل | r5_swim_video. حد الدخول للسباحة وحد الطلعة متداخلين (-0.90 و-0.95) فيتبدل كل فريم، والإشعار يتكرر. فرق بين الحدين + خوض بالماي |
+| 5 | دائرة الهدف الصفرة تطلع فوگ السيارة | r5_f70815ea. تنشال من نص الشاشة. هم: أيقونتها مو بنص الدائرة |
+| 6 | رگبة اللاعب مشوهة | r5_c9cb6fad، r5_5b8dadc4. راس x12 على جسم x9. تنحل نهائياً بالشخصيات الجديدة |
+| 7 | الكاميرا ترتفع للسيارة العالية | r5_bd7365d2. ارتفاع النظر من hull_y |
+| 8 | ناس متداخلين وواگفين، والسيارة تعبر منهم | r5_db1b54e5، 0a8ffa75، 33219eb4. life.gd _folk: stop=true للاثنين إذا أقرب من 0.55 م. وضربة السيارة تنحسب بس فوگ 4.5 م/ث |
+| 9 | النزول من السيارة العالية بدون حركة | طفرة/نزلة حسب ارتفاع الكرسي، والصعود نفس الشي |
+| 10 | زيد تأثير الدعمات | crash.gd settle() يحد الرفعة والميلان، والاحتكاك 7.4/3.2 م/ث² يوگفها بسرعة |
+| 11 | صورة العملة النادرة | coin.jpg (أسد ذهبي). هذا قراره الأخير، يلغي «مو ذهب» |
+| 12 | إضافة الماطورات | scooter / chopper / tour / race موجودين بـ cars.gd من 4.0 |
+| 13 | احتفال الجامع: لا ينضاف | |
+
+## التقارير الثلاثة (5، 6، 7) من 23:44 لحد 23:52
+- ولا خطأ بالكود (err فارغ)، وبدون انهيار.
+- hitch: 14 تقطيعة، 60 لحد 89 ملي ثانية، أكثرها بأول فتح للملابس/الغرفة. تحميل مسبق.
+- stuck: مرتين العصا مدفوعة واللاعب واگف (ثانية 67)، وقفزة 1.22 م بفريم (ثانية 78): وقت السفينة، ويه رقم 1 و2.
+- dead_button: 29 إنذار غلط، الصفحات الجديدة تتحدث بدون ما تنبني من جديد. تصليح rec.gd.
+
+## خيارات الشخصيات (26/12)
+1. MakeHuman/MPFB: الأصول CC0، جسم وهيكل واحد وملابس منفصلة. مجاني ونسويه هنا.
+2. MetaHuman: مجاني تحت مليون دولار ومسموح بـ Godot، يحتاج Unreal وحاسبة قوية، وثقيل على التابلت.
+3. Meshy/Tripo/V2Fun: كل شخصية قطعة وحدة، تبديل الملابس يبقى مشكلة، والحقوق بالاشتراك المدفوع.
+4. Character Creator 5 ($299): تبديل ملابس داخل اللعبة قد يحتاج رخصة Enterprise. غير مناسب.
+بانتظار موافقة علي على تجربة رقم 1.
+
+## Characters: trial done 26 Dec 00:25 (awaiting Ali's verdict)
+- Source: github ffunch/vrm-avatar-maker (code MIT, every asset CC0 per its ASSETS.md; MakeHuman bodies/clothes/hair/skins). Local copy /home/claude/mh/web, tools + picture in town/tools/people.
+- exp.py = recipe -> VRM through headless Chrome; 6 people, 3.5-6 MB each raw, ~186k triangles together (about 31k each; needs lighter copies for passers-by).
+- Same body mesh for all: clothes are separate and re-fit to every body, so no neck seam (note 6).
+- Weak points: few modern clothes, hair edges, women's eyebrows, jeans short at the ankle with shoes02.
+
+### Ali's decision (26 Dec 00:24)
+- Characters APPROVED: use the MakeHuman people (CC0) for player and passers-by; add more characters if available.
+- Passers-by: only a few, just for life in the street. Later, with an own server, none at all (players only) -> make the count one switch.
+- All 12 notes go in the same single update. DO NOT START before he says «بلش».
+
+### Ali's additions (26 Dec 00:35, still no «بلش»)
+All proposals accepted (helmet + bike fall, crash sounds/dents, dishdasha/shemagh/abaya with picture first). Plus:
+13. Menu to choose/enter the city (server list later), like the old versions.
+14. "Delete data and start again" button with confirmation.
+15. Remove run button: stick controls speed gradually + lock to keep running.
+16. Fix slow running; also slow at the "الخشم" by the sea (meaning unclear: asked).
+17. Dance button = dances only. Remove "pick up from ground".
+18. Punch: hits the player/person in front, victim reacts with a motion.
+19. Water coolers in some places, "drink" button appears next to them.
+20. Remove sit button: appears only at chair/bench; sit exactly, no overlap/floating.
+21. Login: visible success after Google; pressing another provider while signed in -> "you are signed in with X"; pressing the same -> "already signed in, sign out?"; Discord return page styled like the game.
+
+### Ali's additions (26 Dec 00:52, still no «بلش»)
+My decisions accepted (login message, stick speed, delete progress but keep login + 2 confirmations, city menu, greet button, dance together button, block + mute). Changes/new:
+22. Punch lowers the victim's health a little.
+23. "Weapon list"-like picker with a small stone drawn: held in hand, aim point in the screen centre, hit button throws it with real physics; misses if the target moves; hits wall/car/anything at the aimed place.
+24. Chat visible on the play screen again: write field + send, last 3 messages small and clear.
+25. Friends: add friend.
+26. New-player story (skippable, game quality): arrives poor with 10 thousand; a man (mask/glasses, never seen elsewhere, only in missions) meets him; both get in the car; buttons appear ONE BY ONE with pointer: gas, left, right, handbrake, reverse, horn; gives 10 thousand; car is lent; then map target clothes shop: one outfit free (shirt, trousers, cap ...) first time only, prices back afterwards; then car wash/polish and so on through all places. Cutscene only at the first meeting; afterwards the player plays himself.
+27. "الخشم" = wooden pier in the sea: player walks slowly on it.
+
+### «بلش» given 26 Dec 00:56 for both parts, in order
+Part 1: new characters, all 12 fixes, running/stick, chat on screen, login, city menu, sit/drink buttons, motorbikes (helmet, fall), dents/sounds.
+Part 2: story+tutorial (start 10 thousand, man «أبو الليل»), punch (3 hp)/stone (6 hp, 1 s pause, aim dot only with stone; safe in shops/clinic/story), friends+block+mute (signed-in only), Iraqi clothes (picture first).

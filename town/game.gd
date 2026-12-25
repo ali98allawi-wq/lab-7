@@ -94,13 +94,17 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "x7", "own": ["x7"], "money": 6000, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 6000, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST or w == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if ready_ok and mode != "menu":
 			save()
+
+
+# فلوس رجعت لأن الملابس القديمة انشالت
+var back_k: int = 0
 
 
 func load_state() -> void:
@@ -125,13 +129,19 @@ func take_state(d: Dictionary) -> void:
 		S[k] = int(S[k])
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
 	S["gem"] = int(S["gem"])
-	# الحفظ القديم: الشخصية كاملة تتحول إلى وجه وطقم
-	if S["wear"].is_empty():
-		var av: String = str(S["av"])
-		S["wear"] = {"hd": av if av in Data.FACES else "x7", "fit": av, "hat": "", "glass": "", "mask": "", "bag": ""}
-		S["have"] = S["own"].duplicate()
-	if Data.outfit(str(S["wear"].get("fit", ""))).is_empty():
-		S["wear"]["fit"] = "x7"
+	# الحفظ القديم: الأجسام تبدلت، فأسعار الأطقم القديمة ترجع لصاحبها
+	var gone: Array = S["have"].filter(func(i: Variant) -> bool: return Data.OLD.has(str(i)))
+	if not S["wear"].has("g"):
+		for i in S["own"]:
+			if Data.OLD.has(str(i)) and not i in gone:
+				gone.append(i)
+	for i in gone:
+		S["money"] += int(Data.OLD[str(i)][0])
+		S["gem"] += int(Data.OLD[str(i)][1])
+		back_k += int(Data.OLD[str(i)][0])
+	S["have"] = S["have"].filter(func(i: Variant) -> bool: return not Data.piece(str(i)).is_empty())
+	S["own"] = []
+	S["wear"] = Data.fix(S["wear"] if not S["wear"].is_empty() else {"hd": S["av"]})
 	for q in S["rooms"]:
 		if q["how"] == "rent" and not q.has("end"):
 			q["end"] = Time.get_unix_time_from_system() + 604800.0
@@ -267,20 +277,19 @@ func _tick() -> void:
 
 
 func look() -> Dictionary:
-	if S["wear"].is_empty():
-		S["wear"] = {"hd": "x7", "fit": "x7", "hat": "", "glass": "", "mask": "", "bag": ""}
-	return look_of(S["wear"])
+	S["wear"] = Data.fix(S["wear"])
+	var l: Dictionary = look_of(S["wear"])
+	l["mh"]["me"] = true
+	return l
 
 
-# الشكل من الملابس: جسم الطقم، ووجه اللاعب، ولون القماش، والقطع
+# الشكل من الملابس: كل قطعة لحالها على جسم اللاعب
 func look_of(w: Dictionary) -> Dictionary:
-	var o: Array = Data.outfit(str(w["fit"]))
-	var f: Dictionary = {"hd": str(w["hd"]), "top": o[5], "bot": o[6], "hat": str(w["hat"]), "glass": str(w["glass"]), "mask": str(w["mask"]), "bag": str(w["bag"])}
-	return {"fit": f, "g": "f" if str(o[2]) in Data.GIRLS else "m", "av": o[2], "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}
+	return {"mh": Data.dress(w), "g": w["g"], "av": "", "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}
 
 
 func look_key() -> String:
-	return str(look()["fit"]) + str(S["wear"]["fit"])
+	return str(S["wear"])
 
 
 func _make_me() -> void:
@@ -288,7 +297,7 @@ func _make_me() -> void:
 	var yw: float = me.yaw if me != null else 0.0
 	if me != null:
 		me.queue_free()
-	S["av"] = str(look()["av"])
+	S["av"] = str(look()["g"])
 	me = Man.new()
 	me.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(me)
@@ -358,6 +367,10 @@ func begin() -> void:
 		S["made"] = true
 		save()
 		ui.welcome()
+	elif back_k > 0:
+		ui.toast("الأجسام والملابس صارت جديدة. رجعنالك %s سعر ملابسك القديمة" % Data.cash(back_k))
+		back_k = 0
+		save()
 
 
 func _first_car() -> void:

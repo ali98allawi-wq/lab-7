@@ -26,7 +26,7 @@ jobs:
           bash town/make.sh /tmp/s; cd /tmp/s; cp $GITHUB_WORKSPACE/town/droid/rt1.bin .; mkdir -p shots && touch shots/.gdignore
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
-          grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt && touch only.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
+          cp $GITHUB_WORKSPACE/ci/want.txt want.txt; grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt && touch only.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
           (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ] || grep -qE 'at: go \(|Failed to load script' street.log 2>/dev/null; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
           timeout 1100 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi

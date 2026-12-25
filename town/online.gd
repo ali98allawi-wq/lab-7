@@ -239,18 +239,7 @@ static func num(v: Variant, lo: float, hi: float) -> float:
 
 
 static func fix_wear(w: Variant) -> Dictionary:
-	var o: Dictionary = {"hd": "x7", "fit": "x7", "hat": "", "glass": "", "mask": "", "bag": ""}
-	if not (w is Dictionary):
-		return o
-	if str(w.get("hd", "")) in Data.FACES:
-		o["hd"] = str(w["hd"])
-	if not Data.outfit(str(w.get("fit", ""))).is_empty():
-		o["fit"] = str(w["fit"])
-	for k in ["hat", "glass", "mask", "bag"]:
-		var p: Array = Data.piece(str(w.get(k, "")))
-		if not p.is_empty() and (p[0] == k or k == "hat" and p[0] == "helm"):
-			o[k] = p[1]
-	return o
+	return Data.fix(w)
 
 
 static func fix_car(c: Variant) -> Dictionary:
@@ -388,6 +377,7 @@ func _body(o: Dictionary, m: int) -> void:
 		a.setup(_look(o), 1)
 		a.ready_up()
 		a.fixed_lod = -1
+		a.sync = false
 		o["man"] = a
 	if o["tag"] == null:
 		var t := Label3D.new()

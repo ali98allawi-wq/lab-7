@@ -243,6 +243,10 @@ func go() -> void:
 			await wait(1.5)
 			await shot("04_" + q[0])
 	g.put_me(home, 0.0)
+	if FileAccess.get_file_as_string("res://want.txt").contains("p:"):
+		await parts()
+		quit()
+		return
 	if FileAccess.file_exists("res://prof.txt"):
 		await night()
 		await hands()
@@ -440,65 +444,7 @@ func go() -> void:
 			say("buy tools", press("tools") and press("buy") and int(g.S["bag"].get("tools", 0)) == 1)
 			await shot("30_market2")
 		if k == "clothes":
-			await wait(0.6)
-			await shot("30_clothes1")
-			say("pick x10", press("x10b"))
-			say("to cart", press("add"))
-			await wait(0.4)
-			await shot("30_clothes2")
-			for q7 in [["hat", "cap_red"], ["glass", "gl_gold"], ["mask", "mask_blue"], ["bag", "bag_army"]]:
-				say("try " + q7[1], press("cat_" + q7[0]) and press(q7[1]) and press("add"))
-				await wait(0.9)
-				await shot("34_%s" % q7[0])
-			press("cat_helm")
-			press("helm_white")
-			await wait(0.9)
-			await shot("34_helm")
-			press("cat_hat")
-			press("cap_red")
-			press("cat_face")
-			for q7 in ["x7", "x12", "x3"]:
-				press(q7)
-				await wait(0.7)
-				await shot("35_face_%s" % q7)
-			press("x7")
-			press("cat_fit")
-			press("x10b")
-			await wait(0.8)
-			await shot("35_all")
-			say("open cart", press("cart"))
-			await wait(0.2)
-			await shot("35_cart")
-			var fp: Array = []
-			for c5 in g.fleet:
-				fp.append(c5.global_position)
-			say("buy look", press("buy"))
-			await wait(0.6)
-			say("cars keep place", g.fleet.size() == fp.size() and (fp.is_empty() or g.fleet[0].global_position.distance_to(fp[0]) < 0.7), [g.fleet.size(), fp.size()])
-			for c5 in g.fleet:
-				say("driver looks like me", str(c5.get_meta("look_av")) == g.look_key(), c5.get_meta("look_av"))
-			if not g.fleet.is_empty():
-				g.ui.close()
-				g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
-				await wait(0.4)
-				g._tap("ride")
-				for z5 in 20:
-					await wait(0.3)
-					if g.mode == "drive":
-						break
-				say("rides after new look", g.mode == "drive", g.mode)
-				g.cy += 2.4
-				await wait(0.4)
-				await shot("33_new_driver")
-				g.leave()
-				for z5 in 20:
-					await wait(0.3)
-					if g.mode == "walk":
-						break
-				say("out after new look", g.mode == "walk", g.mode)
-			await wait(0.3)
-			say("wears", g.S["av"] == "x10" and g.S["wear"]["fit"] == "x10b" and g.S["wear"]["hat"] == "cap_red" and g.S["have"].size() == 5, g.S["wear"])
-			await shot("35_street")
+			await cloth()
 		if k == "cars":
 			for i in 7:
 				press("next")
@@ -1140,3 +1086,118 @@ func ladder(yt: Transform3D) -> void:
 	g.swim_on = false
 	g.me.lock = ""
 	g.me.reset()
+
+
+func cloth() -> void:
+	await wait(0.6)
+	await shot("30_clothes1")
+	say("pick shirt", press("j2"))
+	say("to cart", press("add"))
+	await wait(0.4)
+	await shot("30_clothes2")
+	for q7 in [["bot", "b2"], ["shoes", "h7"], ["hat", "cap_red"], ["glass", "gl_gold"], ["mask", "mask_blue"], ["bag", "bag_army"]]:
+		say("try " + q7[1], press("cat_" + q7[0]) and press(q7[1]) and press("add"))
+		await wait(0.9)
+		await shot("34_%s" % q7[0])
+	press("cat_helm")
+	press("helm_moto")
+	await wait(0.9)
+	await shot("34_helm")
+	press("cat_hat")
+	press("cap_red")
+	press("cat_glass")
+	press("gl_gold")
+	press("cat_mask")
+	press("mask_blue")
+	press("cat_face")
+	await wait(0.5)
+	await shot("35_body")
+	for q7 in ["f_face", "f_hair", "f_beard", "f_eye"]:
+		press(q7)
+		await wait(0.6)
+		await shot("35_%s" % q7)
+	press("f_hair")
+	say("hair", press("hair_short01"))
+	press("f_beard")
+	say("beard", press("beard_full"))
+	await wait(0.6)
+	await shot("35_look")
+	press("close")
+	press("cat_top")
+	press("j2")
+	await wait(0.8)
+	await shot("35_all")
+	say("open cart", press("cart"))
+	await wait(0.2)
+	await shot("35_cart")
+	var fp: Array = []
+	for c5 in g.fleet:
+		fp.append(c5.global_position)
+	say("buy look", press("buy"))
+	await wait(0.6)
+	say("cars keep place", g.fleet.size() == fp.size() and (fp.is_empty() or g.fleet[0].global_position.distance_to(fp[0]) < 0.7), [g.fleet.size(), fp.size()])
+	for c5 in g.fleet:
+		say("driver looks like me", str(c5.get_meta("look_av")) == g.look_key(), c5.get_meta("look_av"))
+	if not g.fleet.is_empty():
+		g.ui.close()
+		g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+		await wait(0.4)
+		g._tap("ride")
+		for z5 in 20:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+		say("rides after new look", g.mode == "drive", g.mode)
+		g.cy += 2.4
+		await wait(0.4)
+		await shot("33_new_driver")
+		g.leave()
+		for z5 in 20:
+			await wait(0.3)
+			if g.mode == "walk":
+				break
+		say("out after new look", g.mode == "walk", g.mode)
+	await wait(0.3)
+	say("wears", g.S["wear"]["top"] == "j2" and g.S["wear"]["bot"] == "b2" and g.S["wear"]["hat"] == "cap_red" and g.S["wear"]["beard"] == "full" and g.S["have"].size() == 7, g.S["wear"])
+	await shot("35_street")
+
+
+func part(k: String) -> void:
+	match k:
+		"cloth":
+			await at_spot("clothes")
+			await wait(0.5)
+			await cloth()
+		"folk":
+			g.ui.close()
+			g.put_me(Vector3(g.home()), 0.0)
+			await wait(1.0)
+			for i in 12:
+				var w: Dictionary = g.life.Folk.anyone(i)
+				var t0: int = Time.get_ticks_msec()
+				g.life.Folk.mesh(w, 0, true)
+				var t1: int = Time.get_ticks_msec()
+				g.life.Folk.mesh(w, 1, true)
+				print("INFO build ", i, " lod0 ", t1 - t0, "ms lod1 ", Time.get_ticks_msec() - t1, "ms")
+				var m = g.Man.new()
+				g.add_child(m)
+				var l: Dictionary = g.look()
+				l["mh"] = w
+				l["g"] = str(w["b"]).left(1)
+				m.setup(l, 0)
+				m.ready_up()
+				m.global_position = g.me.global_position + Vector3((i % 6 - 2.5) * 0.85, 0, 3.0 + (i / 6) * 1.6)
+				m.yaw = PI
+				m.rotation.y = PI
+				m.state("stop")
+			g.cy = PI
+			g.cp = -0.1
+			await wait(1.5)
+			await shot("80_folk")
+
+
+func parts() -> void:
+	var w: String = FileAccess.get_file_as_string("res://want.txt")
+	for k in w.split(" ", false):
+		if k.strip_edges().begins_with("p:"):
+			await part(k.strip_edges().substr(2))

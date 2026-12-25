@@ -5,11 +5,14 @@ const Cars = preload("res://cars.gd")
 const Man = preload("res://man.gd")
 const NEAR := 165.0
 const Crash = preload("res://crash.gd")
+const Folk = preload("res://folk.gd")
+# الناس بالشارع: شوية للحياة. من يصير سيرفر ولاعبين، نخليها false وما يبقى غير اللاعبين
+const PEOPLE := true
 var game: Node = null
 var tr: Array = []
 var folk: Array = []
 var max_cars: int = 12
-var max_folk: int = 9
+var max_folk: int = 5
 var add_t: float = 0.0
 var circles: Array = []
 var circ_t: float = 0.0
@@ -481,13 +484,14 @@ func _spawn_folk() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam != null and cam.is_position_in_frustum(pos + Vector3(0, 1, 0)) and pos.distance_to(at) < 45.0:
 		return
-	var av: String = ["x1", "x3", "x4", "x5", "x2", "x6", "x7", "x10", "x12", "x11", "x9", "x3", "x7", "x12"][look_i % 14]
 	look_i += 1
+	var w: Dictionary = Folk.anyone(look_i % 40)
 	var m := Man.new()
 	m.lite = true
+	m.sync = false
 	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(m)
-	m.setup({"g": "f" if av in game.Data.GIRLS else "m", "av": av, "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}, 1)
+	m.setup({"mh": w, "g": str(w["b"]).left(1), "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}, 1)
 	m.ready_up()
 	m.fixed_lod = -1
 	m.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -587,7 +591,7 @@ func step(dt: float) -> void:
 		add_t = 0.22
 		var q: int = int(game.S["set"]["q"])
 		var nc: int = [7, 10, 13][q]
-		var nf: int = [4, 7, 10][q]
+		var nf: int = [3, 4, 6][q] if PEOPLE else 0
 		if game.mode == "room":
 			nc = 0
 			nf = 0
