@@ -3,6 +3,7 @@ extends Control
 
 const Cars = preload("res://cars.gd")
 const Data = preload("res://goods.gd")
+const Pages = preload("res://pages.gd")
 const INK := Color("0e1217")
 const BOX := Color("1a2028")
 const BOX2 := Color("242c36")
@@ -29,10 +30,13 @@ var menu_a: float = 0.0
 var bar: ProgressBar = null
 var spot: Dictionary = {}
 var spot_i: int = -1
-var faces: Texture2D
+var pg: Pages
 
 
 func _ready() -> void:
+	pg = Pages.new()
+	pg.ui = self
+	pg.game = game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout_direction = Control.LAYOUT_DIRECTION_RTL
@@ -230,6 +234,12 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 		tips.anchor_right = mid
 	if bigl != null and is_instance_valid(bigl):
 		bigl.queue_free()
+	header(v, title_t, icon_k, tint, back)
+	return v
+
+
+# رأس الصفحة: الاسم والفلوس والعملة النادرة والإغلاق
+func header(v: VBoxContainer, title_t: String, icon_k: String, tint: Color, back: Callable = Callable()) -> void:
 	var h := row(v, 9)
 	h.custom_minimum_size.y = 52
 	var bx := PanelContainer.new()
@@ -250,6 +260,13 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 		mr.add_child(pic("cash", 24, Color("7ee2a0")))
 		lab(mr, Data.full(int(game.S["money"])), 20)
 		h.add_child(m)
+		var gm := PanelContainer.new()
+		gm.add_theme_stylebox_override("panel", sb(BOX, 14, Color.TRANSPARENT, 10))
+		gm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var gr := row(gm, 6)
+		gr.add_child(pic("star", 22, Color("5fe0d8")))
+		lab(gr, str(int(game.S["gem"])), 20)
+		h.add_child(gm)
 	var bg := btn(h, "", func() -> void: game.rec.send(), BOX2, SUB, "bug", 50.0)
 	bg.size_flags_horizontal = Control.SIZE_SHRINK_END
 	bg.custom_minimum_size = Vector2(56, 50)
@@ -258,7 +275,6 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	x.size_flags_horizontal = Control.SIZE_SHRINK_END
 	x.custom_minimum_size = Vector2(56, 50)
 	x.name = "close"
-	return v
 
 
 func scroll(p: Node, gap: int = 10) -> VBoxContainer:
@@ -710,6 +726,8 @@ func tasks() -> void:
 		item(s, q[3], q[2], "%d من %d" % [c, q[1]], "خلصت" if got else ("خذ %s" % Data.cash(q[4])), func() -> void:
 			game.S["tasks"]["got_" + q[0]] = 1
 			game.earn(q[4], 25, "هدية المهمة")
+			if gifts() == 0 and TASKS.all(func(z: Array) -> bool: return game.S["tasks"].has("got_" + z[0])):
+				game.gems(2, "خلصت كل المهمات")
 			tasks(), GOLD, c >= q[1] and not got)
 	lab(v, "المهمات تتجدد كل يوم باللعبة", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -738,11 +756,12 @@ func shop(s: Dictionary, i: int) -> void:
 	spot_i = i
 	match str(s["k"]):
 		"hotel":
-			hotel()
+			pg.h_n = 0
+			pg.hotel("all")
 		"cars":
-			dealer(0)
+			pg.dealer(0)
 		"clothes":
-			wear(maxi(0, _look_i(str(game.S["av"]))))
+			pg.wear_open()
 		"clinic":
 			clinic()
 		"fix":
@@ -752,38 +771,15 @@ func shop(s: Dictionary, i: int) -> void:
 		"gas":
 			gas()
 		"tune":
-			tune()
+			pg.tune_open()
 		"jobs":
 			work()
 		_:
-			goods()
+			pg.goods()
 
 
 func _head() -> Array:
 	return Data.SHOPS[spot["k"]]
-
-
-func goods() -> void:
-	var h: Array = _head()
-	var nm: String = {"s_cafe": "كوفي الضفة", "s_sweet": "حلويات العائلة", "s_food": "مطعم شط العرب"}.get(str(spot["b"]), h[0])
-	var tint := Color(str(h[2]))
-	var v := open("goods", nm, h[1], 580.0, tint)
-	var s := scroll(v)
-	var l: Array = h[3]
-	if spot["b"] == "s_cafe":
-		l = ["tea", "cake", "cola", "water"]
-	elif spot["b"] == "s_sweet":
-		l = ["cake", "tea", "fruit"]
-	for k in l:
-		var d: Array = Data.ITEMS[k]
-		var c: int = int(game.S["bag"].get(k, 0))
-		item(s, d[1], d[0] + ("   عندك %d" % c if c > 0 else ""), d[4], Data.cash(d[2]), func() -> void:
-			if game.pay(d[2]):
-				game.S["bag"][k] = int(game.S["bag"].get(k, 0)) + 1
-				count("buy", 1)
-				goods()
-				toast("%s انحطت بالجنطة" % d[0]), tint).name = k
-	lab(v, "الي تشتريه ينحط بالجنطة، وتستعمله منها", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func clinic() -> void:
@@ -855,58 +851,11 @@ func gas() -> void:
 			toast("انحطت بالجنطة"), Color("ff4d3d"))
 
 
-# ============ معرض السيارات ============
-var pick_i: int = 0
-var pick_c: int = 0
-
-
-func dealer(i: int) -> void:
-	pick_i = posmod(i, Data.CARS.size())
-	var k: String = Data.CARS[pick_i]
-	var d: Dictionary = Cars.DATA[k]
-	var h: Array = _head()
-	var hex: String = Data.COLORS[pick_c] if k != "taxi" else ""
-	game.stage_show("car", {"k": k, "c": hex if hex != "" else "e0a010"}, spot)
-	var v := open("cars", h[0], h[1], 600.0, Color(str(h[2])))
-	var r := row(v)
-	var a := btn(r, "", func() -> void: dealer(pick_i - 1), BOX2, TXT, "right", 56.0)
-	a.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	a.custom_minimum_size.x = 64
-	var c := col(r, 0)
-	lab(c, d["n"], 32, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	lab(c, "%s   %d من %d" % [d["t"], pick_i + 1, Data.CARS.size()], 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-	var b := btn(r, "", func() -> void: dealer(pick_i + 1), BOX2, TXT, "left", 56.0)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.custom_minimum_size.x = 64
-	b.name = "next"
-	var s := scroll(v)
-	for q in [["السرعة", float(d["mx"]) / 300.0, "%d كم/س" % int(d["mx"])], ["التسارع", float(d["acc"]) / 11.0, "%.1f" % float(d["acc"])], ["الحجم", float(d["l"]) / 2.9, "%.1f متر" % (float(d["l"]) * 2.0)]]:
-		_stat(s, q[0], q[1], q[2])
-	if k != "taxi":
-		lab(s, "اللون", 20, SUB)
-		_colors(s, pick_c, func(x: int) -> void:
-			pick_c = x
-			dealer(pick_i))
-	var p: int = Data.car_price(k, Cars.DATA)
-	btn(v, "اشتري   %s" % Data.cash(p), func() -> void:
-		if game.pay(p):
-			var q: Dictionary = {"k": k, "c": hex if hex != "" else "e0a010", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.6, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
-			game.S["cars"].append(q)
-			game.S["cur"] = game.S["cars"].size() - 1
-			game.stage_clear()
-			close()
-			var f := Vector3(sin(float(spot["yaw"])), 0, cos(float(spot["yaw"])))
-			game.spawn_car(q, Vector3(spot["p"][0], 0.3, spot["p"][1]) + f * 4.4, float(spot["yaw"]) + PI / 2.0)
-			game.add_xp(60)
-			big("مبروك السيارة", d["n"])
-			game.save(), GREEN, Color.WHITE, "car", 62.0, 24).name = "buy"
-	if game.S["cars"].size() > 1:
-		btn(v, "بيع سيارة من عندك", sell, BOX2, TXT, "swap", 50.0, 19).name = "sell"
-
+# ============ بيع السيارات ============
 
 func sell() -> void:
 	game.stage_clear()
-	var v := open("sell", "بيع سيارة", "swap", 560.0, GOLD, func() -> void: dealer(pick_i))
+	var v := open("sell", "بيع سيارة", "swap", 560.0, GOLD, func() -> void: pg.dealer(pg.d_i))
 	var s := scroll(v)
 	for i in game.S["cars"].size():
 		var q: Dictionary = game.S["cars"][i]
@@ -955,68 +904,6 @@ func _colors(p: Node, now: int, cb: Callable) -> void:
 		g.add_child(b)
 
 
-# ============ التعديل ============
-var mod_c: Dictionary = {}
-var mod_hex: String = ""
-
-
-func tune() -> void:
-	var q: Dictionary = game.card()
-	mod_c = q["m"].duplicate()
-	mod_hex = str(q["c"])
-	_tune()
-
-
-func _tune_sum(q: Dictionary) -> int:
-	var p: int = 0
-	for m in Data.MODS:
-		if int(mod_c[m[0]]) != int(q["m"][m[0]]):
-			p += int(m[3][int(mod_c[m[0]])][1])
-	if mod_hex != str(q["c"]):
-		p += 80
-	return p
-
-
-func _tune() -> void:
-	var q: Dictionary = game.card()
-	game.stage_show("car", {"k": q["k"], "c": mod_hex, "m": mod_c}, spot)
-	game.car.visible = false
-	var v := open("tune", _head()[0], "tune", 610.0, Color("b05cff"))
-	on_close = func() -> void:
-		if game.car != null:
-			game.car.visible = true
-	var s := scroll(v, 12)
-	lab(s, "الصبغ", 20, SUB)
-	_colors(s, Data.COLORS.find(mod_hex), func(i: int) -> void:
-		mod_hex = Data.COLORS[i]
-		_retune())
-	for m in Data.MODS:
-		var r := row(s, 8)
-		r.add_child(pic(m[2], 26, Color("b05cff")))
-		lab(r, m[1], 20, SUB)
-		var g := grid(s, 3, 8)
-		for i in m[3].size():
-			var on: bool = int(mod_c[m[0]]) == i
-			btn(g, m[3][i][0] + ("" if int(m[3][i][1]) == 0 else "  " + Data.cash(int(m[3][i][1]))), func() -> void:
-				mod_c[m[0]] = i
-				_retune(), GOLD if on else BOX2, INK if on else TXT, "", 46.0, 18)
-	var p: int = _tune_sum(q)
-	var b := btn(v, "نفّذ   %s" % Data.cash(p), func() -> void:
-		if game.pay(p):
-			q["m"] = mod_c.duplicate()
-			q["c"] = mod_hex
-			game.snd.hit("paint", 1.0)
-			_rebuild(q)
-			toast("خلص التعديل"), GREEN, Color.WHITE, "check", 62.0, 24)
-	b.name = "do"
-	b.disabled = q["m"] == mod_c and mod_hex == str(q["c"])
-
-
-func _retune() -> void:
-	on_close = Callable()
-	_tune()
-
-
 # نبني السيارة من جديد بنفس مكانها وهو جوّاها
 func _rebuild(q: Dictionary) -> void:
 	on_close = Callable()
@@ -1034,75 +921,6 @@ func _rebuild(q: Dictionary) -> void:
 	game._drive_on()
 
 
-# ============ الملابس ============
-var look_n: int = 0
-
-
-func _look_i(av: String) -> int:
-	for i in Data.LOOKS.size():
-		if Data.LOOKS[i][0] == av:
-			return i
-	return 0
-
-
-func face(i: int) -> AtlasTexture:
-	if faces == null:
-		faces = load("res://data/faces.jpg")
-	var a := AtlasTexture.new()
-	a.atlas = faces
-	a.region = Rect2(Vector2(i % 4, i / 4) * Vector2(256, 384) + Vector2(28, 10), Vector2(200, 330))
-	return a
-
-
-func wear(i: int) -> void:
-	look_n = i
-	var d: Array = Data.LOOKS[i]
-	game.stage_show("man", {"av": d[0]}, spot)
-	var v := open("wear", _head()[0], "clothes", 560.0, Color("9a7bff"))
-	var s := scroll(v)
-	var g := grid(s, 4, 10)
-	for j in Data.LOOKS.size():
-		var q: Array = Data.LOOKS[j]
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(0, 176)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.focus_mode = Control.FOCUS_NONE
-		for z in ["normal", "hover", "pressed"]:
-			b.add_theme_stylebox_override(z, sb(BOX, 14, GOLD if j == i else (GREEN if q[0] in game.S["own"] else LINE), 4))
-		b.pressed.connect(func() -> void:
-			game.snd.hit("click", 1.0)
-			wear(j))
-		var t := TextureRect.new()
-		t.texture = face(q[3])
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		t.offset_left = 5
-		t.offset_top = 5
-		t.offset_right = -5
-		t.offset_bottom = -5
-		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(t)
-		b.name = str(q[0])
-		g.add_child(b)
-	lab(v, d[1], 26, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-	var own: bool = d[0] in game.S["own"]
-	var on: bool = d[0] == game.S["av"]
-	var b2 := btn(v, "لابسه هسه" if on else ("البسه" if own else "اشتري   %s" % Data.cash(d[2])), func() -> void:
-		if not own:
-			if not game.pay(d[2]):
-				return
-			game.S["own"].append(d[0])
-			count("buy", 1)
-		game._make_me(d[0])
-		game.me.visible = false
-		game.save()
-		wear(i)
-		toast("تهنّى بيه"), GREEN, Color.WHITE, "clothes", 60.0, 24)
-	b2.disabled = on
-	b2.name = "buy"
-
-
 # ============ الفندق ============
 
 func _my_rooms() -> Array:
@@ -1111,10 +929,6 @@ func _my_rooms() -> Array:
 		if int(r["h"]) == spot_i:
 			l.append(r)
 	return l
-
-
-var hot_tab: String = ""
-var hot_n: int = 0
 
 
 # رقم الغرفة: الطابق وبعده رقمها، 101 لحد 506
@@ -1131,64 +945,6 @@ func _my_room(n: int) -> Dictionary:
 		if int(r["n"]) == n:
 			return r
 	return {}
-
-
-# قائمة جانبية: مبيوعة ومشغولة وللإيجار، ويمها مربعات الغرف
-func hotel(tab: String = "", pick: int = 0) -> void:
-	var tint := Color("e8b04a")
-	var set_l: Dictionary = {"own": [], "rent": [], "free": []}
-	for n in _room_list():
-		var r: Dictionary = _my_room(n)
-		set_l["free" if r.is_empty() else str(r["how"])].append(n)
-	if tab == "":
-		tab = "own" if not set_l["own"].is_empty() else ("rent" if not set_l["rent"].is_empty() else "free")
-	hot_tab = tab
-	hot_n = pick
-	var v := open("hotel", _head()[0], "hotel", 860.0, tint)
-	var r := row(v, 14)
-	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var side := col(r, 10)
-	side.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	side.custom_minimum_size.x = 210
-	for q in [["own", "مبيوعة", "key"], ["rent", "مشغولة", "bed"], ["free", "للإيجار والبيع", "door"]]:
-		var on: bool = q[0] == tab
-		var b := btn(side, "%s  %d" % [q[1], set_l[q[0]].size()], func() -> void: hotel(q[0]), tint if on else BOX2, INK if on else TXT, q[2], 64.0, 19)
-		b.name = "tab_" + q[0]
-	var body := col(r, 12)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var s := scroll(body, 10)
-	if set_l[tab].is_empty():
-		var l := lab(s, "ماكو غرفة مبيوعة. اشتري من قسم للإيجار والبيع" if tab == "own" else "ماكو غرفة مشغولة. أجّر من قسم للإيجار والبيع", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var g := grid(s, 6, 10)
-	for n in set_l[tab]:
-		var on: bool = n == pick
-		var b := btn(g, str(n), func() -> void: hotel(tab, n), GOLD if on else ({"own": Color("2c5a43"), "rent": Color("2d4a73"), "free": BOX}[tab]), INK if on else TXT, "", 72.0, 23)
-		b.name = "r%d" % n
-	var bx := PanelContainer.new()
-	bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 12))
-	body.add_child(bx)
-	var c := col(bx, 10)
-	if pick == 0:
-		lab(c, "اختار رقم الغرفة", 21, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-		return
-	var mine: Dictionary = _my_room(pick)
-	var p: Array = Data.room_price(pick)
-	lab(c, "غرفة %d   الطابق %d%s" % [pick, pick / 100, "" if mine.is_empty() else ("   ملكك" if mine["how"] == "own" else "   إلك لحد يوم %d" % int(mine["till"]))], 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	var k := row(c, 12)
-	if not mine.is_empty():
-		btn(k, "ادخل الغرفة", func() -> void:
-			var at: Dictionary = spot
-			close()
-			game.room.enter(at, pick), GREEN, Color.WHITE, "door", 60.0, 23).name = "go"
-		return
-	for q in [["rent", "إيجار ليلة  %s" % Data.cash(p[0]), p[0], Color("3b82f6")], ["own", "شراء  %s" % Data.cash(p[1]), p[1], GREEN]]:
-		btn(k, q[1], func() -> void:
-			if game.pay(q[2]):
-				game.S["rooms"].append({"h": spot_i, "n": pick, "how": q[0], "till": int(game.S["day"]) + 1})
-				game.save()
-				hotel(q[0], pick)
-				toast("غرفة %d صارت إلك" % pick if q[0] == "own" else "غرفة %d محجوزة إلك لحد باچر" % pick), q[3], Color.WHITE, "", 60.0, 20).name = q[0]
 
 
 # ============ الخريطة ============
@@ -1235,7 +991,7 @@ func map() -> void:
 	mv.draw.connect(_map_draw)
 	mv.gui_input.connect(_map_in)
 	r.add_child(mv)
-	mtex = load("res://data/map.jpg")
+	mtex = game.ui_map()
 	mfin = {}
 	mz = 0.62
 	(func() -> void:

@@ -21,6 +21,8 @@ var mu: float = 1.12
 var vmax: float = 52.0
 var power: float = 165000.0
 var push: float = 8200.0
+var stop_k: float = 1.0
+var stiff: float = 0.22
 var last_v := Vector3.ZERO
 var skid: float = 0.0
 var wheelspin: float = 0.0
@@ -237,7 +239,7 @@ func _physics_process(dt: float) -> void:
 		for o in wh:
 			if o["front"] == q["front"] and o != q and signf(o["x0"]) != signf(q["x0"]):
 				mate = o
-		var f: float = ks * (q["x"] + sag) + cs * q["xv"] * (1.0 if q["xv"] < 0.0 else 0.8) + ks * 0.22 * (q["x"] - mate["x"])
+		var f: float = ks * (q["x"] + sag) + cs * q["xv"] * (1.0 if q["xv"] < 0.0 else 0.8) + ks * stiff * (q["x"] - mate["x"])
 		if q["x"] > travel * 0.72:
 			f += ks * 6.0 * (q["x"] - travel * 0.72)
 		q["load"] = clampf(f, 0.0, m4 * 9.8 * 5.0)
@@ -264,7 +266,7 @@ func _physics_process(dt: float) -> void:
 		var fx: float = want * (0.18 if q["front"] else 0.32)
 		var lock: bool = false
 		if br > 0.02:
-			var bf: float = br * mass * 11.4 * (0.29 if q["front"] else 0.21)
+			var bf: float = br * stop_k * mass * 11.4 * (0.29 if q["front"] else 0.21)
 			fx -= clampf(vl / 0.5, -1.0, 1.0) * minf(bf, absf(vl) * m4 / dt * 0.6)
 			lock = bf > grip * 0.97 and absf(vl) > 1.5 and not q["front"]
 		if hand and not q["front"] and on:

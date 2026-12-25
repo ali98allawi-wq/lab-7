@@ -388,15 +388,23 @@ func go() -> void:
 		say("spot " + k, g.ui.kind == k, g.ui.kind)
 		await shot("20_%s" % k)
 		if k == "tune":
-			g.ui.mod_c["h"] = 2
-			g.ui.mod_c["r"] = 2
-			g.ui.mod_hex = "a5121c"
-			g.ui._retune()
-			await wait(0.4)
+			var v0: float = g.car.vmax
+			g.ui.pg.t_m["h"] = 2
+			g.ui.pg.t_m["r"] = 2
+			g.ui.pg.t_c = "a5121c"
+			g.ui.pg.re_tune()
+			await wait(0.8)
 			await shot("20_tune2")
+			say("inner tab", press("inner") and press("o2"))
+			await wait(0.4)
+			await shot("20_tune3")
+			say("tune cart", press("cart"))
+			await wait(0.3)
+			await shot("20_tune4")
 			say("tune do", press("do"))
 			await wait(0.5)
 			say("in new car", g.mode == "drive" and g.car != null and str(g.card()["c"]) == "a5121c")
+			say("engine faster", g.car.vmax > v0 * 1.05 and g.world.sun.visible, [v0, g.car.vmax])
 			await wait(1.0)
 			await shot("20_tuned")
 		elif k in ["fix", "wash"]:
@@ -418,12 +426,39 @@ func go() -> void:
 		say("spot " + k, g.ui.kind == want, g.ui.kind)
 		await shot("30_%s" % k)
 		if k == "market":
-			say("buy water", press("water"))
-			say("buy tools", press("tools"))
+			say("buy water", press("water") and press("buy"))
+			say("buy tools", press("tools") and press("buy") and int(g.S["bag"].get("tools", 0)) == 1)
+			await shot("30_market2")
 		if k == "clothes":
-			say("pick x10", press("x10"))
-			await wait(0.3)
+			await wait(0.6)
+			await shot("30_clothes1")
+			say("pick x10", press("x10b"))
+			say("to cart", press("add"))
+			await wait(0.4)
 			await shot("30_clothes2")
+			for q7 in [["hat", "cap_red"], ["glass", "gl_gold"], ["mask", "mask_blue"], ["bag", "bag_army"]]:
+				say("try " + q7[1], press("cat_" + q7[0]) and press(q7[1]) and press("add"))
+				await wait(0.9)
+				await shot("34_%s" % q7[0])
+			press("cat_helm")
+			press("helm_white")
+			await wait(0.9)
+			await shot("34_helm")
+			press("cat_hat")
+			press("cap_red")
+			press("cat_face")
+			for q7 in ["x7", "x12", "x3"]:
+				press(q7)
+				await wait(0.7)
+				await shot("35_face_%s" % q7)
+			press("x7")
+			press("cat_fit")
+			press("x10b")
+			await wait(0.8)
+			await shot("35_all")
+			say("open cart", press("cart"))
+			await wait(0.2)
+			await shot("35_cart")
 			var fp: Array = []
 			for c5 in g.fleet:
 				fp.append(c5.global_position)
@@ -431,7 +466,7 @@ func go() -> void:
 			await wait(0.6)
 			say("cars keep place", g.fleet.size() == fp.size() and (fp.is_empty() or g.fleet[0].global_position.distance_to(fp[0]) < 0.7), [g.fleet.size(), fp.size()])
 			for c5 in g.fleet:
-				say("driver looks like me", str(c5.get_meta("look_av")) == str(g.S["av"]), c5.get_meta("look_av"))
+				say("driver looks like me", str(c5.get_meta("look_av")) == g.look_key(), c5.get_meta("look_av"))
 			if not g.fleet.is_empty():
 				g.ui.close()
 				g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
@@ -452,7 +487,8 @@ func go() -> void:
 						break
 				say("out after new look", g.mode == "walk", g.mode)
 			await wait(0.3)
-			say("wears", g.S["av"] == "x10")
+			say("wears", g.S["av"] == "x10" and g.S["wear"]["fit"] == "x10b" and g.S["wear"]["hat"] == "cap_red" and g.S["have"].size() == 5, g.S["wear"])
+			await shot("35_street")
 		if k == "cars":
 			for i in 7:
 				press("next")
@@ -469,7 +505,9 @@ func go() -> void:
 					await wait(0.5)
 				say("hotel opens", g.ui.kind == "hotel", n)
 				say("free tab", press("tab_free"))
-				say("pick", press("r%d" % n))
+				await shot("30_hotel_f%d" % n)
+				g.ui.pg.hotel("free", n)
+				say("pick", g.ui.pg.h_n == n)
 				await wait(0.2)
 				await shot("30_hotel_a%d" % n)
 				say("rent", press("rent" if n == 101 else "own"))

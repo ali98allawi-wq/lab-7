@@ -115,6 +115,8 @@ var rise: float = 0.0
 var dance: int = 0
 var beat: float = 0.0
 static var blob: PlaneMesh
+# الملابس المركبة (بالمدينة بس)
+var fit: Variant = null
 var foot_sh: MeshInstance3D
 var base_at: Vector3 = Vector3.ZERO
 
@@ -214,10 +216,8 @@ void fragment() {
 	set_process(false)
 
 
-static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
+static func _av_arrays(pk: String, lv: int) -> Array:
 	var key: String = pk + str(lv)
-	if meshes.has(key):
-		return meshes[key]
 	var h: Dictionary = M3d.head(pk)["lod"][lv]
 	var b: PackedByteArray = M3d.blob(pk)
 	var nv: int = int(h["nv"])
@@ -237,6 +237,14 @@ static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
 	a[Mesh.ARRAY_INDEX] = b.slice(o, o + int(h["ni"]) * 4).to_int32_array()
 	if lv == 0:
 		a[Mesh.ARRAY_BONES] = _fingers(pk, key, a)
+	return a
+
+
+static func _av_mesh(pk: String, lv: int) -> ArrayMesh:
+	var key: String = pk + str(lv)
+	if meshes.has(key):
+		return meshes[key]
+	var a: Array = _av_arrays(pk, lv)
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	m.custom_aabb = AABB(Vector3(-1.1, -0.3, -1.1), Vector3(2.2, 2.7, 2.2))
@@ -442,7 +450,12 @@ func setup(l: Dictionary, lv: int = -1) -> void:
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
 	if av != "":
-		mi.material_override = _av_mat(pk)
+		fit = null
+		if look.has("fit") and ResourceLoader.exists("res://fit.gd"):
+			fit = load("res://fit.gd")
+			if not fit.ok(pk.substr(3), look["fit"]):
+				fit = null
+		mi.material_override = _av_mat(pk) if fit == null else null
 	else:
 		var m := ShaderMaterial.new()
 		m.shader = shader
@@ -587,7 +600,10 @@ func dye(l: Dictionary) -> void:
 func _set_lod(k: int) -> void:
 	if k != lod:
 		lod = k
-		mi.mesh = _av_mesh(av, k) if av != "" else mesh_of(look, k)
+		if fit != null:
+			mi.mesh = fit.mesh(av.substr(3), look["fit"], k, _av_arrays, bones_of)
+		else:
+			mi.mesh = _av_mesh(av, k) if av != "" else mesh_of(look, k)
 
 
 func _play(c: String, blend: float = 0.22) -> void:

@@ -37,6 +37,12 @@ var room: bool = false:
 var flash: float = 0.0
 var big: float = 1.0
 var mini: ColorRect
+# دبوس الهدف: يطفي فوگ المكان، وإذا طلع من الشاشة يبقى على الحافة
+var pin: Control
+var pin_i: TextureRect
+var pin_t: Label
+var pin_a: Polygon2D
+var pin_n: String = ""
 var hot: Dictionary = {}
 const SR := 92.0
 const MR := 86.0
@@ -125,15 +131,97 @@ func _ready() -> void:
 	var s := Shader.new()
 	s.code = MINI
 	m.shader = s
-	m.set_shader_parameter("map", load("res://data/map.jpg"))
+	m.set_shader_parameter("map", game.ui_map())
 	mini.material = m
 	m.set_shader_parameter("ico", icons)
 	m.set_shader_parameter("cells", icons.get_size() / icz)
 	m.set_shader_parameter("rim", (MR + MO) / MR)
 	mini.size = Vector2(MR + MO, MR + MO) * 2.0
 	add_child(mini)
+	_pin_up()
 	_fit()
 	get_viewport().size_changed.connect(_fit)
+
+
+func _pin_up() -> void:
+	pin = Control.new()
+	pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.visible = false
+	add_child(pin)
+	pin_a = Polygon2D.new()
+	pin_a.polygon = PackedVector2Array([Vector2(46, 0), Vector2(30, -11), Vector2(30, 11)])
+	pin_a.color = GOLD
+	pin.add_child(pin_a)
+	var b := Panel.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.05, 0.06, 0.08, 0.72)
+	s.border_color = GOLD
+	s.set_border_width_all(3)
+	s.set_corner_radius_all(28)
+	b.add_theme_stylebox_override("panel", s)
+	b.position = Vector2(-28, -28)
+	b.size = Vector2(56, 56)
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.add_child(b)
+	pin_i = TextureRect.new()
+	var a := AtlasTexture.new()
+	a.atlas = icons
+	pin_i.texture = a
+	pin_i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pin_i.position = Vector2(-18, -18)
+	pin_i.size = Vector2(36, 36)
+	pin_i.modulate = GOLD
+	pin_i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.add_child(pin_i)
+	pin_t = Label.new()
+	pin_t.add_theme_font_override("font", font)
+	pin_t.add_theme_font_size_override("font_size", 19)
+	pin_t.add_theme_constant_override("outline_size", 7)
+	pin_t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
+	pin_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pin_t.position = Vector2(-70, 28)
+	pin_t.size = Vector2(140, 28)
+	pin_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pin.add_child(pin_t)
+
+
+func _pin_step() -> void:
+	var g: Dictionary = game.nav.goal
+	if g.is_empty() or room or game.ui.busy():
+		pin.visible = false
+		return
+	var cam: Camera3D = game.cam
+	var at: Vector3 = g["p"] + Vector3(0, 3.0, 0)
+	var l: Vector3 = cam.global_transform.affine_inverse() * at
+	var c: Vector2 = size / 2.0
+	var p: Vector2
+	var lo := Vector2(86, 120)
+	var hi: Vector2 = size - Vector2(86, 96)
+	if l.z < -0.5:
+		p = cam.unproject_position(at) * (size.x / maxf(get_viewport().get_visible_rect().size.x, 1.0))
+	else:
+		# وراك: الاتجاه يمين أو يسار ويبقى جوّه
+		p = c + Vector2(l.x, absf(l.z) * 0.6 + absf(l.y)).normalized() * 4000.0
+	var inn: bool = Rect2(lo, hi - lo).has_point(p)
+	if not inn:
+		var d: Vector2 = p - c
+		var k: float = 1.0
+		for i in 2:
+			var h: float = (hi[i] if d[i] > 0.0 else lo[i]) - c[i]
+			if absf(d[i]) > 0.01:
+				k = minf(k, h / d[i])
+		p = c + d * k
+		pin_a.rotation = d.angle()
+	pin_a.visible = not inn
+	pin.position = p.round()
+	pin.visible = true
+	if pin_n != str(g["i"]):
+		pin_n = str(g["i"])
+		var q: int = ic.get(pin_n, 0)
+		(pin_i.texture as AtlasTexture).region = Rect2(Vector2(q % icn, q / icn) * icz, Vector2(icz, icz))
+	var t: String = game.nav.far_text(game.nav.total)
+	if pin_t.text != t:
+		pin_t.text = t
 
 
 func _fit() -> void:
@@ -161,12 +249,12 @@ func spots() -> Dictionary:
 	if driving:
 		d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
 		d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
-		d["gas"] = [Vector2(w - 44 - 66 * b, h - 60 - 92 * b), 70.0 * b]
-		d["brake"] = [Vector2(w - 44 - 220 * b, h - 50 - 56 * b), 60.0 * b]
-		d["exit"] = [Vector2(w - 44 - 40 * b, h - 60 - 250 * b), 40.0 * b]
-		d["view"] = [Vector2(w - 44 - 140 * b, h - 60 - 250 * b), 34.0 * b]
+		d["gas"] = [Vector2(w - 44 - 58 * b, h - 44 - 92 * b), 74.0 * b]
+		d["brake"] = [Vector2(w - 44 - 212 * b, h - 44 - 62 * b), 68.0 * b]
+		d["exit"] = [Vector2(w - 44 - 44 * b, h - 60 - 264 * b), 38.0 * b]
+		d["view"] = [Vector2(w - 44 - 146 * b, h - 60 - 264 * b), 34.0 * b]
 		if game.mode != "boat":
-			d["hand"] = [Vector2(w - 44 - 232 * b, h - 60 - 200 * b), 42.0 * b]
+			d["hand"] = [Vector2(w - 44 - 244 * b, h - 60 - 206 * b), 40.0 * b]
 			d["horn"] = [Vector2(64 + 30 * b, h - 60 - 206 * b), 36.0 * b]
 			d["lamp"] = [Vector2(64 + 120 * b, h - 60 - 206 * b), 36.0 * b]
 			d["radio"] = [Vector2(64 + 210 * b, h - 60 - 206 * b), 36.0 * b]
@@ -176,6 +264,7 @@ func spots() -> Dictionary:
 	if room:
 		d["door"] = [Vector2(w - 44 - 58 * b, h - 60 - 62 * b), 56.0 * b]
 		d["act"] = [Vector2(w - 44 - 190 * b, h - 60 - 38 * b), 42.0 * b]
+		d["bed"] = [Vector2(w - 44 - 60 * b, h - 60 - 190 * b), 42.0 * b]
 		return d
 	d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
 	d["run"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
@@ -278,6 +367,9 @@ func _process(dt: float) -> void:
 		mini.material.set_shader_parameter("f", f)
 		mini.material.set_shader_parameter("zoom", _zoom() / float(m[2]))
 		_marks(p, f)
+		_pin_step()
+	else:
+		pin.visible = false
 
 
 func _zoom() -> float:
@@ -292,6 +384,28 @@ func _ring(c: Vector2, r: float, k: String, lit: bool = false) -> void:
 	if on > 0.0:
 		draw_circle(c, r, Color(GOLD, 0.42 * on))
 	draw_arc(c, r, 0, TAU, 56, Color(1, 1, 1, 0.34).lerp(GOLD, maxf(on, 0.8 if lit else 0.0)), 2.0, true)
+
+
+# دواسة مرسومة: معدن وبيها أضلاع، وتنزل من تندعس
+func _pedal(c: Vector2, r: float, k: String) -> void:
+	var on: float = clampf(float(hot.get(k, 0.0)), 0.0, 1.0)
+	var z := Vector2(r * 1.06, r * 2.10) if k == "gas" else Vector2(r * 1.74, r * 1.42)
+	z.y *= 1.0 - 0.07 * on
+	var o := Rect2(c - z / 2.0 + Vector2(0, r * 0.07 * on), z)
+	var s := StyleBoxFlat.new()
+	s.set_corner_radius_all(int(r * 0.26))
+	s.bg_color = Color(0.05, 0.06, 0.08, 0.46).lerp(Color(GOLD, 0.40), on)
+	s.border_color = Color(1, 1, 1, 0.42).lerp(GOLD, on)
+	s.set_border_width_all(3)
+	s.anti_aliasing_size = 1.4
+	draw_style_box(s, o)
+	var n: int = 6 if k == "gas" else 3
+	var g := StyleBoxFlat.new()
+	g.set_corner_radius_all(int(r * 0.07))
+	g.bg_color = Color(1, 1, 1, 0.36).lerp(Color(1, 1, 1, 0.75), on)
+	var step: float = z.y / float(n + 1)
+	for i in n:
+		draw_style_box(g, Rect2(o.position + Vector2(z.x * 0.16, step * float(i + 1) - r * 0.055), Vector2(z.x * 0.68, r * 0.11)))
 
 
 func word(on: CanvasItem, c: Vector2, t: String, s: int, col: Color = Color(1, 1, 1, 0.95), al: int = 0) -> void:
@@ -311,6 +425,9 @@ func _draw() -> void:
 	for k in s:
 		var c: Vector2 = s[k][0]
 		var r: float = s[k][1]
+		if k == "gas" or k == "brake":
+			_pedal(c, r, k)
+			continue
 		_ring(c, r, k, (k == "run" and run_lock) or (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
 		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "boat" if can_boat else "car"}.get(k, k)
 		icon(self, nm, c, r * 1.22)
@@ -377,22 +494,35 @@ func _pill(r: Rect2, c: Color) -> void:
 
 
 func _dash() -> void:
-	var c := Vector2(size.x / 2.0, size.y - 74)
-	draw_arc(c, 62, PI * 0.80, PI * 2.20, 60, Color(0, 0, 0, 0.45), 11.0, true)
-	var top: float = 260.0 if game.mode != "boat" else 60.0
-	draw_arc(c, 62, PI * 0.80, PI * (0.80 + 1.40 * clampf(speed / top, 0.0, 1.0)), 60, GOLD, 8.0, true)
+	var boat: bool = game.mode == "boat"
+	var c := Vector2(size.x / 2.0, size.y - 78)
+	var top: float = 60.0 if boat else 260.0
+	var a0: float = PI * 0.80
+	var a1: float = PI * 2.20
+	draw_circle(c, 68, Color(0.04, 0.05, 0.07, 0.42))
+	draw_arc(c, 62, a0, a1, 60, Color(1, 1, 1, 0.14), 9.0, true)
+	var k: float = clampf(speed / top, 0.0, 1.0)
+	if k > 0.004:
+		draw_arc(c, 62, a0, lerpf(a0, a1, k), 60, GOLD.lerp(Color("ff4d3d"), smoothstep(0.65, 1.0, k)), 9.0, true)
+	for i in 14:
+		var d := Vector2.from_angle(lerpf(a0, a1, float(i) / 13.0))
+		draw_line(c + d * 50.0, c + d * (55.0 if i % 2 == 1 else 53.0), Color(1, 1, 1, 0.5), 2.0, true)
 	word(self, c + Vector2(0, -6), str(speed), 42)
 	word(self, c + Vector2(0, 26), "كم/س", 15, Color(1, 1, 1, 0.7))
 	var q: Dictionary = game.card()
-	if q.is_empty() or game.mode == "boat":
+	if q.is_empty() or boat:
 		return
+	# التانكي على اليسار والحالة على اليمين: قوس يمتلي
 	for i in 2:
-		var v: float = float(q["f"] if i == 0 else q["e"])
-		var x: float = c.x + (-150.0 if i == 0 else 84.0)
+		var v: float = clampf(float(q["f"] if i == 0 else q["e"]), 0.0, 1.0)
+		var o: Vector2 = c + Vector2(-122.0 if i == 0 else 122.0, 16)
 		var col: Color = Color("7ee2a0") if v > 0.35 else (GOLD if v > 0.14 else Color("ff5a5a"))
-		icon(self, "fuel" if i == 0 else "fix", Vector2(x + 33, c.y - 14), 25, col)
-		draw_rect(Rect2(x, c.y + 8, 66, 7), Color(0, 0, 0, 0.45))
-		draw_rect(Rect2(x, c.y + 8, 66 * v, 7), col)
+		draw_circle(o, 36, Color(0.04, 0.05, 0.07, 0.42))
+		draw_arc(o, 32, a0, a1, 36, Color(1, 1, 1, 0.14), 6.0, true)
+		if v > 0.01:
+			draw_arc(o, 32, a0, lerpf(a0, a1, v), 36, col, 6.0, true)
+		icon(self, "fuel" if i == 0 else "fix", o + Vector2(0, -4), 26, Color.WHITE if v > 0.14 else col)
+		word(self, o + Vector2(0, 24), "%d%%" % int(v * 100.0), 14, Color(1, 1, 1, 0.85))
 
 
 # رموز الخريطة الصغيرة: مواقعها تنرسل للشيدر. الوحدة نص قطر الخريطة

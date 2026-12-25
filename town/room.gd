@@ -11,6 +11,8 @@ var back: Dictionary = {}
 var env0: Environment = null
 var env1: Environment = null
 var num: int = 0
+# زيارة عرض: يشوف الغرفة بس، ما ينام
+var visit: bool = false
 var spawn := Vector3(0.2, 0.02, 1.6)
 var face: float = PI
 
@@ -154,9 +156,10 @@ func _plain() -> void:
 	_lights([Vector3(0, 2.6, 0.8), Vector3(-1.5, 2.3, -1.6)])
 
 
-func enter(s: Dictionary, no: int) -> void:
+func enter(s: Dictionary, no: int, v: bool = false) -> void:
 	num = no
-	game.ui.dark("غرفة %d" % no, func() -> void:
+	visit = v
+	game.ui.dark(("عرض غرفة %d" if v else "غرفة %d") % no, func() -> void:
 		var kind: int = 1 if no < 300 else 2
 		if built != kind:
 			_build(kind)
@@ -201,6 +204,9 @@ func leave() -> void:
 
 # النوم: يرجع الدم وتمشي الساعة
 func sleep() -> void:
+	if visit:
+		game.ui.toast("هاي زيارة عرض. أجّر الغرفة حتى تنام بيها")
+		return
 	game.ui.dark("نمت زين", func() -> void:
 		var h: float = game.world.hour
 		var to: float = 7.0 if h > 7.0 else h + 4.0

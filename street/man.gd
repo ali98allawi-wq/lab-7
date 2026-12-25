@@ -246,7 +246,7 @@ func _extra() -> void:
 				lib.remove_animation(k)
 			lib.add_animation(k, an)
 	_extra3()
-	if av.begins_with("av_x") and ResourceLoader.exists("res://data/pp_%s.png" % av.substr(3)):
+	if fit == null and av.begins_with("av_x") and ResourceLoader.exists("res://data/pp_%s.png" % av.substr(3)):
 		if not px_m.has(av):
 			var s3 := Shader.new()
 			var i0: int = HQ.find("void vertex()")

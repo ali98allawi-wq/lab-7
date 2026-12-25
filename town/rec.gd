@@ -183,9 +183,9 @@ func _watch(dt: float, p: Vector3, c: Vector3, v: float, drive: bool) -> void:
 	if game.mode == "walk" and p.y < -3.6:
 		oops("under", "اللاعب جوه الأرض %.1f" % p.y)
 	if drive:
-		var av: String = str(game.car.get_meta("look_av", game.S["av"]))
-		if av != str(game.S["av"]):
-			oops("driver", "السايق بشكل %s واللاعب %s" % [av, game.S["av"]], 60.0)
+		var av: String = str(game.car.get_meta("look_av", ""))
+		if av != game.look_key():
+			oops("driver", "السايق بشكل %s واللاعب %s" % [av, game.look_key()], 60.0)
 	if int(game.S["money"]) < 0:
 		oops("money", "الفلوس بالسالب")
 

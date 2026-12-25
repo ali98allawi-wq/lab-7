@@ -21,27 +21,60 @@ func setup() -> void:
 	_rings()
 
 
-# ---------- دوائر المحلات ----------
+# ---------- دوائر المحلات: حلقة، عمود ضوا شفاف، رمز كبير يطفي، والاسم ----------
 func _rings() -> void:
 	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\nuniform vec3 c : source_color;\nvoid vertex() { }\nvoid fragment() { float h = UV.y; float k = pow(h, 2.2) * 0.55; k *= 0.8 + 0.2 * sin(TIME * 2.4 + UV.x * 12.56); ALBEDO = c * 1.25; ALPHA = k; }"
+	sh.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;\nuniform vec3 c : source_color;\nuniform float pw = 2.2;\nvoid fragment() { float h = UV.y; float edge = 0.55 + 0.45 * pow(1.0 - abs(dot(normalize(NORMAL), VIEW)), 1.5); float k = pow(h, pw) * 0.42 * edge; k *= 0.82 + 0.18 * sin(TIME * 2.0 + UV.x * 12.56); ALBEDO = c * 1.25; ALPHA = k; }"
 	var fs := Shader.new()
 	fs.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, shadows_disabled, fog_disabled;\nuniform vec3 c : source_color;\nvoid fragment() { float d = length(UV - 0.5) * 2.0; float r = smoothstep(0.80, 0.86, d) * smoothstep(1.0, 0.94, d); float p = fract(TIME * 0.45); float w = smoothstep(0.10, 0.0, abs(d - p * 0.85)) * (1.0 - p) * 0.6; ALBEDO = c * 1.3; ALPHA = clamp(r * 0.95 + w + 0.16 * step(d, 0.9), 0.0, 1.0); }"
-	for i in game.world.J["spot"].size():
-		var s: Dictionary = game.world.J["spot"][i]
-		var col := Color(str(game.Data.SHOPS[s["k"]][2]))
+	var si := Shader.new()
+	si.code = "shader_type spatial;\nrender_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;\nuniform vec3 c : source_color;\nuniform sampler2D ico : filter_linear_mipmap, repeat_disable;\nuniform vec4 cell;\nvoid vertex() { vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), INV_VIEW_MATRIX[2].xyz)); MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(r, 0.0), vec4(0.0, 1.0, 0.0, 0.0), vec4(normalize(cross(r, vec3(0.0, 1.0, 0.0))), 0.0), MODEL_MATRIX[3]); VERTEX.y += sin(TIME * 1.6 + MODEL_MATRIX[3].x) * 0.10; }\nvoid fragment() { vec2 q = UV * 2.0 - 1.0; float d = length(q); vec2 u = q / 0.66; float a = max(abs(u.x), abs(u.y)) < 1.0 ? texture(ico, cell.xy + (u * 0.49 + 0.5) * cell.zw).a : 0.0; vec3 k = mix(c * (1.06 - 0.22 * UV.y), vec3(1.0), smoothstep(0.86, 0.89, d)); ALBEDO = mix(k, vec3(1.0), a); ALPHA = smoothstep(1.0, 0.97, d); ALPHA_SCISSOR_THRESHOLD = 0.4; }"
+	var p: Control = game.pad
+	var sz: Vector2 = p.icons.get_size()
+	for s in game.world.J["spot"]:
+		var d: Array = game.Data.SHOPS[s["k"]]
+		var col := Color(str(d[2]))
 		var r: float = s["r"]
-		_ring(Vector3(s["p"][0], 0.19, s["p"][1]), r, col, sh, fs)
+		var at := Vector3(s["p"][0], 0.19, s["p"][1])
+		_ring(at, r, col, sh, fs, 4.6)
+		var q := QuadMesh.new()
+		q.size = Vector2(1.7, 1.7)
+		var m := ShaderMaterial.new()
+		m.shader = si
+		m.set_shader_parameter("c", Vector3(col.r, col.g, col.b))
+		m.set_shader_parameter("ico", p.icons)
+		var i: int = p.ic.get(d[1], 0)
+		m.set_shader_parameter("cell", Vector4(float(i % p.icn) * p.icz / sz.x, float(i / p.icn) * p.icz / sz.y, p.icz / sz.x, p.icz / sz.y))
+		q.material = m
+		var o := MeshInstance3D.new()
+		o.mesh = q
+		o.position = at + Vector3(0, 3.35, 0)
+		o.visibility_range_end = 130.0
+		o.custom_aabb = AABB(Vector3(-1.2, -1.2, -1.2), Vector3(2.4, 2.4, 2.4))
+		var t := Label3D.new()
+		t.text = d[0]
+		t.font = p.font
+		t.font_size = 72
+		t.outline_size = 20
+		t.pixel_size = 0.0066
+		t.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		t.outline_modulate = Color(0.03, 0.04, 0.06, 0.85)
+		t.position = at + Vector3(0, 2.14, 0)
+		t.visibility_range_end = 48.0
+		for n in [o, t]:
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(n)
+			circles.append(n)
 	for q in game.world.J["park"]:
-		_ring(Vector3(q["p"][0], 0.19, q["p"][1]), 1.1, Color("4a90ff"), sh, fs)
+		_ring(Vector3(q["p"][0], 0.19, q["p"][1]), 1.1, Color("4a90ff"), sh, fs, 1.15)
 
 
-func _ring(at: Vector3, r: float, col: Color, sh: Shader, fs: Shader) -> void:
+func _ring(at: Vector3, r: float, col: Color, sh: Shader, fs: Shader, tall: float) -> void:
 	var c := Vector3(col.r, col.g, col.b)
 	var cy := CylinderMesh.new()
 	cy.top_radius = r * 0.93
 	cy.bottom_radius = r * 0.93
-	cy.height = 1.15
+	cy.height = tall
 	cy.cap_top = false
 	cy.cap_bottom = false
 	cy.radial_segments = 28
@@ -49,10 +82,11 @@ func _ring(at: Vector3, r: float, col: Color, sh: Shader, fs: Shader) -> void:
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("c", c)
+	m.set_shader_parameter("pw", 1.5 if tall > 2.0 else 2.2)
 	cy.material = m
 	var a := MeshInstance3D.new()
 	a.mesh = cy
-	a.position = at + Vector3(0, 0.57, 0)
+	a.position = at + Vector3(0, tall / 2.0, 0)
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(r, r) * 2.0
 	var m2 := ShaderMaterial.new()

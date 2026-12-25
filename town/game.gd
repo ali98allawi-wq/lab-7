@@ -14,6 +14,7 @@ const Jobs = preload("res://work.gd")
 const Data = preload("res://goods.gd")
 const Account = preload("res://login.gd")
 const Room = preload("res://room.gd")
+const Studio = preload("res://studio.gd")
 const SAVE := "user://city.json"
 
 var world: World
@@ -28,6 +29,13 @@ var nav: Nav
 var jobs: Jobs
 var acc: Account
 var room: Room
+var studio: Studio
+var st_yaw: float = 0.0
+var st_zoom: float = 1.0
+var st_focus: String = ""
+var st_x: float = -0.5
+var st_auto: bool = true
+var _sc := Vector4.ZERO
 var cam: Camera3D
 var snd: Sounds
 var marks_mm: MultiMesh
@@ -84,7 +92,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "x7", "own": ["x7"], "money": 6000, "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "x7", "own": ["x7"], "money": 6000, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -114,6 +122,17 @@ func take_state(d: Dictionary) -> void:
 	for k in ["money", "lvl", "xp", "cur", "day", "jobs"]:
 		S[k] = int(S[k])
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
+	S["gem"] = int(S["gem"])
+	# الحفظ القديم: الشخصية كاملة تتحول إلى وجه وطقم
+	if S["wear"].is_empty():
+		var av: String = str(S["av"])
+		S["wear"] = {"hd": av if av in Data.FACES else "x7", "fit": av, "hat": "", "glass": "", "mask": "", "bag": ""}
+		S["have"] = S["own"].duplicate()
+	if Data.outfit(str(S["wear"].get("fit", ""))).is_empty():
+		S["wear"]["fit"] = "x7"
+	for q in S["rooms"]:
+		if q["how"] == "rent" and not q.has("end"):
+			q["end"] = Time.get_unix_time_from_system() + 604800.0
 
 
 func save() -> void:
@@ -231,22 +250,40 @@ func _ready() -> void:
 	live.good()
 
 
+# صورة الخريطة: الجديدة من ملف الصور، وإذا ماكو فالقديمة
+func ui_map() -> Texture2D:
+	var t: Texture2D = Ui.Pages.tex("map")
+	return t if t != null else load("res://data/map.jpg")
+
+
 func _tick() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 
 
 func look() -> Dictionary:
-	return {"g": "f" if str(S["av"]) in Data.GIRLS else "m", "av": S["av"], "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}
+	if S["wear"].is_empty():
+		S["wear"] = {"hd": "x7", "fit": "x7", "hat": "", "glass": "", "mask": "", "bag": ""}
+	return look_of(S["wear"])
 
 
-func _make_me(av: String = "") -> void:
+# الشكل من الملابس: جسم الطقم، ووجه اللاعب، ولون القماش، والقطع
+func look_of(w: Dictionary) -> Dictionary:
+	var o: Array = Data.outfit(str(w["fit"]))
+	var f: Dictionary = {"hd": str(w["hd"]), "top": o[5], "bot": o[6], "hat": str(w["hat"]), "glass": str(w["glass"]), "mask": str(w["mask"]), "bag": str(w["bag"])}
+	return {"fit": f, "g": "f" if str(o[2]) in Data.GIRLS else "m", "av": o[2], "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}
+
+
+func look_key() -> String:
+	return str(look()["fit"]) + str(S["wear"]["fit"])
+
+
+func _make_me() -> void:
 	var at: Vector3 = me.global_position if me != null else home()
 	var yw: float = me.yaw if me != null else 0.0
 	if me != null:
 		me.queue_free()
-	if av != "":
-		S["av"] = av
+	S["av"] = str(look()["av"])
 	me = Man.new()
 	me.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(me)
@@ -268,7 +305,7 @@ func _make_me(av: String = "") -> void:
 # السيارة بيها نسخة من السايق: إذا اللاعب بدّل شكله تنبني من جديد بنفس مكانها
 func _fresh_cars() -> void:
 	for c in fleet.duplicate():
-		if not c.has_meta("card") or str(c.get_meta("look_av", "")) == str(S["av"]):
+		if not c.has_meta("card") or str(c.get_meta("look_av", "")) == look_key():
 			continue
 		var at: Transform3D = c.global_transform
 		var q: Dictionary = c.get_meta("card")
@@ -337,9 +374,8 @@ func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
 	add_child(c)
 	c.spec = {"p": q["p"], "d": q["d"], "e": q["e"], "b": q["b"], "f": q["f"], "m": q["m"]}
 	c.setup(cars, q["k"], q["c"], look(), marks_mm)
-	c.set_meta("look_av", S["av"])
-	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6
-	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0}.get(q["k"], 165000.0)
+	c.set_meta("look_av", look_key())
+	_tuned(c, q)
 	c.puffs = _puff
 	c.set_meta("card", q)
 	c.global_transform = Transform3D(Basis(Vector3.UP, yw), at)
@@ -406,14 +442,45 @@ func need_xp() -> int:
 	return 80 + int(S["lvl"]) * 45
 
 
+# العملة النادرة: من المستويات والمهمات الصعبة بس، وما تنباع بفلوس حقيقية
+func gems(k: int, why: String) -> void:
+	S["gem"] = int(S["gem"]) + k
+	ui.toast("%s   \u200e+%d نادرة" % [why, k])
+
+
+func pay_all(k: int, g: int) -> bool:
+	if int(S["gem"]) < g:
+		ui.toast("تحتاج %d من العملة النادرة. تجيك من المستويات والمهمات" % g, true)
+		return false
+	if k > 0 and not pay(k):
+		return false
+	S["gem"] = int(S["gem"]) - g
+	return true
+
+
+# التعديل الداخلي: يغير السياقة فعلاً
+func _tuned(c: Car, q: Dictionary) -> void:
+	var m: Dictionary = q["m"]
+	var en: float = float(m.get("en", 0))
+	var tu: float = float(m.get("tu", 0))
+	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6 * (1.0 + 0.04 * en + 0.02 * tu)
+	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0}.get(q["k"], 165000.0) * (1.0 + 0.08 * en + 0.10 * tu)
+	c.push = 8200.0 * (1.0 + 0.05 * en + 0.05 * tu)
+	c.stop_k = 1.0 + 0.10 * float(m.get("br", 0))
+	c.mu = 1.12 + 0.05 * float(m.get("ti", 0))
+	c.stiff = 0.22 + 0.07 * float(m.get("su", 0))
+
+
 func add_xp(x: int) -> void:
 	S["xp"] = int(S["xp"]) + x
 	while int(S["xp"]) >= need_xp():
 		S["xp"] = int(S["xp"]) - need_xp()
 		S["lvl"] = int(S["lvl"]) + 1
 		S["money"] = int(S["money"]) + 250
+		var gm: int = 6 if int(S["lvl"]) % 5 == 0 else 1
+		S["gem"] = int(S["gem"]) + gm
 		snd.hit("level", 1.0)
-		ui.big("مستوى %d" % int(S["lvl"]), "هدية: %s" % Data.cash(250))
+		ui.big("مستوى %d" % int(S["lvl"]), "هدية: %s و %d نادرة" % [Data.cash(250), gm])
 
 
 func hurt(h: float) -> void:
@@ -600,7 +667,7 @@ var _sky_t: float = 0.0
 # يوم جديد: إيجار الغرف يخلص بوقته
 func _new_day() -> void:
 	for r in S["rooms"].duplicate():
-		if r["how"] == "rent" and int(r["till"]) < int(S["day"]):
+		if r["how"] == "rent" and float(r.get("end", 0.0)) < Time.get_unix_time_from_system():
 			S["rooms"].erase(r)
 			ui.toast("خلصت مدة إيجار غرفة %d" % int(r["n"]))
 	S["tasks"] = {}
@@ -660,6 +727,8 @@ func _tap(k: String) -> void:
 			open_spot()
 		"door":
 			room.leave()
+		"bed":
+			room.sleep()
 
 
 func next_fm() -> void:
@@ -731,34 +800,38 @@ func open_spot() -> void:
 
 # ============ منصة العرض: سيارة أو شخص گدام المحل ============
 
-func stage_show(kind: String, what: Dictionary, s: Dictionary) -> void:
-	stage_clear()
+func stage_show(kind: String, what: Dictionary, _s: Dictionary = {}) -> void:
+	var fresh_in: bool = stage == null
+	if stage != null:
+		stage.queue_free()
+		stage = null
+	if studio == null:
+		studio = Studio.new()
+		studio.game = self
+		add_child(studio)
 	stage_k = kind
 	stage = Node3D.new()
 	add_child(stage)
-	var yw: float = float(s["yaw"])
-	var f := Vector3(sin(yw), 0, cos(yw))
-	var at := Vector3(s["p"][0], 0.17, s["p"][1])
+	studio.show_kind("garage" if kind == "car" else "ward")
 	if kind == "car":
-		at += f * 4.4
 		var m: Node3D = cars.make_player({"k": what["k"], "c": what["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": what.get("m", {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0})}, look(), 1)
 		m.get_meta("driver").visible = false
 		stage.add_child(m)
 	else:
-		var l: Dictionary = look()
-		l["av"] = what["av"]
-		l["g"] = "f" if what["av"] in Data.GIRLS else "m"
 		var m := Man.new()
 		m.lite = true
 		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		stage.add_child(m)
-		m.setup(l, 0)
+		m.setup(what["look"], 0)
 		m.ready_up()
 		m.state("stop")
-		at += f * 0.2
-	stage.global_position = at
-	stage.rotation.y = yw
-	stage_a = yw
+	stage.global_position = Studio.DEEP + Vector3(0, 0.06 if kind == "car" else 0.10, 0)
+	if fresh_in:
+		st_yaw = 0.75 if kind == "car" else 0.25
+		st_zoom = 1.0
+		st_auto = kind == "car"
+		_sc = Vector4.ZERO
+	stage.rotation.y = st_yaw
 	me.visible = false
 
 
@@ -766,6 +839,8 @@ func stage_clear() -> void:
 	if stage != null:
 		stage.queue_free()
 		stage = null
+	if studio != null:
+		studio.hide_all()
 	stage_k = ""
 	if mode in ["walk", "room"]:
 		me.visible = true
@@ -1635,7 +1710,7 @@ func _drive(dt: float, ok: bool) -> void:
 			fuel_warn = 60.0
 			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
 	if car.hit > 1.6 and not q.is_empty():
-		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010)
+		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
 		if car.hit > 7.0:
 			hurt((car.hit - 6.0) * 2.2)
 	if car.global_position.y < World.SEA - 0.35:
@@ -1686,19 +1761,27 @@ func _beams(on: bool) -> void:
 
 
 func _stage_cam(dt: float) -> void:
-	stage_a += dt * 0.35
-	stage.rotation.y = stage_a
+	if st_auto:
+		st_yaw += dt * 0.22
+	stage.rotation.y = lerp_angle(stage.rotation.y, st_yaw, 1.0 - exp(-dt * 14.0))
 	var big: bool = stage_k == "car"
-	var s: Dictionary = world.J["spot"][maxi(spot_in, 0)]
-	var yw: float = float(s["yaw"])
-	var f := Vector3(sin(yw), 0, cos(yw))
-	var r: Vector3 = f.cross(Vector3.UP)
-	var at: Vector3 = stage.global_position + Vector3(0, 0.75 if big else 0.95, 0)
-	var e: Vector3 = at + f * (6.6 if big else 3.1) + r * (1.6 if big else 0.3) + Vector3(0, 1.0 if big else 0.25, 0)
-	cam.fov = 50.0
+	# الهدف: ارتفاع النظر، البعد، وارتفاع العين
+	var w := Vector4(0.95, 3.5, 1.35, 0.0)
+	if big:
+		w = Vector4(0.62, 7.4, 1.75, 0.0)
+	elif st_focus == "head":
+		w = Vector4(1.60, 1.25, 1.66, 0.0)
+	elif st_focus == "back":
+		w = Vector4(1.25, 2.0, 1.5, 0.0)
+	w.y /= st_zoom
+	_sc = w if _sc == Vector4.ZERO else _sc.lerp(w, 1.0 - exp(-dt * 7.0))
+	cam.fov = 38.0
+	var o: Vector3 = Studio.DEEP
+	var e: Vector3 = o + Vector3(0, _sc.z, _sc.y)
+	cam.look_at_from_position(e, o + Vector3(0, _sc.x, 0))
 	# القائمة على اليمين، فنزيح المعروض لليسار
-	cam.look_at_from_position(e, at)
-	cam.global_position += cam.global_transform.basis.x * (1.75 if big else 0.72)
+	var vs: Vector2 = get_viewport().get_visible_rect().size
+	cam.global_position += cam.global_transform.basis.x * (-st_x * tan(deg_to_rad(19.0)) * vs.x / vs.y * _sc.y)
 
 
 func _watch_fps(dt: float) -> void:
