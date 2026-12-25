@@ -242,9 +242,7 @@ func _extra() -> void:
 			if lib.has_animation(k):
 				lib.remove_animation(k)
 			lib.add_animation(k, an)
-	print("STEP e2 ", Time.get_ticks_msec())
 	_extra3()
-	print("STEP e3 ", Time.get_ticks_msec())
 	if av.begins_with("av_x") and ResourceLoader.exists("res://data/pp_%s.png" % av.substr(3)):
 		if not px_m.has(av):
 			var s3 := Shader.new()
@@ -349,10 +347,7 @@ func act_stop() -> void:
 
 
 func ready_up() -> void:
-	var t0: int = Time.get_ticks_msec()
 	_extra()
-	if Time.get_ticks_msec() - t0 > 300:
-		print("STEP extra ", Time.get_ticks_msec() - t0)
 	cap = CapsuleShape3D.new()
 	cap.radius = 0.28
 	cap.height = 1.43
@@ -374,8 +369,6 @@ func ready_up() -> void:
 				phase0[c] = i / 32.0
 	clip = ""
 	_play("idle_" + g, 0.0)
-	if Time.get_ticks_msec() - t0 > 300:
-		print("STEP ready ", Time.get_ticks_msec() - t0)
 
 
 static func _loco(c: String) -> bool:

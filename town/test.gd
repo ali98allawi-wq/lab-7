@@ -20,11 +20,11 @@ func say(n: String, c: bool, more: Variant = "") -> void:
 
 func wait(s: float) -> void:
 	# بدون رسم وإحنا ننتظر: الفحص يصير أسرع هواي
-	RenderingServer.render_loop_enabled = false
+	root.disable_3d = true
 	var t0: int = Time.get_ticks_msec()
 	for i in maxi(1, int(s * 60.0)):
 		await process_frame
-	RenderingServer.render_loop_enabled = true
+	root.disable_3d = false
 	print("WAIT %.1f s: %d ms/frame  " % [s, (Time.get_ticks_msec() - t0) / maxi(1, int(s * 60.0))], g.pf)
 	g.pf.clear()
 
