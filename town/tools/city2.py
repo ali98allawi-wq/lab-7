@@ -145,7 +145,10 @@ for f in CITY:
     if f['z']!='river':continue
     f['parts']=[clipu(f['P'],BL,-1),clipu(f['P'],BR,1)]
 for u0,s in((BL,1),(BR,-1)):
-    v=np.arange(-160,412,4.);P=warp(np.stack([np.full(len(v),u0),v],1));D=tang(P);n_=np.stack([-D[:,1],D[:,0]],1);n_*=np.sign((n_@np.array([s,0]))[:,None]);strip('conc',v3(P,KB),v3(P,-4.),False,np.stack([n_[:,0],0*v,n_[:,1]],1));strip('conc',v3(P,KB+.02),v3(P-n_*.6,KB+.02));RAIL.append((v3(P-n_*.3,KB),'r'))
+    v=np.arange(-160,412,4.);P=warp(np.stack([np.full(len(v),u0),v],1));D=tang(P);n_=np.stack([-D[:,1],D[:,0]],1);n_*=np.sign((n_@np.array([s,0]))[:,None]);strip('conc',v3(P,KB),v3(P,-4.),False,np.stack([n_[:,0],0*v,n_[:,1]],1));strip('conc',v3(P,KB+.02),v3(P-n_*.6,KB+.02));
+    # السياج يوگف عند الجسور حتى ما يقطع الشارع
+    for v0,v1 in((-139.4,169.4),(190.6,389.4)):
+        v=np.r_[np.arange(v0,v1-1.,4.),v1];P=warp(np.stack([np.full(len(v),u0),v],1));D=tang(P);n_=np.stack([-D[:,1],D[:,0]],1);n_*=np.sign((n_@np.array([s,0]))[:,None]);RAIL.append((v3(P-n_*.3,KB),'r'))
     for vb in(-150,180,400):
         a,b=(134,u0) if s>0 else (u0,257);quadm('conc',warp(np.array([[a,vb-13],[b,vb-13],[b,vb+13],[a,vb+13]])),-.10)
     for v_ in np.arange(-130,385,16.):

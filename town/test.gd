@@ -648,10 +648,14 @@ func go() -> void:
 		g.idle_look = 9.0
 		g.bot = {"gas": 0.8}
 		var up: float = 1.0
+		var slow: float = 0.0
+		var was: float = 0.0
 		for i in 30:
 			await wait(0.15)
+			slow = maxf(slow, was - g.car.v)
+			was = g.car.v
 			up = minf(up, g.car.global_basis.y.y)
-		say("bridge drive", g.car.global_position.y > 1.5 and up > 0.97, [g.car.global_position.y, up])
+		say("bridge drive", g.car.global_position.y > 1.5 and up > 0.97 and slow < 0.8, [g.car.global_position.y, up, slow])
 		await shot("64_bridge2")
 		g.bot = {"brake": 1.0}
 		await wait(0.8)

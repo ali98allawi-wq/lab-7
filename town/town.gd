@@ -198,7 +198,7 @@ void fragment() {
 		if (dot(o, o) < 9.0) {
 			float z = dot(o, hull[i].zw);
 			float x = abs(o.x * hull[i].w - o.y * hull[i].z);
-			if (z > -2.0 && z < 1.0 && x < 0.78 - 0.30 * smoothstep(-1.0, -2.0, z) - 0.24 * smoothstep(0.0, 1.0, z)) { discard; }
+			if (z > -2.0 && z < 1.0 && x < 0.72 - 0.26 * smoothstep(-1.0, -2.0, z) - 0.24 * smoothstep(0.0, 1.0, z)) { discard; }
 		}
 	}
 	float far = smoothstep(30.0, 420.0, -VERTEX.z);
