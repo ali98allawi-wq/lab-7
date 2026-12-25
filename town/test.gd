@@ -383,10 +383,10 @@ func go() -> void:
 				await wait(0.2)
 				await shot("30_hotel_b%d" % n)
 				g.room.src = "res://rt%d.bin" if n == 101 else "res://data/room%d.bin"
-				var t0: int = Time.get_ticks_msec()
+				var tr: int = Time.get_ticks_msec()
 				say("enter room", press("go"))
 				await wait(2.2)
-				print("ROOM ms ", Time.get_ticks_msec() - t0, " kind ", g.room.built)
+				print("ROOM ms ", Time.get_ticks_msec() - tr, " kind ", g.room.built)
 				say("in room", g.mode == "room" and g.room.num == n and g.me.global_position.y < -290.0 and g.me.global_position.y > -302.0, g.me.global_position)
 				await shot("31_room%d" % n)
 				var rp: Vector3 = g.me.global_position
