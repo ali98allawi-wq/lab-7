@@ -945,13 +945,18 @@ func crash() -> void:
 	if g.mode != "drive":
 		if g.ui.win != null:
 			g.ui.close()
-		g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
-		await wait(0.4)
+		var c9: Node3D = g.spawn_car(g.S["cars"][0], o + Vector3(0, 0.3, 0), atan2(f.x, f.z))
+		await wait(1.0)
+		g.put_me(c9.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+		await wait(0.6)
 		g._tap("ride")
-		for i in 20:
+		for i in 30:
 			await wait(0.3)
 			if g.mode == "drive":
 				break
+	if g.mode != "drive":
+		say("crash test has car", false, g.mode)
+		return
 	# الاسم، مكان سيارتي، سرعتي، مكانها، اتجاهها، سرعتها، كبيرة
 	var L: Array = [
 		["rear", o - f * 14.0 + s * 0.6, f, 14.0, o, f, 0.0, false],
@@ -1011,7 +1016,8 @@ func crash() -> void:
 				top = maxf(top, n.linear_velocity.length())
 			tilt = minf(tilt, n.global_basis.y.y)
 			mt = minf(mt, g.car.global_basis.y.y)
-			if i == 40:
+			if i == 149:
+				g.cp = -0.35
 				await shot("74_%s" % c[0])
 		var w: Dictionary = {"their_move": snappedf(n.global_position.distance_to(a0), 0.01), "their_spin": snappedf(rad_to_deg(absf(angle_difference(y0, n.global_rotation.y))), 0.1), "their_top": snappedf(top, 0.1), "tilt": snappedf(tilt, 0.01), "my_hit": snappedf(hit_v, 0.1), "my_move": snappedf(g.car.global_position.distance_to(m0), 0.01), "my_tilt": snappedf(mt, 0.01), "y": snappedf(n.global_position.y, 0.01)}
 		R[c[0]] = w
