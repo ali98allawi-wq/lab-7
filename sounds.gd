@@ -62,7 +62,7 @@ func setup() -> void:
 		p.volume_db = -60.0
 		add_child(p)
 		loops[k] = p
-	for k in [["shutter", 1.7], ["slide", 0.5], ["weld", 0.7], ["paint", 2.5], ["pour", 1.0], ["snip", 0.24]]:
+	for k in [["shutter", 1.7], ["slide", 0.5], ["weld", 0.7], ["paint", 2.5], ["pour", 1.0], ["snip", 0.24], ["whoosh", 0.22], ["punch", 0.2], ["stone", 0.16]]:
 		var p := AudioStreamPlayer.new()
 		p.stream = _synth(k[0], k[1], false)
 		p.bus = "fx"
@@ -243,6 +243,15 @@ func _synth(kind: String, sec: float, loop: bool) -> AudioStreamWAV:
 				lo += (w - lo) * 0.1
 				x = lo * 0.7 + sin(TAU * (260.0 + k * 380.0) * t + sin(t * 60.0) * 1.5) * 0.2
 				x *= sin(PI * k)
+			"whoosh":
+				lo += (w - lo) * (0.10 + 0.35 * sin(PI * k))
+				x = lo * 0.8 * pow(sin(PI * k), 2.0)
+			"punch":
+				lo += (w - lo) * 0.22
+				x = (sin(TAU * (120.0 - 260.0 * t) * t) * 0.9 + lo * 1.2 * exp(-t * 60.0)) * exp(-t * 22.0)
+			"stone":
+				lo += (w - lo) * 0.6
+				x = (sin(TAU * 1450.0 * t) * 0.35 + sin(TAU * 2310.0 * t) * 0.2 + lo * 0.7) * exp(-t * 55.0)
 			"snip":
 				lo2 = exp(-fposmod(k * 2.0, 1.0) * 9.0)
 				x = (w * 0.5 + sin(t * 21000.0) * 0.3) * lo2

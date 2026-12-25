@@ -1,1 +1,1 @@
-bld5 p:folk p:cloth
+bld5 p:folk p:cloth p:walk p:ship p:crash

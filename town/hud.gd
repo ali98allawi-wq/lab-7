@@ -173,6 +173,8 @@ func _pin_up() -> void:
 	a.atlas = icons
 	pin_i.texture = a
 	pin_i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pin_i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pin.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	pin_i.position = Vector2(-18, -18)
 	pin_i.size = Vector2(36, 36)
 	pin_i.modulate = GOLD
@@ -217,7 +219,11 @@ func _pin_step() -> void:
 				k = minf(k, h / d[i])
 		p = c + d * k
 		pin_a.rotation = d.angle()
-	pin_a.visible = not inn
+	# هدف گدامك: عموده الملون يكفي، والدبوس بس للجهات
+	if inn:
+		pin.visible = false
+		return
+	pin_a.visible = true
 	pin.position = p.round()
 	pin_t.position.y = 28.0 if p.y < hi.y - 4.0 else -58.0
 	pin.visible = true
@@ -239,6 +245,11 @@ func _fit() -> void:
 
 
 func icon(on: CanvasItem, k: String, c: Vector2, z: float, col: Color = Color.WHITE) -> void:
+	if not ic.has(k):
+		var x: Texture2D = game.ui.Pages.tex("ic_" + k)
+		if x != null:
+			on.draw_texture_rect(x, Rect2(c - Vector2(z, z) / 2.0, Vector2(z, z)), false, col)
+		return
 	var i: int = ic.get(k, 0)
 	on.draw_texture_rect_region(icons, Rect2(c - Vector2(z, z) / 2.0, Vector2(z, z)), Rect2(Vector2(i % icn, i / icn) * icz, Vector2(icz, icz)), col)
 
@@ -273,12 +284,25 @@ func spots() -> Dictionary:
 		d["bed"] = [Vector2(w - 44 - 60 * b, h - 60 - 190 * b), 42.0 * b]
 		return d
 	d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
-	d["run"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
+	d["hit"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
 	d["act"] = [Vector2(w - 44 - 212 * b, h - 60 - 148 * b), 40.0 * b]
 	d["view"] = [Vector2(w - 44 - 122 * b, h - 60 - 196 * b), 34.0 * b]
 	if can_ride or can_boat or can_climb:
 		d["ride"] = [Vector2(w - 44 - 40 * b, h - 60 - 232 * b), 48.0 * b]
+	# أزرار تطلع بس من تكون يم الشي: گعدة، شرب ماي، سلام
+	for i in near.size():
+		d["n_" + str(near[i][0])] = [Vector2(w - 44 - (330 + 104 * (i / 2)) * b, h - 60 - (44 + 106 * (i % 2)) * b), 42.0 * b]
 	return d
+
+
+# الأشياء القريبة: [المفتاح، الأيقونة، الاسم]
+var near: Array = []
+# سحب العصا لفوگ لحد القفل: يركض وحده
+var lock_hot: bool = false
+
+
+func lock_at() -> Vector2:
+	return base() - Vector2(0, SR * 1.75)
 
 
 func base() -> Vector2:
@@ -307,6 +331,7 @@ func _input(e: InputEvent) -> void:
 				tap.emit("map")
 				return
 			if not driving and p.x < size.x * 0.42 and p.y > size.y * 0.35:
+				run_lock = false
 				fingers[e.index] = ["stick", base() if p.distance_to(base()) < 150.0 else p]
 				_stick(p, fingers[e.index][1])
 			else:
@@ -316,7 +341,9 @@ func _input(e: InputEvent) -> void:
 			fingers.erase(e.index)
 			held.erase(k)
 			if k == "stick":
-				stick = Vector2.ZERO
+				run_lock = lock_hot and not room
+				lock_hot = false
+				stick = Vector2(0, -1) if run_lock else Vector2.ZERO
 		queue_redraw()
 	elif e is InputEventScreenDrag and fingers.has(e.index):
 		var p: Vector2 = inv * e.position
@@ -338,11 +365,14 @@ func _input(e: InputEvent) -> void:
 
 func _stick(p: Vector2, b: Vector2) -> void:
 	stick = ((p - b) / SR).limit_length(1.0)
+	lock_hot = not room and p.y < b.y - SR * 1.38 and absf(p.x - b.x) < SR * 0.62
 
 
 func clear() -> void:
 	fingers = {}
 	held = {}
+	lock_hot = false
+	run_lock = false
 	stick = Vector2.ZERO
 	queue_redraw()
 
@@ -434,8 +464,15 @@ func _draw() -> void:
 		if k == "gas" or k == "brake":
 			_pedal(c, r, k)
 			continue
-		_ring(c, r, k, (k == "run" and run_lock) or (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
+		_ring(c, r, k, (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
 		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car")}.get(k, k)
+		if k == "hit":
+			nm = "stone" if game.held_k == "stone" else "fist"
+		elif k.begins_with("n_"):
+			for q in near:
+				if "n_" + str(q[0]) == k:
+					nm = q[1]
+					word(self, c + Vector2(0, r + 15), q[2], 17)
 		icon(self, nm, c, r * 1.22)
 		if k == "update" and game.live.has():
 			draw_circle(c + Vector2(20, -20), 9, Color("2fbf71"))
@@ -460,10 +497,16 @@ func _draw() -> void:
 			if f[0] == "stick":
 				b = f[1]
 		draw_circle(b, SR, Color(0.04, 0.05, 0.07, 0.26))
-		draw_arc(b, SR, 0, TAU, 64, GOLD if stick.length() > 0.88 else Color(1, 1, 1, 0.32), 2.5, true)
+		draw_arc(b, SR, 0, TAU, 64, GOLD if stick.length() > 0.70 or run_lock else Color(1, 1, 1, 0.32), 2.5, true)
 		draw_arc(b, SR * 0.54, 0, TAU, 40, Color(1, 1, 1, 0.14), 1.5, true)
 		draw_circle(b + stick * SR, 36, Color(1, 1, 1, 0.42))
-		icon(self, "run" if stick.length() > 0.88 or run_lock else "walk", b + stick * SR, 38, Color(0.05, 0.06, 0.08, 0.8))
+		icon(self, "run" if stick.length() > 0.70 or run_lock else "walk", b + stick * SR, 38, Color(0.05, 0.06, 0.08, 0.8))
+		if not room and (stick.length() > 0.55 or run_lock):
+			var la: Vector2 = b - Vector2(0, SR * 1.75)
+			draw_line(b - Vector2(0, SR * 1.06), la + Vector2(0, 26), Color(1, 1, 1, 0.30), 2.0, true)
+			draw_circle(la, 25, Color(GOLD, 0.85) if lock_hot or run_lock else Color(0.04, 0.05, 0.07, 0.42))
+			draw_arc(la, 25, 0, TAU, 32, GOLD if lock_hot or run_lock else Color(1, 1, 1, 0.4), 2.0, true)
+			icon(self, "lock", la, 28, Color(0.05, 0.06, 0.08) if lock_hot or run_lock else Color.WHITE)
 	else:
 		_dash()
 	if info != "":

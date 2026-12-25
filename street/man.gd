@@ -119,6 +119,7 @@ var bow: float = 0.0
 var walls: Array = []
 var ride_p := Vector3.ZERO
 var ride_y: float = 0.0
+var ride_low: bool = false
 
 
 func _walk_clip() -> String:
@@ -132,6 +133,7 @@ func Human_seat() -> Vector3:
 func ride_start(k: String) -> void:
 	ride_on = k
 	ride_k = 0.0
+	ride_low = false
 	ride_p = global_position
 	ride_y = yaw
 	stop_t = -1.0
@@ -177,7 +179,17 @@ func ride_step(dt: float, at: Vector3, h: float, sc: float, gy: float) -> float:
 	var hs2: float = float(d["hy"][-1 if into else 0])
 	var base: float = h - ((-PI / 2.0 if rt else PI / 2.0) if into else 0.0)
 	var p: Vector3 = at + Basis(Vector3.UP, base) * o
-	p.y = lerpf(gy + hy, at.y + hy - hs2, b)
+	var tall: float = clampf((at.y - gy - 0.75) / 0.5, 0.0, 1.0)
+	var bh: float = b
+	if tall > 0.0:
+		bh = lerpf(b, 1.0 - pow(1.0 - b, 2.2) if into else 1.0 - pow(1.0 - b, 2.6), tall)
+	p.y = lerpf(gy + hy, at.y + hy - hs2, bh)
+	if not into and tall > 0.3 and bh < 0.02 and not ride_low:
+		ride_low = true
+		dip_v = -1.6 - 1.6 * tall
+		landing.emit(3.0 + 2.0 * tall)
+	if into and tall > 0.0:
+		p.y += sin(PI * clampf(b * 1.1, 0.0, 1.0)) * 0.10 * tall
 	var k: float = lerpf(1.0, sc, b)
 	var y: float = base + yw
 	p.y -= float(was["hip"]) * k
@@ -512,9 +524,14 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			held.freeze = false
 		held = null
 	var gy: float = h["position"].y if not h.is_empty() and h["normal"].y > 0.5 else -INF
+	if gy < p.y - 0.30:
+		for q in [Vector3(0.17, 0, 0), Vector3(-0.17, 0, 0), Vector3(0, 0, 0.17), Vector3(0, 0, -0.17)]:
+			var hq: Dictionary = _ray(p + q + Vector3(0, 0.75, 0), p + q - Vector3(0, 1.2, 0), GM)
+			if not hq.is_empty() and hq["normal"].y > 0.5:
+				gy = maxf(gy, hq["position"].y)
 	if gy == -INF:
 		var h2: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 30, 0), GM)
-		gy = h2["position"].y if not h2.is_empty() else 0.0
+		gy = h2["position"].y if not h2.is_empty() else p.y - 40.0
 	if fly:
 		vy -= 12.5 * dt
 		p.y += vy * dt
@@ -567,21 +584,22 @@ func _gait_v(m: float, fast: bool) -> float:
 	if m <= 0.08:
 		gait = 0
 		return 0.0
-	if gait < 2 and m > 0.88:
+	if gait < 2 and m > 0.70:
 		gait = 2
-	elif gait == 2 and m < 0.80:
+	elif gait == 2 and m < 0.62:
 		gait = 1
-	if gait == 0 and m > 0.54:
+	if gait == 0 and m > 0.40:
 		gait = 1
-	elif gait == 1 and m < 0.46:
+	elif gait == 1 and m < 0.33:
 		gait = 0
 	if fast:
 		gait = 2
+		return 6.4
 	if gait == 2:
-		return 6.1
+		return lerpf(4.7, 6.4, clampf((m - 0.62) / 0.33, 0.0, 1.0))
 	if gait == 1:
-		return lerpf(3.0, 3.9, clampf((m - 0.46) / 0.42, 0.0, 1.0))
-	return lerpf(1.1, 1.8, clampf((m - 0.10) / 0.44, 0.0, 1.0))
+		return lerpf(2.6, 4.3, clampf((m - 0.33) / 0.37, 0.0, 1.0))
+	return lerpf(1.1, 2.0, clampf((m - 0.10) / 0.30, 0.0, 1.0))
 
 
 # من الوگفة: يوطّي، يدفع بأصابع رجله، يطير. وهو يركض: يطفر من خطوته
@@ -1162,6 +1180,8 @@ func _climb_pose() -> void:
 		_grip(ARM_R, 0.8 * reach_w, 0.9 * reach_w, 0.4 * reach_w)
 		return
 	_ground_pose(dt)
+	_punch_pose(dt)
+	_ouch_pose(dt)
 	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
 
@@ -1221,11 +1241,20 @@ func _ground_pose(dt: float) -> void:
 		rot.append(sk.get_bone_global_pose(leg + 2).basis.orthonormalized())
 		var w: Vector3 = global_transform * t.origin
 		var h: Dictionary = _ray(Vector3(w.x, global_position.y + 0.5, w.z), Vector3(w.x, global_position.y - 0.4, w.z), GM)
-		var o: float = clampf(h["position"].y - global_position.y, -0.28, 0.32) if not h.is_empty() else 0.0
+		var hy: float = h["position"].y if not h.is_empty() else global_position.y
+		var st: float = _tread(w)
+		if st > -900.0 and absf(st - hy) < 0.45:
+			hy = st
+		var o: float = clampf(hy - global_position.y, -0.32, 0.32)
 		fo[i] = lerpf(fo[i], o, minf(1.0, dt * 16.0))
 		low = minf(low, fo[i])
 	pel = lerpf(pel, low, minf(1.0, dt * 12.0))
+	_bench(dt)
 	var down: float = pel + dip
+	if bench > 0.0:
+		# الحوض بالضبط فوگ المقعد
+		var hy: float = (sk.transform * sk.get_bone_global_pose(PELVIS)).origin.y
+		down = lerpf(down, bench_h + 0.095 - hy, bench)
 	if absf(fo[0]) + absf(fo[1]) + absf(down) < 0.012:
 		return
 	sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, down, 0))
@@ -1286,3 +1315,107 @@ func _climb_ik() -> void:
 			# وهو متعلگ الكوع لجوّه، ومن يدفع الكوع يصير لبرّه وفوگ
 			_ik(ARM_R if i == 0 else ARM_L, p, p + Vector3(0.55 * s, lerpf(-0.7, 0.55, above), lerpf(-0.35, -0.7, above)), w, false)
 			_grip(ARM_R if i == 0 else ARM_L, 0.7 * w, 0.8 * w, 0.4 * w)
+
+
+# درج حقيقي: [عكس مكانه، x من، x إلى، z أول درجة، عمقها، ارتفاع أول درجة، الفرق، عددها]
+var treads: Array = []
+
+
+func _tread(w: Vector3) -> float:
+	for q in treads:
+		var l: Vector3 = (q[0] as Transform3D) * w
+		if l.x < q[1] or l.x > q[2]:
+			continue
+		var k: float = (l.z + 0.06 - q[3]) / q[4]
+		if k < 0.0 or k >= q[7] or l.y < q[5] - 0.8 or l.y > q[5] + q[6] * q[7] + 0.8:
+			continue
+		return ((q[0] as Transform3D).affine_inverse() * Vector3(l.x, q[5] + q[6] * floorf(k), l.z)).y
+	return -999.0
+
+
+# ضربة تجيه: يرجع ليورا ويهتز ظهره
+var ouch_t: float = -1.0
+var ouch_d := Vector3.ZERO
+
+
+func ouch(from_d: Vector3, k: float) -> void:
+	ouch_t = 0.0
+	ouch_d = (from_d * Vector3(1, 0, 1)).normalized() * k
+	if act_on != "":
+		act_stop()
+
+
+func _ouch_pose(dt: float) -> void:
+	if ouch_t < 0.0:
+		return
+	ouch_t += dt
+	var k: float = exp(-ouch_t * 5.0) * smoothstep(0.0, 0.05, ouch_t)
+	if ouch_t > 0.9:
+		ouch_t = -1.0
+		return
+	var l: Vector3 = Basis(Vector3.UP, -yaw) * ouch_d
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.55 * k * l.z) * Quaternion(Vector3.BACK, -0.55 * k * l.x), 1.0)
+	_twist(HEAD, Quaternion(Vector3.RIGHT, 0.45 * k * l.z), 1.0)
+
+
+# بوكس: يسحب إيده، يضرب، ويرجعها
+var hit_t: float = -1.0
+var hit_r: bool = true
+signal punched
+
+
+func punch() -> bool:
+	if hit_t >= 0.0 or mode != "walk" or fly:
+		return false
+	hit_t = 0.0
+	hit_r = not hit_r
+	if act_on != "":
+		act_stop()
+	return true
+
+
+func _punch_pose(dt: float) -> void:
+	if hit_t < 0.0:
+		return
+	var was: float = hit_t
+	hit_t += dt / 0.52
+	if was < 0.42 and hit_t >= 0.42:
+		punched.emit()
+	if hit_t >= 1.0:
+		hit_t = -1.0
+		return
+	var out: float = smoothstep(0.22, 0.42, hit_t) * (1.0 - smoothstep(0.52, 0.95, hit_t))
+	var back: float = smoothstep(0.0, 0.2, hit_t) * (1.0 - smoothstep(0.24, 0.40, hit_t))
+	var w: float = smoothstep(0.0, 0.12, hit_t) * (1.0 - smoothstep(0.75, 1.0, hit_t))
+	var sx: float = -1.0 if hit_r else 1.0
+	_twist(SPINE, Quaternion(Vector3.UP, sx * (0.35 * back - 0.55 * out)) * Quaternion(Vector3.RIGHT, 0.16 * out), 1.0)
+	var a: Vector3 = Vector3(0.24 * sx, 1.22, 0.16).lerp(Vector3(0.05 * sx, 1.42, 0.70), out) - Vector3(0, 0, 0.14) * back
+	var b: Vector3 = Vector3(-0.20 * sx, 1.32, 0.28)
+	_ik(ARM_R if hit_r else ARM_L, a, a + Vector3(0.5 * sx, -0.7, -0.6), w, false)
+	_ik(ARM_L if hit_r else ARM_R, b, b + Vector3(-0.6 * sx, -0.8, -0.2), w * 0.85, false)
+	for q in [ARM_L, ARM_R]:
+		_grip(q, 1.5 * w, 1.6 * w, 0.8 * w)
+
+
+# گعدة على كرسي أو مسطبة: الحوض فوگ الخشب والرجلين على الگاع
+var bench: float = 0.0
+var bench_on: bool = false
+var bench_h: float = 0.45
+var bench_to := Vector3.ZERO
+var bench_y: float = 0.0
+
+
+# ارتفاع الحوض فوگ الخشب، والجسم يتوجه لمكانه أول الحركة
+func _bench(dt: float) -> void:
+	if bench_on and not act_on in ["sit_m", "up_sm"]:
+		bench_on = false
+	if bench_on and act_on == "sit_m" and ap.current_animation_position < 0.9:
+		var k: float = 1.0 - exp(-dt * 7.0)
+		global_position = global_position.lerp(Vector3(bench_to.x, global_position.y, bench_to.z), k)
+		yaw = lerp_angle(yaw, bench_y, k)
+		rotation.y = yaw
+	var w: float = 0.0
+	if bench_on:
+		var n: float = ap.current_animation_position / maxf(ap.current_animation_length, 0.1)
+		w = smoothstep(0.25, 0.85, n) if act_on == "sit_m" else 1.0 - smoothstep(0.1, 0.7, n)
+	bench = w

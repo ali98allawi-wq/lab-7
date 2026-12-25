@@ -178,7 +178,7 @@ if __name__=='__main__':
     def w16(b):return b
     def emit(p,key):
         e={'nv':len(p['uv']),'slot':p.get('slot','skin'),'g':p.get('g','mf'),'tx':p.get('tx',''),'cut':p.get('cut',False),'lum':round(p.get('lum',.2),4)}
-        e['uv']=put(fl(p['uv'],4));e['bi']=put(p['bi'].astype('<i4').tobytes());e['bw']=put(fl(p['bw'],2))
+        e['uv']=put(fl(p['uv'],4));e['bi']=put(p['bi'].astype('<i4').tobytes());w_=np.round(p['bw'],3);w_[:,0]+=1-w_.sum(1);e['bw']=put(w_.astype('<f4').tobytes())
         e['n']={g:put(fl(x,2)) for g,x in p['n'].items()} if isinstance(p['n'],dict) else {'':put(fl(p['n'],2))}
         e['v']={k:put(fl(x,4)) for k,x in p['pos'].items()}
         I0=p['I'][:,::-1].ravel().astype('<i4');e['i']=[put(I0.tobytes())]+[put(lodi(key,n).reshape(-1,3)[:,::-1].ravel().astype('<i4').tobytes()) for n in(1,2)]

@@ -298,6 +298,14 @@ func _hear(ev: String, d: Dictionary) -> void:
 			if game.ui.kind == "hotel" and clock - eye_t > 1.0:
 				eye_t = clock
 				game.ui.pg.hotel()
+		"h":
+			# ضربة: بس إذا الضارب قريب مني فعلاً، ومرة بالثانية
+			if str(d.get("to", "")) == id and clock - float(o.get("hit", -9.0)) > 0.75 and d.get("f") is Array and d["f"].size() == 2:
+				var fr := Vector3(num(d["f"][0], -1, 1), 0, num(d["f"][1], -1, 1))
+				var far: float = o["at"].distance_to(game.here())
+				if far < (3.2 if num(d.get("k"), 0, 9) < 4.0 else 45.0):
+					o["hit"] = clock
+					game.got_hit(num(d.get("k"), 0.0, 6.0), fr.normalized())
 		"q":
 			# أحد ما يعرف شكلنا بعد
 			full_t = minf(full_t, 0.3)
@@ -523,3 +531,32 @@ func spots() -> Array:
 		if not o["q"].is_empty():
 			l.append(o["at"])
 	return l
+
+
+# لاعب گاعد على هالكرسي؟
+func sits_at(p: Vector3) -> bool:
+	for o in others.values():
+		if o["man"] != null and is_instance_valid(o["man"]) and o["man"].global_position.distance_to(p) < 0.62:
+			return true
+	return false
+
+
+# أقرب لاعب گدامي
+func near_front(p: Vector3, f: Vector3, r: float) -> String:
+	var b: String = ""
+	for i in others:
+		var o: Dictionary = others[i]
+		if o["man"] == null or not is_instance_valid(o["man"]):
+			continue
+		var d: Vector3 = (o["man"].global_position - p) * Vector3(1, 0, 1)
+		if d.length() < r and d.normalized().dot(f) > 0.45:
+			r = d.length()
+			b = i
+	return b
+
+
+func strike(i: String, k: float, f: Vector3) -> void:
+	cast("h", {"to": i, "k": k, "f": [snappedf(f.x, 0.01), snappedf(f.z, 0.01)]})
+	var o: Dictionary = others[i]
+	if o["man"] != null and is_instance_valid(o["man"]):
+		o["man"].ouch(f, 1.0)

@@ -307,6 +307,9 @@ func _make_me() -> void:
 	me.global_position = at
 	me.yaw = yw
 	me.rotation.y = yw
+	for q in _ships():
+		me.treads.append([(q as Transform3D).affine_inverse(), 1.0, 2.15, -14.73, 0.213, 3.96, 0.2125, 14.0])
+	me.punched.connect(_punch_land)
 	me.leap.connect(func() -> void: snd.hit("jump", 1.0))
 	me.landing.connect(func(v: float) -> void:
 		shake = maxf(shake, clampf(v * 0.03, 0.0, 0.35))
@@ -708,8 +711,14 @@ func _tap(k: String) -> void:
 					me.act_stop()
 				if not me.try_climb():
 					me.jump()
-		"run":
-			pad.run_lock = not pad.run_lock
+		"hit":
+			_hit()
+		"n_sit":
+			_sit()
+		"n_drink":
+			_drink()
+		"n_shake":
+			life.shake()
 		"ride":
 			if lad_on:
 				# يترك السلم: يوگع بالماي
@@ -879,11 +888,14 @@ func stage_clear() -> void:
 
 # ============ السباحة ============
 
+var swim_said: float = -99.0
+
+
 func _swim(dt: float) -> bool:
 	var p: Vector3 = me.global_position
 	var g: float = world.ground_y(p.x, p.z)
 	if not swim_on:
-		if p.y < World.SEA - 0.75 and g < World.SEA - 0.9 and me.mode != "climb":
+		if p.y < World.SEA - 0.75 and g < World.SEA - 1.18 and me.mode != "climb":
 			swim_on = true
 			me.reset()
 			me.global_position = Vector3(p.x, World.SEA - 1.0, p.z)
@@ -891,7 +903,9 @@ func _swim(dt: float) -> bool:
 			me.clip = ""
 			me._play("tread_m", 0.25)
 			snd.hit("land", 0.8)
-			ui.toast("اسبح للساحل، أو اقفز يم الحايط حتى تصعد")
+			if t - swim_said > 40.0:
+				ui.toast("اسبح للساحل، أو اقفز يم الحايط حتى تصعد")
+			swim_said = t
 		return swim_on
 	var s: Vector2 = bot.get("stick", pad.stick)
 	var d: Vector3 = Vector3(-s.x, 0, -s.y).rotated(Vector3.UP, cy)
@@ -903,7 +917,7 @@ func _swim(dt: float) -> bool:
 	if d.length() > 0.15:
 		me.yaw = lerp_angle(me.yaw, atan2(d.x, d.z), minf(1.0, dt * 4.0))
 		me.rotation.y = me.yaw
-		me.vel = lerpf(me.vel, 1.7 * minf(1.0, d.length()) * (1.5 if pad.run_lock else 1.0), minf(1.0, dt * 2.0))
+		me.vel = lerpf(me.vel, 3.4 if pad.run_lock else lerpf(1.2, 3.4, clampf(d.length(), 0.0, 1.0)), minf(1.0, dt * 2.4))
 	else:
 		me.vel = lerpf(me.vel, 0.0, minf(1.0, dt * 2.0))
 	var to: Vector3 = p + me.fwd() * me.vel * dt
@@ -913,9 +927,14 @@ func _swim(dt: float) -> bool:
 	p.y = lerpf(p.y, World.SEA + deep + sin(t * 1.7) * 0.04, minf(1.0, dt * 4.0))
 	me.global_position = p
 	me.state("walk")
-	if world.ground_y(p.x, p.z) > World.SEA - 0.95:
+	var gs: float = world.ground_y(p.x, p.z)
+	if gs > World.SEA - 0.92:
 		swim_on = false
 		me.lock = ""
+		me.clip = ""
+		me.fly = false
+		me.vy = 0.0
+		me.global_position.y = maxf(p.y, gs)
 		me.clip = ""
 		me.global_position.y = world.ground_y(p.x, p.z) + 0.05
 		me._play("idle_" + me.g, 0.3)
@@ -1115,7 +1134,7 @@ func _ladder(dt: float) -> void:
 	var st: float = -float(bot.get("stick", pad.stick).y)
 	if absf(st) < 0.15:
 		st = 0.0
-	var out := Vector3(LAD_X * lad_s + 0.27 * lad_s, 0, LAD_Z)
+	var out := Vector3(LAD_X * lad_s + 0.40 * lad_s, 0, LAD_Z)
 	var deck := Vector3(3.0 * lad_s, DECK, LAD_Z)
 	var p: Vector3
 	var w: float = 1.0
@@ -1171,9 +1190,9 @@ func _ladder(dt: float) -> void:
 		else:
 			y = clampf(y, 0.3, 3.9) + 0.07
 		var x: float = LAD_X * lad_s + sin(mv * PI) * 0.10 * lad_s + (0.0 if i < 2 else 0.07 * lad_s)
-		if i < 2 and y > 4.0:
-			x = lerpf(x, 3.60 * lad_s, clampf((y - 4.0) / 0.5, 0.0, 1.0))
-			side *= 1.0 + 1.6 * clampf((y - 4.0) / 0.5, 0.0, 1.0)
+		if i < 2 and y > 4.25:
+			x = lerpf(x, 3.64 * lad_s, clampf((y - 4.25) / 0.35, 0.0, 1.0))
+			side *= 1.0 + 1.6 * clampf((y - 4.25) / 0.35, 0.0, 1.0)
 		g.append(lad * Vector3(x, y, LAD_Z) + f.cross(Vector3.UP) * -side)
 	me.rung = g
 	me.rung_w = move_toward(me.rung_w, w, dt * 5.0) if lad_k < 0.0 else w
@@ -1667,10 +1686,11 @@ func _camera(dt: float) -> void:
 	else:
 		var d: Dictionary = Cars.DATA[car.kind]
 		var ct: Transform3D = car.get_global_transform_interpolated()
-		h = float(d["top"]) * 0.60
+		var up_h: float = maxf(0.0, car.hull_y)
+		h = float(d["top"]) * 0.60 + up_h * 1.15
 		at = ct.origin + Vector3(0, h, 0)
 		var k: float = smoothstep(4.0, 34.0, absf(car.v))
-		want_d = (float(d["l"]) + 3.7 + 0.8 * k) * [1.0, 1.25, 0.82][cam_far]
+		want_d = (float(d["l"]) + 3.7 + 0.8 * k + up_h * 1.1) * [1.0, 1.25, 0.82][cam_far]
 		want_f = 56.0 + 14.0 * k
 		if mode != "drive":
 			var fs: Vector3 = ct.basis.z
@@ -1687,7 +1707,7 @@ func _camera(dt: float) -> void:
 				goal = goal + PI if car.v < -5.0 else goal
 			var da2: float = angle_difference(cy, goal)
 			cy += da2 * (1.0 - exp(-dt * lerpf(1.6, 3.6, smoothstep(1.0, 14.0, absf(car.v)))))
-			cp = lerpf(cp, -0.155, dt * 2.0)
+			cp = lerpf(cp, -0.155 - 0.05 * minf(1.0, up_h), dt * 2.0)
 		tilt = clampf(-car.steer * absf(car.v) * 0.006, -0.03, 0.03)
 	# نابض يلحگ الهدف: يتأخر بالانطلاق ويسبق بالبريك
 	var w: float = 13.0 if mode != "drive" else 15.0
@@ -1817,12 +1837,14 @@ func _process(dt: float) -> void:
 			me.act_step(s.length() > 0.15)
 			if me.act_on == "":
 				me.move(d if mode == "walk" else d * 0.5, fast and mode == "walk", dt)
+				_mid_stairs(dt)
 			else:
 				me.state("walk")
 			if mode == "walk" and me.global_position.y < -14.0:
 				put_me(home(), 0.0)
-		if s.length() < 0.1:
+		if s.length() < 0.1 or lad_on:
 			pad.run_lock = false
+		_near(dt)
 		if me.fly or me.jp >= 0.0 or me.mode != "walk" or swim_on:
 			step_n = me.steps
 		elif me.steps != step_n:
@@ -2009,3 +2031,201 @@ func _confirm(a: String, b: String, yes: String, cb: Callable, no: Callable = Ca
 
 func toast(s: String) -> void:
 	ui.toast(s)
+
+
+# بنص الدرج: ما يلزگ بالدرابزين
+func _mid_stairs(dt: float) -> void:
+	for q in me.treads:
+		var iv: Transform3D = q[0]
+		var l: Vector3 = iv * me.global_position
+		if l.x > q[1] and l.x < q[2] and l.z > q[3] - 0.1 and l.z < q[3] + q[4] * q[7] and l.y > q[5] - 0.6 and l.y < q[5] + q[6] * q[7] + 0.3:
+			var x: float = clampf(l.x, 1.50, 1.67)
+			if x != l.x:
+				l.x = lerpf(l.x, x, minf(1.0, dt * 6.0))
+				me.global_position = iv.affine_inverse() * l
+			return
+
+
+# ============ الأشياء القريبة: كراسي وبرادات وناس ============
+# مكان الحوض على كل كرسي: [النوع، الأماكن: x, z, ارتفاع, اتجاه الوجه]
+const SEATS := {
+	"wbench": [[-0.65, 0.05, 0.57, 0.0], [0.65, 0.05, 0.57, 0.0]],
+	"pbench": [[-0.75, 0.30, 0.56, 0.0], [0.75, 0.30, 0.56, 0.0], [-0.75, -0.30, 0.56, PI], [0.75, -0.30, 0.56, PI]],
+	"busstop": [[-0.50, -1.60, 0.51, PI / 2.0], [-0.50, -0.85, 0.51, PI / 2.0], [-0.50, -0.10, 0.51, PI / 2.0]],
+}
+var seats_l: Array = []
+var seat_n: Array = []
+var cool_n: int = -1
+var near_t: float = 0.0
+var held_k: String = ""
+
+
+func _near(dt: float) -> void:
+	near_t -= dt
+	if near_t > 0.0:
+		return
+	near_t = 0.15
+	if seats_l.is_empty():
+		for q in world.J["ins"]:
+			if SEATS.has(q[0]):
+				var b := Basis(Vector3.UP, float(q[4]))
+				for z in SEATS[q[0]]:
+					seats_l.append([Vector3(q[1], q[2], q[3]) + b * (Vector3(z[0], 0, z[1])), float(z[2]), float(q[4]) + float(z[3])])
+		_coolers()
+	var l: Array = []
+	seat_n = []
+	cool_n = -1
+	if mode == "walk" and me.mode == "walk" and not swim_on and not lad_on and not me.fly and me.act_on == "":
+		var p: Vector3 = me.global_position
+		var bd: float = 1.35
+		for q in seats_l:
+			var d: float = Vector2(q[0].x - p.x, q[0].z - p.z).length()
+			if d < bd and absf(q[0].y - p.y) < 0.8 and not net.sits_at(q[0]):
+				bd = d
+				seat_n = q
+		if not seat_n.is_empty():
+			l.append(["sit", "sit", "اگعد"])
+		for i in Data.COOLERS.size():
+			var c: Array = Data.COOLERS[i]
+			if Vector2(float(c[0]) - p.x, float(c[1]) - p.z).length() < 1.7:
+				cool_n = i
+				l.append(["drink", "water", "اشرب ماي"])
+				break
+		if not life.near_man().is_empty():
+			l.append(["shake", "shake", "سلّم"])
+	if str(l) != str(pad.near):
+		pad.near = l
+		pad.queue_redraw()
+
+
+# يوگف گدام الكرسي وظهره عليه، وينزل عليه مضبوط
+func _sit() -> void:
+	if seat_n.is_empty() or mode != "walk" or me.mode != "walk":
+		return
+	var f := Vector3(sin(float(seat_n[2])), 0, cos(float(seat_n[2])))
+	me.bench_to = Vector3(seat_n[0].x, seat_n[0].y, seat_n[0].z) + f * 0.46
+	me.bench_y = float(seat_n[2])
+	me.bench_h = float(seat_n[1])
+	me.act("sit_m")
+	me.bench_on = me.act_on == "sit_m"
+
+
+func _drink() -> void:
+	if cool_n < 0 or mode != "walk":
+		return
+	var c: Array = Data.COOLERS[cool_n]
+	var at := Vector3(float(c[0]), float(c[2]), float(c[1]))
+	var f := Vector3(sin(float(c[3])), 0, cos(float(c[3])))
+	me.global_position = Vector3(at.x, me.global_position.y, at.z) + f * 0.62
+	me.yaw = float(c[3]) + PI
+	me.rotation.y = me.yaw
+	me.vel = 0.0
+	me.act("drink_m")
+	snd.hit("eat", 0.7)
+	if t - drank > 20.0:
+		drank = t
+		heal(8.0)
+
+
+var drank: float = -99.0
+
+
+# برادات ماي بالشوارع
+func _coolers() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bx := func(c: Vector3, z: Vector3, k: Color) -> void:
+		var m := BoxMesh.new()
+		m.size = z
+		var a: Array = m.get_mesh_arrays()
+		for i in a[Mesh.ARRAY_INDEX]:
+			st.set_color(k)
+			st.set_normal(a[Mesh.ARRAY_NORMAL][i])
+			st.add_vertex(a[Mesh.ARRAY_VERTEX][i] + c)
+	var steel := Color("c4cbd1")
+	bx.call(Vector3(0, 0.06, 0), Vector3(0.60, 0.12, 0.40), Color("3a4046"))
+	bx.call(Vector3(0, 0.46, 0), Vector3(0.66, 0.70, 0.46), steel)
+	bx.call(Vector3(0, 1.14, -0.05), Vector3(0.66, 0.62, 0.36), steel)
+	bx.call(Vector3(0, 1.47, -0.05), Vector3(0.70, 0.05, 0.40), Color("8d979f"))
+	bx.call(Vector3(0, 0.815, 0.09), Vector3(0.56, 0.012, 0.24), Color("59636b"))
+	bx.call(Vector3(0, 1.32, 0.133), Vector3(0.54, 0.20, 0.008), Color("1f7fc4"))
+	for x in [-0.15, 0.15]:
+		bx.call(Vector3(x, 1.02, 0.16), Vector3(0.035, 0.035, 0.08), Color("e8edf0"))
+		bx.call(Vector3(x, 0.99, 0.195), Vector3(0.028, 0.07, 0.028), Color("e8edf0"))
+		bx.call(Vector3(x, 1.055, 0.165), Vector3(0.07, 0.014, 0.02), Color("d8434a") if x < 0 else Color("2f7fd0"))
+	var mt := StandardMaterial3D.new()
+	mt.vertex_color_use_as_albedo = true
+	mt.vertex_color_is_srgb = true
+	mt.metallic = 0.35
+	mt.roughness = 0.42
+	st.set_material(mt)
+	var me2: ArrayMesh = st.commit()
+	for c in Data.COOLERS:
+		var n := StaticBody3D.new()
+		n.collision_layer = 1
+		var s := CollisionShape3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(0.68, 1.5, 0.48)
+		s.shape = b
+		s.position.y = 0.75
+		n.add_child(s)
+		var m := MeshInstance3D.new()
+		m.mesh = me2
+		m.visibility_range_end = 90.0
+		n.add_child(m)
+		var l := Label3D.new()
+		l.text = "ماي بارد"
+		l.font = pad.font
+		l.font_size = 40
+		l.pixel_size = 0.0028
+		l.position = Vector3(0, 1.32, 0.14)
+		l.visibility_range_end = 25.0
+		n.add_child(l)
+		add_child(n)
+		n.global_position = Vector3(float(c[0]), float(c[2]), float(c[1]))
+		n.rotation.y = float(c[3])
+
+
+# ============ الضرب ============
+var hit_last: float = -9.0
+
+
+func _hit() -> void:
+	if mode != "walk" or swim_on or lad_on or t - hit_last < 0.9 or spot_in >= 0:
+		return
+	if me.punch():
+		hit_last = t
+		snd.hit("whoosh", 0.7)
+
+
+func _punch_land() -> void:
+	var p: Vector3 = me.global_position
+	var f: Vector3 = me.fwd()
+	var best: Dictionary = {}
+	var bd: float = 1.45
+	for q in life.folk:
+		var d: Vector3 = (q["n"].global_position - p) * Vector3(1, 0, 1)
+		if d.length() < bd and d.normalized().dot(f) > 0.45 and absf(q["n"].global_position.y - p.y) < 1.0:
+			bd = d.length()
+			best = q
+	var o: String = net.near_front(p, f, bd)
+	if o != "":
+		net.strike(o, 3.0, f)
+		snd.hit("punch", 1.0)
+		return
+	if not best.is_empty():
+		life.struck(best, f, 1.0)
+		snd.hit("punch", 1.0)
+
+
+# واحد ضربني: ينقص شوية وما يخليه يموت
+func got_hit(k: float, f: Vector3) -> void:
+	if mode in ["enter", "leave", "faint"] or ui.busy() or spot_in >= 0:
+		return
+	if mode == "walk" and me.mode == "walk":
+		me.ouch(f, 1.0)
+		me.global_position += f * 0.12
+	shake = maxf(shake, 0.35)
+	pad.flash = 1.0
+	snd.hit("punch", 0.9)
+	S["hp"] = maxf(5.0, float(S["hp"]) - k)

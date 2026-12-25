@@ -47,7 +47,7 @@ static func push(c: RigidBody3D, at: Vector3, n: Vector3, v2: Vector3, m2: float
 		return 0.0
 	var i: float = maxf(c.inertia.y, 1.0)
 	var rn: float = r.cross(n).y
-	var j: float = -1.15 * vn / (1.0 / c.mass + 1.0 / m2 + rn * rn / i * 1.6)
+	var j: float = -1.38 * vn / (1.0 / c.mass + 1.0 / m2 + rn * rn / i * 1.6)
 	c.apply_impulse(n * j, r)
 	return -vn
 
@@ -55,13 +55,13 @@ static func push(c: RigidBody3D, at: Vector3, n: Vector3, v2: Vector3, m2: float
 # يحد الرفعة: نقل الوزن الحقيقي يميل السيارة شوية، والقلبة تجي من ضربة جانبية سريعة
 static func settle(n: RigidBody3D) -> void:
 	var v: Vector3 = n.linear_velocity
-	var fast: float = smoothstep(20.0, 34.0, Vector2(v.x, v.z).length())
-	v.y = minf(v.y, 0.7 + 2.2 * fast)
+	var fast: float = smoothstep(13.0, 28.0, Vector2(v.x, v.z).length())
+	v.y = minf(v.y, 1.2 + 3.4 * fast)
 	n.linear_velocity = v
 	var b: Basis = n.global_basis
 	var w: Vector3 = n.angular_velocity * b
-	w.x = clampf(w.x, -0.55 - 0.9 * fast, 0.55 + 0.9 * fast)
-	w.z = clampf(w.z, -0.9 - 2.6 * fast, 0.9 + 2.6 * fast)
+	w.x = clampf(w.x, -0.9 - 1.6 * fast, 0.9 + 1.6 * fast)
+	w.z = clampf(w.z, -1.5 - 3.8 * fast, 1.5 + 3.8 * fast)
 	n.angular_velocity = b * w
 
 
@@ -79,5 +79,5 @@ static func slide(n: RigidBody3D, hl: float, dt: float) -> void:
 		r.y = -n.center_of_mass.y * 0.55
 		var v: Vector3 = n.linear_velocity + n.angular_velocity.cross(r)
 		var m: float = n.mass / 2.0
-		var a: Vector3 = -s * clampf(v.dot(s) / dt * 0.35, -7.4, 7.4) - f * clampf(v.dot(f) / dt * 0.35, -3.2, 3.2)
+		var a: Vector3 = -s * clampf(v.dot(s) / dt * 0.35, -5.6, 5.6) - f * clampf(v.dot(f) / dt * 0.35, -2.3, 2.3)
 		n.apply_force(a * m, r)

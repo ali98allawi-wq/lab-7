@@ -154,7 +154,7 @@ func wipe(c: Node) -> void:
 
 
 # ============ الملابس ============
-const CATS := [["top", "فوگاني", "p2"], ["bot", "تحتاني", "b2"], ["shoes", "أحذية", "h7"], ["hat", "شفقات", "cap_red"], ["glass", "نظارات", "gl_gold"], ["mask", "ماسكات", "mask_blue"], ["helm", "خوذ", "helm_moto"], ["bag", "جنط", "bag_army"], ["face", "شكلي", "beard_full"]]
+const CATS := [["top", "فوگاني", "p2"], ["bot", "تحتاني", "b2"], ["shoes", "أحذية", "h7"], ["hat", "شفقات", "cap_red"], ["glass", "نظارات", "gl_gold"], ["mask", "ماسكات", "mask_blue"], ["helm", "خوذ", "helm_moto"], ["bag", "جنط", "bag_army"]]
 const SORTS := ["الأحدث", "الأندر", "الأرخص", "الأغلى"]
 var cat: String = "top"
 var mine: bool = false
@@ -245,6 +245,9 @@ func wear() -> void:
 	chip(r, "ملابسي", mine, func() -> void:
 		mine = true
 		wear(), "mine", tint, "clothes")
+	chip(r, "شكلي", false, func() -> void:
+		cat = "face"
+		wear(), "cat_face", tint, "user")
 	chip(r, SORTS[sort], false, func() -> void:
 		sort = (sort + 1) % 4
 		wear(), "sort", tint, "swap")

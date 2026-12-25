@@ -169,7 +169,7 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 			if k == "skin":
 				if hid[a] + hid[c] + hid[d] >= need:
 					continue
-			elif (v[a].y + v[c].y + v[d].y) / 3.0 > lim:
+			elif minf(v[a].y, minf(v[c].y, v[d].y)) > lim:
 				continue
 			o.append(a)
 			o.append(c)
@@ -177,6 +177,11 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 		ix = o
 	if ix.is_empty():
 		return []
+	# الشعر الي جوّه الشفقة ينضغط على الراس
+	if lim < 90.0:
+		for i in v.size():
+			if v[i].y > lim:
+				v[i] = Vector3(v[i].x * 0.84, lim + (v[i].y - lim) * 0.6, (v[i].z - 0.02) * 0.84 + 0.02)
 	var arr: Array = []
 	arr.resize(Mesh.ARRAY_MAX)
 	if k == "skin" or lv > 0 or lim < 90.0:
@@ -339,6 +344,9 @@ static func _old(am: ArrayMesh, w: Dictionary) -> void:
 		return
 	if not Fit._load():
 		return
+	if Fit.sh2 == null:
+		Fit.sh2 = Shader.new()
+		Fit.sh2.code = Fit.CODE2
 	var b: String = str(w["b"])
 	var hd: Array = H["hd"][b.left(1)]
 	var fc: Dictionary = w.get("face", {})

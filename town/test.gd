@@ -1164,6 +1164,14 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"walk":
+			await p_walk()
+		"ship":
+			await p_ship()
+		"crash":
+			await crash()
+		"online":
+			await online()
 		"cloth":
 			await at_spot("clothes")
 			await wait(0.5)
@@ -1186,14 +1194,152 @@ func part(k: String) -> void:
 				l["g"] = str(w["b"]).left(1)
 				m.setup(l, 0)
 				m.ready_up()
-				m.global_position = g.me.global_position + Vector3((i % 6 - 2.5) * 0.85, 0, 3.0 + (i / 6) * 1.6)
+				m.global_position = g.me.global_position + Vector3((i % 6 - 2.5) * 0.85, 0, 3.0 - (i / 6) * 1.3)
 				m.yaw = PI
 				m.rotation.y = PI
 				m.state("stop")
-			g.cy = PI
-			g.cp = -0.1
+			g.me.visible = false
+			g.put_me(g.me.global_position + Vector3(0, 0, 5.5), 0.0)
+			g.cy = 0.0
+			g.cp = -0.05
 			await wait(1.5)
 			await shot("80_folk")
+
+
+# سرعة المشي والركض، الجسر، القفل، الساحل، الدرج، الگعدة، البراد، والضرب
+func p_walk() -> void:
+	g.ui.close()
+	var h0: Vector3 = g.home()
+	for q in [[0.25, 1.0, 2.0], [0.5, 2.5, 4.4], [0.75, 4.6, 6.6], [1.0, 5.8, 6.7]]:
+		g.put_me(h0, 0.0)
+		g.cy = 0.0
+		g.bot = {"stick": Vector2(0, -q[0])}
+		await wait(1.6)
+		say("stick %.2f" % q[0], g.me.vel > q[1] and g.me.vel < q[2], g.me.vel)
+	g.bot = {}
+	# قفل الركض بالإصبع
+	g.put_me(h0, 0.0)
+	await wait(0.3)
+	var b: Vector2 = g.pad.base()
+	touch(b, true, 3)
+	await wait(0.1)
+	g.pad._stick(g.pad.lock_at(), b)
+	await wait(0.2)
+	await shot("81_lock")
+	touch(g.pad.lock_at(), false, 3)
+	await wait(1.5)
+	say("run lock", g.pad.run_lock and g.me.vel > 5.5, [g.pad.run_lock, g.me.vel])
+	touch(b, true, 3)
+	await wait(0.1)
+	touch(b, false, 3)
+	await wait(1.2)
+	say("lock off", not g.pad.run_lock and g.me.vel < 1.0, [g.pad.run_lock, g.me.vel])
+	# الجسر الخشب
+	for q in g.world.J["ins"]:
+		if q[0] == "pier":
+			g.put_me(Vector3(q[1], -0.1, float(q[3]) - 8.0), 0.0)
+			g.cy = float(q[4])
+			await wait(0.8)
+			g.bot = {"stick": Vector2(0, -1)}
+			await wait(1.2)
+			var lo: float = 9.0
+			var fl: int = 0
+			for i in 20:
+				await wait(0.1)
+				lo = minf(lo, g.me.vel)
+				fl += 1 if g.me.fly else 0
+			await shot("82_pier")
+			g.bot = {}
+			say("pier speed", lo > 5.5 and fl == 0, [lo, fl, g.me.global_position])
+			break
+	# الساحل: يدخل ويطلع بدون رجفة
+	var z: float = 380.0
+	while g.world.ground_y(-120.0, z) > -3.2 and z < 480.0:
+		z += 0.5
+	g.put_me(Vector3(-120.0, -2.0, z), PI)
+	g.cy = PI
+	var sw: int = 0
+	var was: bool = g.swim_on
+	g.bot = {"stick": Vector2(0, -1)}
+	for i in 90:
+		await wait(0.1)
+		if g.swim_on != was:
+			sw += 1
+			was = g.swim_on
+		if i == 25:
+			await shot("83_shore")
+	g.bot = {}
+	say("shore clean", sw <= 2 and not g.swim_on and g.me.global_position.y > -1.75, [sw, g.swim_on, g.me.global_position, z])
+	# گعدة وبراد
+	g._near(1.0)
+	for k in ["wbench", "pbench", "busstop"]:
+		for q in g.world.J["ins"]:
+			if q[0] == k:
+				var s: Array = g.SEATS[k][0]
+				var f: float = float(q[4]) + float(s[3])
+				var at: Vector3 = Vector3(q[1], float(q[2]) + 0.05, q[3]) + Basis(Vector3.UP, float(q[4])) * Vector3(s[0], 0, s[1])
+				g.put_me(at + Vector3(sin(f), 0, cos(f)) * 0.9, f)
+				await wait(0.5)
+				say("sit button " + k, g.pad.near.any(func(x: Array) -> bool: return x[0] == "sit"), g.pad.near)
+				if k == "wbench":
+					await shot("84_btn")
+				g._tap("n_sit")
+				g.cy = f + 2.2
+				await wait(2.8)
+				await shot("84_" + k)
+				var hp: Vector3 = g.me.global_transform * (g.me.sk.transform * g.me.sk.get_bone_global_pose(0)).origin
+				say("sits on " + k, absf(hp.y - float(q[2]) - float(s[2]) - 0.095) < 0.05 and Vector2(hp.x - at.x, hp.z - at.z).length() < 0.2, [hp - at])
+				g.bot = {"stick": Vector2(0, -1)}
+				await wait(2.6)
+				g.bot = {}
+				say("stands up", g.me.act_on == "", g.me.act_on)
+				break
+	var c: Array = g.Data.COOLERS[2]
+	g.put_me(Vector3(c[0], 0.2, c[1]) + Vector3(sin(c[3]), 0, cos(c[3])) * 1.2, float(c[3]) + PI)
+	await wait(0.5)
+	say("drink button", g.pad.near.any(func(x: Array) -> bool: return x[0] == "drink"), g.pad.near)
+	g._tap("n_drink")
+	g.cy = float(c[3]) + 2.4
+	await wait(1.4)
+	await shot("85_drink")
+	g.me.act_stop()
+	# ضرب
+	g.put_me(h0, 0.0)
+	await wait(3.0)
+	if g.life.folk.size() > 0:
+		var q: Dictionary = g.life.folk[0]
+		q["on"] = "stand"
+		q["t"] = 9.0
+		g.put_me(q["n"].global_position + Vector3(0, 0.05, -0.85), 0.0)
+		g.cy = 1.2
+		await wait(0.3)
+		g._tap("hit")
+		await wait(0.24)
+		await shot("86_punch")
+		await wait(0.1)
+		say("punch lands", int(q.get("hits", 0)) == 1, q.get("hits", 0))
+		await wait(0.1)
+		await shot("86_punch2")
+
+
+func p_ship() -> void:
+	for q in g.world.J["ins"]:
+		if q[0] == "yacht":
+			var yt := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+			g.world.stream(yt.origin, true)
+			await stairs(yt, q[4])
+			await ladder(yt)
+			# يطفر من السفينة: لازم يوصل للماي ويسبح
+			g.put_me(yt * Vector3(2.9, 3.9, -13.4), 0.0)
+			await wait(0.3)
+			g.me.global_position = yt * Vector3(6.0, 4.2, -13.4)
+			g.me.fly = true
+			for i in 30:
+				await wait(0.1)
+				if g.swim_on:
+					break
+			say("jump from ship swims", g.swim_on, [g.me.global_position, g.me.fly])
+			break
 
 
 func parts() -> void:

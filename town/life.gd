@@ -514,7 +514,7 @@ func _folk(dt: float) -> void:
 		# دعمته سيارة
 		var hit: bool = false
 		for w in tr:
-			if w["loose"] <= 0.0 or w["n"].linear_velocity.length() < 4.5:
+			if w["loose"] <= 0.0 or w["n"].linear_velocity.length() < 3.0:
 				continue
 			var l: Vector3 = w["n"].global_transform.affine_inverse() * at
 			if absf(l.y) < 1.0 and absf(l.x) < float(w["w"]) + 0.28 and absf(l.z) < float(w["l"]) + 0.35:
@@ -527,11 +527,11 @@ func _folk(dt: float) -> void:
 			continue
 		for c in game.fleet:
 			var v: Vector3 = c.linear_velocity
-			if v.length() < 4.5:
+			if v.length() < 3.0:
 				continue
 			var l: Vector3 = c.global_transform.affine_inverse() * at
 			var d: Dictionary = Cars.DATA[c.kind]
-			if absf(l.y) < 0.8 and absf(l.x) < float(d["w"]) + 0.28 and absf(l.z) < float(d["l"]) + 0.35:
+			if l.y < 0.8 and l.y > -2.4 and absf(l.x) < float(d["w"]) + 0.28 and absf(l.z) < float(d["l"]) + 0.35:
 				m.lite = false
 				m.knock(v * 0.85)
 				hit = true
@@ -541,6 +541,7 @@ func _folk(dt: float) -> void:
 			continue
 		q["t"] -= dt
 		if q["on"] == "stand":
+			m.global_position = _aside(at)
 			m.state("stop")
 			m.vel = 0.0
 			if q["t"] <= 0.0:
@@ -574,15 +575,56 @@ func _folk(dt: float) -> void:
 			var l: float = d.length()
 			if l < 1.5 and d.dot(dir) > 0.0:
 				dir = (dir + dir.cross(Vector3.UP) * (1.0 if d.dot(dir.cross(Vector3.UP)) < 0.0 else -1.0) * (1.5 - l) * 1.6).normalized()
-			if l < 0.55:
-				stop = true
+			if l < 0.72 and l > 0.001:
+				at -= d / l * (0.72 - l) * 0.5
+		# عالگ بمكانه: يغير طريقه
+		q["still"] = float(q.get("still", 0.0)) + dt
+		if q["still"] > 2.5:
+			if at.distance_to(q.get("was", Vector3.INF)) < 0.6:
+				q["d"] = -int(q["d"])
+				q["off"] = randf_range(-0.7, 0.7)
+			q["was"] = at
+			q["still"] = 0.0
 		m.yaw = lerp_angle(m.yaw, atan2(dir.x, dir.z), minf(1.0, dt * 5.0))
 		m.rotation.y = m.yaw
 		m.vel = lerpf(m.vel, 0.0 if stop else float(q["v"]), minf(1.0, dt * 4.0))
 		at += Vector3(sin(m.yaw), 0, cos(m.yaw)) * m.vel * dt
 		at.y = 0.15
+		at = _aside(at)
 		m.global_position = at
 		m.state("walk")
+
+
+# ما يبقى داخل سيارة: يطلع من أقرب جهة
+func _aside(at: Vector3) -> Vector3:
+	for c in game.fleet:
+		var iv: Transform3D = c.global_transform.affine_inverse()
+		var l: Vector3 = iv * at
+		var d: Dictionary = Cars.DATA[c.kind]
+		var w: float = float(d["w"]) + 0.34
+		var h: float = float(d["l"]) + 0.34
+		if l.y > 0.8 or l.y < -2.4 or absf(l.x) > w or absf(l.z) > h:
+			continue
+		if w - absf(l.x) < h - absf(l.z):
+			l.x = w * (1.0 if l.x >= 0.0 else -1.0)
+		else:
+			l.z = h * (1.0 if l.z >= 0.0 else -1.0)
+		var p: Vector3 = c.global_transform * l
+		at = Vector3(p.x, at.y, p.z)
+	for q in tr:
+		var n: Node3D = q["n"]
+		var l: Vector3 = n.global_transform.affine_inverse() * at
+		var w: float = float(q["w"]) + 0.32
+		var h: float = float(q["l"]) + 0.32
+		if absf(l.y) > 1.4 or absf(l.x) > w or absf(l.z) > h:
+			continue
+		if w - absf(l.x) < h - absf(l.z):
+			l.x = w * (1.0 if l.x >= 0.0 else -1.0)
+		else:
+			l.z = h * (1.0 if l.z >= 0.0 else -1.0)
+		var p: Vector3 = n.global_transform * l
+		at = Vector3(p.x, at.y, p.z)
+	return at
 
 
 func step(dt: float) -> void:
@@ -600,6 +642,23 @@ func step(dt: float) -> void:
 		if folk.size() < nf:
 			_spawn_folk()
 	_folk(dt)
+
+
+# ضربه اللاعب: يرجع خطوة ويتألم، وبعد ضربتين يوگع
+func struck(q: Dictionary, f: Vector3, k: float) -> void:
+	var m: Man = q["n"]
+	q["hits"] = int(q.get("hits", 0)) + 1
+	if int(q["hits"]) >= 3 or k > 1.5:
+		q["hits"] = 0
+		m.lite = false
+		m.knock(f * 3.2)
+		return
+	m.yaw = atan2(-f.x, -f.z)
+	m.rotation.y = m.yaw
+	m.ouch(f, 1.0)
+	m.global_position += f * 0.18
+	q["on"] = "stand"
+	q["t"] = 2.2
 
 
 # أقرب شخص للسلام
