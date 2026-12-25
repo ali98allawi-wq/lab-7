@@ -107,7 +107,7 @@ func _build(k: String) -> void:
 	else:
 		_ward()
 	var rp := ReflectionProbe.new()
-	rp.size = Vector3(17, 5.2, 17)
+	rp.size = Vector3(17, 5.2, 27)
 	rp.position = Vector3(0, 2.0, 0)
 	rp.origin_offset = Vector3(0, -0.6, 0)
 	rp.interior = true
@@ -120,17 +120,17 @@ func _build(k: String) -> void:
 func _garage() -> void:
 	env.ambient_light_color = Color("c4d2e2")
 	env.ambient_light_energy = 0.85
-	_floor(Vector2(17, 17), "565d66", "2a2e34", 1.7)
+	_floor(Vector2(17, 26), "565d66", "2a2e34", 1.7)
 	var wall := _m("4c5560", 0.8)
 	var dark := _m("23282f", 0.6)
 	for s in [-1.0, 1.0]:
-		_box(Vector3(s * 8.4, 2.6, 0), Vector3(0.2, 5.4, 17), wall)
-		_box(Vector3(0, 2.6, s * 8.4), Vector3(17, 5.4, 0.2), wall)
-		_box(Vector3(s * 8.25, 0.55, 0), Vector3(0.12, 1.1, 16.8), dark)
-		_box(Vector3(s * 8.18, 1.14, 0), Vector3(0.05, 0.05, 16.8), _m("ffb531", 0.5, 2.2))
+		_box(Vector3(s * 8.4, 2.6, 2.2), Vector3(0.2, 5.4, 21.4), wall)
+		_box(Vector3(0, 2.6, -8.4 if s < 0.0 else 12.8), Vector3(17, 5.4, 0.2), wall)
+		_box(Vector3(s * 8.25, 0.55, 2.2), Vector3(0.12, 1.1, 21.2), dark)
+		_box(Vector3(s * 8.18, 1.14, 2.2), Vector3(0.05, 0.05, 21.2), _m("ffb531", 0.5, 2.2))
 	_box(Vector3(0, 0.55, -8.25), Vector3(16.8, 1.1, 0.12), dark)
 	_box(Vector3(0, 1.14, -8.18), Vector3(16.8, 0.05, 0.05), _m("ffb531", 0.5, 2.2))
-	_box(Vector3(0, 4.25, 0), Vector3(17, 0.2, 17), dark)
+	_box(Vector3(0, 4.25, 2.2), Vector3(17, 0.2, 21.4), dark)
 	# أضوية السقف: خلية نحل
 	var led := BoxMesh.new()
 	led.size = Vector3(1.12, 0.05, 0.075)
@@ -201,7 +201,7 @@ func _garage() -> void:
 func _ward() -> void:
 	env.background_color = Color("181410")
 	env.ambient_light_color = Color("fff0de")
-	env.ambient_light_energy = 0.42
+	env.ambient_light_energy = 0.58
 	_floor(Vector2(11, 11), "8d7f70", "5d5348", 1.15)
 	var wall := _m("cfc4b4", 0.9)
 	var wood := _m("5b4030", 0.55)
@@ -269,7 +269,7 @@ func _ward() -> void:
 	for x in [-2.6, 0.0, 2.6]:
 		_box(Vector3(x, 3.83, -0.4), Vector3(0.09, 0.05, 6.4), _m("fff6e6", 0.5, 3.4))
 	_spot(Vector3(1.0, 3.7, 2.4), Vector3(0, 0.9, 0), "fff4e4", 4.2, 36.0)
-	_omni(Vector3(-2.2, 2.7, 2.6), "eaf1ff", 1.3, 6.5)
+	_omni(Vector3(-1.6, 2.3, 3.2), "f4f1ff", 2.4, 7.0)
 	_omni(Vector3(0.6, 2.9, -2.4), "ffe2b4", 1.6, 6.5)
 
 

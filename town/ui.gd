@@ -558,7 +558,7 @@ func menu() -> void:
 	var v := open("menu", "القائمة", "menu", 620.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
-	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
+	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["chat", "الدردشة", "chat", chat], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
 		_tile(g, q[1], q[2], q[3]).name = q[0]
 	var r := row(v, 12)
 	btn(r, "رجّعني للشارع", func() -> void:
@@ -1071,6 +1071,9 @@ func _map_draw() -> void:
 	_pin(at.call(float(tp[0]), float(tp[2])), "mount", Color("6b7f4f"), z * 1.1)
 	for c in game.fleet:
 		_pin(at.call(c.global_position.x, c.global_position.z), "car", Color("2fbf71"), z)
+	for w in game.net.others.values():
+		if not w["q"].is_empty():
+			_pin(at.call(w["at"].x, w["at"].z), "user", Color("e056fd"), z * 0.85)
 	if not game.nav.goal.is_empty():
 		var g: Vector3 = game.nav.goal["p"]
 		_pin(at.call(g.x, g.z), "flag", GOLD, z * 1.3)
@@ -1146,6 +1149,70 @@ func _map_tap(p: Vector2) -> void:
 		_aim(q[3], "المكان الي اخترته", "pin")
 
 
+# ============ الدردشة ============
+var chat_v: VBoxContainer = null
+
+
+func chat() -> void:
+	var N: Node = game.net
+	N.fresh_n = 0
+	var v := open("chat", "الدردشة", "chat", 600.0, Color("e056fd"))
+	var st: String = "أنت و%d لاعب بالمدينة" % N.others.size() if N.joined and not N.others.is_empty() else ("متصل. ماكو أحد غيرك هسه" if N.joined else ("اللعب أونلاين مطفي. شغله من الإعدادات، التحكم" if not bool(game.S["set"].get("net", true)) else "نحاول نتصل..."))
+	lab(v, st, 18, Color("7ee2a0") if N.joined else SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	var r := row(v, 10)
+	var e := LineEdit.new()
+	e.placeholder_text = "اكتب رسالة"
+	e.max_length = 90
+	e.custom_minimum_size.y = 56
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.text_direction = Control.TEXT_DIRECTION_RTL
+	e.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	e.add_theme_font_size_override("font_size", 22)
+	for q in ["normal", "focus"]:
+		e.add_theme_stylebox_override(q, sb(BOX2, 14, GOLD if q == "focus" else LINE, 12))
+	e.name = "line"
+	r.add_child(e)
+	var go := func(t: String) -> void:
+		if t.strip_edges() == "":
+			return
+		if not N.joined:
+			toast("ماكو اتصال هسه", true)
+		elif N.say(t):
+			e.text = ""
+		else:
+			toast("شوية شوية، انتظر ثانية")
+	e.text_submitted.connect(go)
+	var b := btn(r, "ارسل", func() -> void: go.call(e.text), GREEN, Color.WHITE, "", 56.0, 21)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.custom_minimum_size.x = 110
+	b.name = "send"
+	var g := grid(v, 4, 8)
+	for q in ["هلو شباب", "وينك؟", "تعال يمي", "نتسابق؟"]:
+		btn(g, q, func() -> void: go.call(q), BOX2, TXT, "", 44.0, 18)
+	chat_v = scroll(v, 8)
+	chat_fill()
+
+
+func chat_fill() -> void:
+	game.net.fresh_n = 0
+	if chat_v == null or not is_instance_valid(chat_v):
+		return
+	for c in chat_v.get_children():
+		chat_v.remove_child(c)
+		c.queue_free()
+	var l: Array = game.net.log_l
+	if l.is_empty():
+		lab(chat_v, "ماكو رسايل بعد", 19, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	for i in range(l.size() - 1, -1, -1):
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sb(Color("1f4a3a") if l[i][2] else BOX, 14, Color.TRANSPARENT, 10))
+		p.mouse_filter = Control.MOUSE_FILTER_PASS
+		var q := col(p, 0)
+		lab(q, l[i][0], 16, GOLD)
+		lab(q, l[i][1], 21).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		chat_v.add_child(p)
+
+
 # ============ الإعدادات ============
 
 func settings(tab: String) -> void:
@@ -1182,6 +1249,9 @@ func settings(tab: String) -> void:
 			_slide(s, "حجم الأزرار", float(S["size"]), 0.8, 1.3, func(x: float) -> void:
 				S["size"] = x
 				game.pad.big = x)
+			_check(s, "العب ويه الناس أونلاين", bool(S.get("net", true)), func(on: bool) -> void:
+				S["net"] = on
+				settings(tab))
 		"snd":
 			for q in [["all", "الصوت كله"], ["fx", "المؤثرات"], ["eng", "السيارات"], ["people", "الناس والمدينة"], ["music", "الموسيقى والراديو"]]:
 				_slide(s, q[1], float(S["vol"].get(q[0], game.snd.vol[q[0]])), 0.0, 1.0, func(x: float) -> void:

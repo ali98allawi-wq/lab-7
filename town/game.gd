@@ -15,6 +15,7 @@ const Data = preload("res://goods.gd")
 const Account = preload("res://login.gd")
 const Room = preload("res://room.gd")
 const Studio = preload("res://studio.gd")
+const Online = preload("res://online.gd")
 const SAVE := "user://city.json"
 
 var world: World
@@ -30,6 +31,7 @@ var jobs: Jobs
 var acc: Account
 var room: Room
 var studio: Studio
+var net: Online
 var st_yaw: float = 0.0
 var st_zoom: float = 1.0
 var st_focus: String = ""
@@ -233,6 +235,9 @@ func _ready() -> void:
 	room = Room.new()
 	room.game = self
 	add_child(room)
+	net = Online.new()
+	net.game = self
+	add_child(net)
 	_rain_up()
 	ui.loading(0.75)
 	await _tick()
@@ -723,6 +728,8 @@ func _tap(k: String) -> void:
 			ui.bag()
 		"task":
 			ui.tasks()
+		"chat":
+			ui.chat()
 		"spot":
 			open_spot()
 		"door":
@@ -1592,6 +1599,7 @@ func _process(dt: float) -> void:
 	t += dt
 	if not ready_ok:
 		return
+	net.step(dt)
 	if mode == "menu":
 		ui.menu_cam(dt)
 		_sky(dt * 0.2)

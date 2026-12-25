@@ -244,9 +244,9 @@ func spots() -> Dictionary:
 	var b: float = big
 	var d: Dictionary = {}
 	if not room:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "map": [Vector2(w - 130, 50), 31.0], "bag": [Vector2(w - 206, 50), 31.0], "task": [Vector2(w - 282, 50), 31.0], "bug": [Vector2(w - 358, 50), 31.0], "update": [Vector2(w - 434, 50), 31.0]}
+		d = {"menu": [Vector2(w - 54, 50), 31.0], "map": [Vector2(w - 130, 50), 31.0], "bag": [Vector2(w - 206, 50), 31.0], "task": [Vector2(w - 282, 50), 31.0], "bug": [Vector2(w - 358, 50), 31.0], "update": [Vector2(w - 434, 50), 31.0], "chat": [Vector2(w - 510, 50), 31.0]}
 	else:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0], "bug": [Vector2(w - 206, 50), 31.0], "update": [Vector2(w - 282, 50), 31.0]}
+		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0], "bug": [Vector2(w - 206, 50), 31.0], "update": [Vector2(w - 282, 50), 31.0], "chat": [Vector2(w - 358, 50), 31.0]}
 	if driving:
 		d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
 		d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
@@ -434,6 +434,15 @@ func _draw() -> void:
 		icon(self, nm, c, r * 1.22)
 		if k == "update" and game.live.has():
 			draw_circle(c + Vector2(20, -20), 9, Color("2fbf71"))
+		if k == "chat" and game.net != null:
+			var u: int = game.net.fresh_n
+			var l: int = game.net.others.size()
+			if u > 0:
+				draw_circle(c + Vector2(20, -20), 11, Color("e5484d"))
+				word(self, c + Vector2(20, -20), str(u), 15)
+			elif l > 0:
+				draw_circle(c + Vector2(20, -20), 11, Color("2fbf71"))
+				word(self, c + Vector2(20, -20), str(l + 1), 15)
 		if k == "task":
 			var n: int = game.ui.gifts()
 			if n > 0:
@@ -564,6 +573,8 @@ func _marks(p: Vector3, f: Vector2) -> void:
 	for c in game.fleet:
 		if c != game.car or game.mode == "walk":
 			put.call((at.call(c.global_position.x, c.global_position.z) as Vector2).limit_length(0.88), 0.10, "car", Color("2fbf71"), 0.0)
+	for w in game.net.spots() if game.net != null else []:
+		put.call((at.call(w.x, w.z) as Vector2).limit_length(0.88), 0.085, "user", Color("e056fd"), 0.0)
 	if not game.nav.goal.is_empty():
 		var g: Vector3 = game.nav.goal["p"]
 		put.call((at.call(g.x, g.z) as Vector2).limit_length(0.88), 0.115, "flag", GOLD, 1.0)

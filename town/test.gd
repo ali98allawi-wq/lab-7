@@ -577,6 +577,7 @@ func go() -> void:
 				if absf(px.r - 1.0) < 0.05 and absf(px.g - 0.69) < 0.06 and px.b < 0.25:
 					gold += 1
 	say("minimap arrow and line", white > 20 and gold > 40 and g.pad.mkn > 0 and g.pad.sgn > 0, [white, gold, g.pad.mkn, g.pad.sgn])
+	await online()
 	# شغل كامل
 	g.jobs.start("food")
 	await wait(0.5)
@@ -795,3 +796,98 @@ func go() -> void:
 	print("PHYS ms ", Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, " proc ", Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 	print("STREET DONE ok ", ok, " bad ", bad)
 	quit()
+
+
+# لاعب ثاني وهمي بنفس الخادم: يدخل، يمشي، يسوق، يكتب، ويرسل بيانات خربانة
+func online() -> void:
+	var N: Node = g.net
+	N.room_n = "citytest%d" % randi()
+	N.on = true
+	var acc: Script = load("res://account.gd")
+	var w := WebSocketPeer.new()
+	w.connect_to_url("%s/realtime/v1/websocket?apikey=%s&vsn=1.0.0" % [acc.URL.replace("https://", "wss://"), acc.KEY])
+	var t0: int = Time.get_ticks_msec()
+	var up: bool = false
+	var hear: Dictionary = {}
+	var tx := func(ev: String, d: Dictionary) -> void:
+		d["i"] = "abcdef0123"
+		w.send_text(JSON.stringify({"topic": "realtime:" + N.room_n, "event": "broadcast", "payload": {"type": "broadcast", "event": ev, "payload": d}, "ref": "5"}))
+	var pump := func() -> bool:
+		w.poll()
+		var r: bool = false
+		while w.get_available_packet_count() > 0:
+			var x: String = w.get_packet().get_string_from_utf8()
+			if x.contains("phx_reply") and x.contains("ok"):
+				r = true
+			for k in ["\"w\"", "\"p\"", "\"m\""]:
+				if x.contains("\"event\":" + k):
+					hear[k] = true
+		return r
+	while Time.get_ticks_msec() - t0 < 15000 and w.get_ready_state() != WebSocketPeer.STATE_OPEN:
+		w.poll()
+		await process_frame
+	w.send_text(JSON.stringify({"topic": "realtime:" + N.room_n, "event": "phx_join", "payload": {"config": {"broadcast": {"self": false}, "private": false}}, "ref": "1"}))
+	t0 = Time.get_ticks_msec()
+	root.disable_3d = true
+	while Time.get_ticks_msec() - t0 < 15000 and not (up and N.joined):
+		up = pump.call() or up
+		await process_frame
+	root.disable_3d = false
+	say("online joins", up and N.joined, [up, N.joined, w.get_ready_state()])
+	if not (up and N.joined):
+		N.on = false
+		return
+	var at: Vector3 = g.me.global_position + Vector3(sin(g.cy), 0, cos(g.cy)) * 4.0
+	tx.call("w", {"n": "صديقك", "l": 7, "w": {"hd": "x10", "fit": "x6c", "hat": "cap_white", "glass": "", "mask": "", "bag": "bag_blue"}, "c": {"k": "roadster", "c": "a5121c", "m": {"h": 0, "r": 2, "t": 1, "s": 0, "n": 0}}})
+	# بيانات خربانة: لازم ما توگع اللعبة
+	tx.call("p", {"s": "hack", "t": {}})
+	tx.call("p", {"s": [9, 1e30, "x", null, 0, 0, 0, 0, 0, 0, 0, 5], "t": 1.0})
+	tx.call("w", {"n": [1], "w": 5, "c": "z"})
+	tx.call("w", {"n": "صديقك", "l": 7, "w": {"hd": "x10", "fit": "x6c", "hat": "cap_white", "glass": "", "mask": "", "bag": "bag_blue"}, "c": {"k": "roadster", "c": "a5121c", "m": {"h": 0, "r": 2}}})
+	var tt: float = 100.0
+	var hop: float = 0.0
+	var side: Vector3 = Vector3(sin(g.cy), 0, cos(g.cy)).cross(Vector3.UP)
+	for ph in 2:
+		t0 = Time.get_ticks_msec()
+		var c0: float = N.clock
+		var last: float = -9.0
+		root.disable_3d = true
+		while N.clock - c0 < 3.0 and Time.get_ticks_msec() - t0 < 20000:
+			pump.call()
+			var e: float = N.clock - c0
+			if e - last > 0.15:
+				last = e
+				var p: Vector3 = at + side * (e * 1.4 - 2.0) + (Vector3(sin(g.cy), 0, cos(g.cy)) * 4.0 if ph == 1 else Vector3.ZERO)
+				var y: float = atan2(side.x, side.z)
+				var q := Quaternion(Vector3.UP, y)
+				tx.call("p", {"s": [ph, p.x, 0.15 if ph == 0 else 0.0, p.z, y, 1.4, q.x, q.y, q.z, q.w, 0.0, ""], "t": 100.0 + ph * 10.0 + e})
+			await process_frame
+		root.disable_3d = false
+		if ph == 0:
+			tx.call("m", {"n": "صديقك", "t": "هلو علي، تعال يمي"})
+			for z in 90:
+				pump.call()
+				await process_frame
+		var o: Dictionary = N.others.get("abcdef0123", {})
+		say("friend " + ("walks" if ph == 0 else "drives"), not o.is_empty() and o["man" if ph == 0 else "car"] != null and o["at"].distance_to(at) < 9.0, N.others.size())
+		await shot("71_online%d" % ph)
+	say("chat arrives", N.log_l.size() == 1 and N.log_l[0][1] == "هلو علي، تعال يمي", N.log_l)
+	g.ui.chat()
+	say("chat says", N.say("هلو بيك"))
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 3000:
+		pump.call()
+		await process_frame
+	await shot("72_chat")
+	say("friend hears me", hear.size() == 3, hear)
+	g.ui.close()
+	tx.call("x", {})
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 4000 and not N.others.is_empty():
+		pump.call()
+		await process_frame
+	say("friend leaves", N.others.is_empty())
+	print("NET sent ", N.sent, " got ", N.got)
+	w.close()
+	N.on = false
+	await wait(0.2)

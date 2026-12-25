@@ -20,7 +20,13 @@ uniform vec3 gain = vec3(1.0);
 uniform vec4 dye = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float lum = 0.2;
 uniform float thin = 0.0;
-void vertex() { VERTEX -= NORMAL * thin; }
+void vertex() {
+	VERTEX -= NORMAL * thin;
+	float w = UV.x * 2560.0;
+	float a = w < 1024.0 ? 0.0 : (w < 2048.0 ? 1024.0 : 2048.0);
+	float z = w < 2048.0 ? 1024.0 : 512.0;
+	UV.x = (a + 16.0 + (w - a) / z * (z - 32.0)) / 2560.0;
+}
 void fragment() {
 	vec4 c = texture(tex, UV);
 	vec4 x = texture(xt, UV);

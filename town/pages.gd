@@ -794,7 +794,7 @@ func dealer(i: int) -> void:
 	var tint := Color(str(h[2]))
 	var hex: String = Data.COLORS[d_c] if k != "taxi" else "e0a010"
 	game.stage_show("car", {"k": k, "c": hex})
-	var v := shell("cars", h[0], h[1], tint, 0.5)
+	var v := shell("cars", h[0], h[1], tint, 0.54)
 	var r: HBoxContainer = ui.row(v)
 	var a: Button = ui.btn(r, "", func() -> void: dealer(d_i - 1), BOX2, TXT, "right", 60.0)
 	a.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
