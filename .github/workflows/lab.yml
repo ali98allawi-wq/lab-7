@@ -17,7 +17,7 @@ jobs:
       - id: a
         run: |
           W=$(cat ci/want.txt 2>/dev/null || echo all); [ "$W" = all ] && W="studio art flow look feast people ride duo smoke touch net net2 net3 net4 update perf coop boot"
-          W=$(echo $W | tr ' ' '\n' | grep -vxE 'street|apk|soft|bld5|vue5|prof' | xargs)
+          W=$(echo $W | tr ' ' '\n' | grep -vxE 'street|apk|soft|bld5|vue5|prof|emu' | xargs)
           echo "k=$(python3 -c 'import json,sys;print(json.dumps(sys.argv[1].split()))' "$W")" >> $GITHUB_OUTPUT
   t:
     needs: pick

@@ -58,6 +58,24 @@ jobs:
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
           ~/gd/godot --headless --path . --export-release Android out/town.apk > apk.log 2>&1 || true
           tail -60 apk.log; ls -la out; test -s out/town.apk && mv out/town.apk $GITHUB_WORKSPACE/; zip -q $GITHUB_WORKSPACE/town.zip apk.log
+      - name: Emulator
+        if: contains(steps.w.outputs.w, 'emu')
+        continue-on-error: true
+        run: |
+          cd /tmp/s; sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          ~/gd/godot --headless --path . --export-release Android out/x.apk > emu.log 2>&1 || true
+          pip install -q cryptography; python3 $GITHUB_WORKSPACE/town/droid/sign.py out/x.apk out/x2.apk data/room1.bin ~/ks/k.p12 >> emu.log 2>&1
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --verbose out/x2.apk >> emu.log 2>&1 || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --install "system-images;android-34;google_apis;x86_64" emulator platform-tools > /dev/null 2>&1
+          echo no | $S/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
+          $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 6000 -cores 4 > emu2.log 2>&1 &
+          A=$ANDROID_HOME/platform-tools/adb; timeout 240 $A wait-for-device; timeout 240 bash -c "until [ \"\$($A shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
+          $A install out/x2.apk >> emu.log 2>&1; $A logcat -c; $A shell monkey -p com.ali.mazad.city -c android.intent.category.LAUNCHER 1 >> emu.log 2>&1
+          mkdir -p emu; for i in 1 2 3 4; do sleep 40; $A exec-out screencap -p > emu/s$i.png; done
+          $A logcat -d | grep -iE "godot|mazad|AndroidRuntime|FATAL|DEBUG  " | head -300 > emu/cat.log; $A shell pidof com.ali.mazad.city >> emu.log; $A emu kill || true
+          zip -qr $GITHUB_WORKSPACE/town.zip emu emu.log emu2.log
       - name: Upload
         if: steps.w.outputs.go == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
