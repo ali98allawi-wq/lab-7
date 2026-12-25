@@ -224,6 +224,10 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 	var v := col(p, 12)
 	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	_tips_at(full)
+	if not full:
+		var mid: float = clampf((1.0 - (maxf(w, 660.0) + 20.0) / win.get_viewport_rect().size.x) * 0.5, 0.17, 0.3)
+		tips.anchor_left = mid
+		tips.anchor_right = mid
 	if bigl != null and is_instance_valid(bigl):
 		bigl.queue_free()
 	var h := row(v, 9)
