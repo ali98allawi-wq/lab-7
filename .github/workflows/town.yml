@@ -23,7 +23,7 @@ jobs:
         if: steps.w.outputs.go == '1'
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libvulkan1 libgl1-mesa-dri >/dev/null
-          bash town/make.sh /tmp/s; cd /tmp/s; mkdir -p shots && touch shots/.gdignore
+          bash town/make.sh /tmp/s; cd /tmp/s; cp $GITHUB_WORKSPACE/town/droid/rt1.bin .; mkdir -p shots && touch shots/.gdignore
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt && touch only.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
@@ -75,7 +75,7 @@ jobs:
           export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           echo no | $S/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
           printf 'disk.dataPartition.size=3G\nhw.ramSize=5000\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=280\n' >> $ANDROID_AVD_HOME/t.avd/config.ini
-          $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 5000 -cores 4 -accel on -no-snapshot > emu2.log 2>&1 &
+          $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 5000 -cores 4 -accel on -no-snapshot -dns-server 8.8.8.8 > emu2.log 2>&1 &
           sleep 45; tail -20 emu2.log; A=$ANDROID_HOME/platform-tools/adb; timeout 120 $A wait-for-device; timeout 240 bash -c "until [ \"\$($A shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
           timeout 200 $A install out/x2.apk >> emu.log 2>&1; sleep 75; timeout 20 $A logcat -c; timeout 20 $A shell settings put secure immersive_mode_confirmations confirmed; timeout 20 $A shell settings put system accelerometer_rotation 0; timeout 40 $A shell am start -n com.ali.mazad.city/com.godot.game.GodotAppLauncher >> emu.log 2>&1; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump xmltree --file AndroidManifest.xml out/x2.apk > emu_man.txt
           mkdir -p emu; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do sleep 25; timeout 60 $A exec-out screencap -p > emu/s$(printf %02d $i).png; [ $i = 4 ] && timeout 20 $A shell input tap 1124 553; [ $i = 10 ] && timeout 20 $A shell input tap 910 553; done; cat /tmp/http.log >> emu.log

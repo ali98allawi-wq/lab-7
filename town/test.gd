@@ -197,6 +197,9 @@ func go() -> void:
 	root.add_child(g)
 	while not g.ready_ok and Time.get_ticks_msec() < 90000:
 		await process_frame
+	print("NEWS ", await g.live.look(), " ", g.live.next)
+	g.dry = true
+	print("REPORT ", await g.acc._req("/rest/v1/rpc/city_report", {"code": "ci", "dev": "ci", "d": g.rec.pack(true)}))
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
 	g.S["money"] = 400000
 	await wait(1.0)
@@ -367,22 +370,38 @@ func go() -> void:
 			await wait(1.0)
 			await shot("30_cars3")
 		if k == "hotel":
-			say("rent", press("rent301"))
-			await wait(0.2)
-			await shot("30_hotel2")
-			say("enter room", press("in301"))
-			await wait(2.2)
-			say("in room", g.mode == "room" and g.me.global_position.y < -290.0 and g.me.global_position.y > -302.0, g.me.global_position)
-			await shot("31_room1")
-			g.cy += 1.6
-			print("ROOM ", g.me.global_position, g.cam.global_position)
-			g.bot = {"stick": Vector2(0, -0.6)}
-			await wait(1.2)
-			g.bot = {"stick": Vector2.ZERO}
-			await shot("31_room2")
-			g.room.leave()
-			await wait(2.0)
-			say("back out", g.mode == "walk" and g.me.global_position.y > -1.0, g.me.global_position)
+			for n in [101, 301]:
+				if g.ui.kind != "hotel":
+					await at_spot(k)
+					await wait(0.5)
+				say("hotel opens", g.ui.kind == "hotel", n)
+				say("free tab", press("tab_free"))
+				say("pick", press("r%d" % n))
+				await wait(0.2)
+				await shot("30_hotel_a%d" % n)
+				say("rent", press("rent" if n == 101 else "own"))
+				await wait(0.2)
+				await shot("30_hotel_b%d" % n)
+				g.room.src = "res://rt%d.bin" if n == 101 else "res://data/room%d.bin"
+				var t0: int = Time.get_ticks_msec()
+				say("enter room", press("go"))
+				await wait(2.2)
+				print("ROOM ms ", Time.get_ticks_msec() - t0, " kind ", g.room.built)
+				say("in room", g.mode == "room" and g.room.num == n and g.me.global_position.y < -290.0 and g.me.global_position.y > -302.0, g.me.global_position)
+				await shot("31_room%d" % n)
+				var rp: Vector3 = g.me.global_position
+				g.cy += 1.6
+				g.bot = {"stick": Vector2(0, -0.6)}
+				await wait(1.2)
+				g.bot = {"stick": Vector2.ZERO}
+				say("walks in room", g.me.global_position.distance_to(rp) > 0.4, g.me.global_position.distance_to(rp))
+				await shot("31_room%d_b" % n)
+				g.room.leave()
+				await wait(2.0)
+				say("back out", g.mode == "walk" and g.me.global_position.y > -1.0, g.me.global_position)
+				# يطلع من الدائرة ويرجع: لازم تنفتح مرة ثانية
+				g.put_me(g.me.global_position + Vector3(6, 0.2, 0), 0.0)
+				await wait(0.5)
 		if g.ui.win != null:
 			g.ui.close()
 		await wait(0.2)

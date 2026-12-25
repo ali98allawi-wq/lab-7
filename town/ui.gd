@@ -1109,49 +1109,82 @@ func _my_rooms() -> Array:
 	return l
 
 
-func hotel() -> void:
-	var mine: Array = _my_rooms()
-	var v := open("hotel", _head()[0], "hotel", 600.0, Color("e8b04a"))
+var hot_tab: String = ""
+var hot_n: int = 0
+
+
+# رقم الغرفة: الطابق وبعده رقمها، 101 لحد 506
+func _room_list() -> Array:
+	var l: Array = []
+	for f in Data.ROOM_F:
+		for i in Data.ROOM_W:
+			l.append((f + 1) * 100 + i + 1)
+	return l
+
+
+func _my_room(n: int) -> Dictionary:
+	for r in _my_rooms():
+		if int(r["n"]) == n:
+			return r
+	return {}
+
+
+# قائمة جانبية: مبيوعة ومشغولة وللإيجار، ويمها مربعات الغرف
+func hotel(tab: String = "", pick: int = 0) -> void:
+	var tint := Color("e8b04a")
+	var set_l: Dictionary = {"own": [], "rent": [], "free": []}
+	for n in _room_list():
+		var r: Dictionary = _my_room(n)
+		set_l["free" if r.is_empty() else str(r["how"])].append(n)
+	if tab == "":
+		tab = "own" if not set_l["own"].is_empty() else ("rent" if not set_l["rent"].is_empty() else "free")
+	hot_tab = tab
+	hot_n = pick
+	var v := open("hotel", _head()[0], "hotel", 860.0, tint)
+	var r := row(v, 14)
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var side := col(r, 10)
+	side.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side.custom_minimum_size.x = 210
+	for q in [["own", "مبيوعة", "key"], ["rent", "مشغولة", "bed"], ["free", "للإيجار والبيع", "door"]]:
+		var on: bool = q[0] == tab
+		var b := btn(side, "%s  %d" % [q[1], set_l[q[0]].size()], func() -> void: hotel(q[0]), tint if on else BOX2, INK if on else TXT, q[2], 64.0, 19)
+		b.name = "tab_" + q[0]
+	var body := col(r, 12)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var s := scroll(body, 10)
+	if set_l[tab].is_empty():
+		var l := lab(s, "ماكو غرفة مبيوعة. اشتري من قسم للإيجار والبيع" if tab == "own" else "ماكو غرفة مشغولة. أجّر من قسم للإيجار والبيع", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var g := grid(s, 6, 10)
+	for n in set_l[tab]:
+		var on: bool = n == pick
+		var b := btn(g, str(n), func() -> void: hotel(tab, n), GOLD if on else ({"own": Color("2c5a43"), "rent": Color("2d4a73"), "free": BOX}[tab]), INK if on else TXT, "", 72.0, 23)
+		b.name = "r%d" % n
+	var bx := PanelContainer.new()
+	bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 12))
+	body.add_child(bx)
+	var c := col(bx, 10)
+	if pick == 0:
+		lab(c, "اختار رقم الغرفة", 21, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		return
+	var mine: Dictionary = _my_room(pick)
+	var p: Array = Data.room_price(pick)
+	lab(c, "غرفة %d   الطابق %d%s" % [pick, pick / 100, "" if mine.is_empty() else ("   ملكك" if mine["how"] == "own" else "   إلك لحد يوم %d" % int(mine["till"]))], 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var k := row(c, 12)
 	if not mine.is_empty():
-		lab(v, "غرفك هنا. اختار رقمها وادخل", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-		var g := grid(v, 3, 10)
-		for r in mine:
-			var t: String = "ملكك" if r["how"] == "own" else "لحد يوم %d" % int(r["till"])
-			_tile(g, "غرفة %d\n%s" % [int(r["n"]), t], "key", func() -> void:
-				close()
-				game.room.enter(spot, int(r["n"])), Color("e8b04a"), 134.0).name = "in%d" % int(r["n"])
-		lab(v, "غرف ثانية", 20, SUB)
-	else:
-		lab(v, "أجّر غرفة لليلة، أو اشتريها وتبقى إلك", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-	var s := scroll(v)
-	for i in Data.ROOM_N:
-		var n: int = 101 + i % 2 + (i / 2) * 100
-		var has: bool = false
-		for r in mine:
-			if int(r["n"]) == n:
-				has = true
-		if has:
-			continue
-		var p: Array = Data.room_price(i + 1)
-		var bx := PanelContainer.new()
-		bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 12))
-		s.add_child(bx)
-		var r2 := row(bx, 12)
-		r2.add_child(pic("bed", 38, Color("e8b04a")))
-		var c := col(r2, 0)
-		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		lab(c, "غرفة %d" % n, 23)
-		lab(c, "الطابق %d" % (n / 100), 17, SUB)
-		for q in [["rent", "إيجار ليلة\n%s" % Data.cash(p[0]), p[0], Color("3b82f6")], ["own", "شراء\n%s" % Data.cash(p[1]), p[1], GREEN]]:
-			var b := btn(r2, q[1], func() -> void:
-				if game.pay(q[2]):
-					game.S["rooms"].append({"h": spot_i, "n": n, "how": q[0], "till": int(game.S["day"]) + 1})
-					game.save()
-					hotel()
-					toast("غرفة %d صارت إلك" % n if q[0] == "own" else "غرفة %d محجوزة إلك لحد باچر" % n), q[3], Color.WHITE, "", 58.0, 17)
-			b.size_flags_horizontal = Control.SIZE_SHRINK_END
-			b.custom_minimum_size.x = 128
-			b.name = "%s%d" % [q[0], n]
+		btn(k, "ادخل الغرفة", func() -> void:
+			var at: Dictionary = spot
+			close()
+			game.room.enter(at, pick), GREEN, Color.WHITE, "door", 60.0, 23).name = "go"
+		return
+	for q in [["rent", "إيجار ليلة  %s" % Data.cash(p[0]), p[0], Color("3b82f6")], ["own", "شراء  %s" % Data.cash(p[1]), p[1], GREEN]]:
+		btn(k, q[1], func() -> void:
+			if game.pay(q[2]):
+				game.S["rooms"].append({"h": spot_i, "n": pick, "how": q[0], "till": int(game.S["day"]) + 1})
+				game.save()
+				hotel(q[0], pick)
+				toast("غرفة %d صارت إلك" % pick if q[0] == "own" else "غرفة %d محجوزة إلك لحد باچر" % pick), q[3], Color.WHITE, "", 60.0, 20).name = q[0]
 
 
 # ============ الخريطة ============

@@ -5,6 +5,7 @@ const M3d = preload("res://m3d.gd")
 const DEEP := Vector3(0, -300, 0)
 var game: Node = null
 var built: int = -1
+var src: String = "res://data/room%d.bin"
 var n: Node3D = null
 var back: Dictionary = {}
 var env0: Environment = null
@@ -49,7 +50,7 @@ func _build(kind: int) -> void:
 
 # الغرفة الجاهزة room.bin: مجسم وخاماته بملف واحد
 func _from_file(kind: int) -> bool:
-	var f := FileAccess.open("res://data/room%d.bin" % kind, FileAccess.READ)
+	var f := FileAccess.open(src % kind, FileAccess.READ)
 	if f == null:
 		return false
 	var hl: int = f.get_32()
