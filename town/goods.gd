@@ -43,6 +43,14 @@ const WEAR := [
 	["top", "fd1", "فستان كاجوال", 240, 2, 0, "toigo_shift_dress", "", "f"],
 	["top", "fd2", "فستان طويل", 420, 3, 0, "toigo_halter_dress_midi", "", "f"],
 	["top", "fd3", "فستان ذهبي", 0, 4, 40, "toigo_halter_dress_midi", "c9982f", "f"],
+	["top", "iq1", "دشداشة بيضة", 220, 2, 0, "dish", "f2f2ee", "m"],
+	["top", "iq2", "دشداشة بيج", 220, 2, 0, "dish", "c9b48c", "m"],
+	["top", "iq3", "دشداشة رصاصية", 240, 2, 0, "dish", "8d8f92", "m"],
+	["top", "iq4", "دشداشة كحلية", 240, 2, 0, "dish", "24334d", "m"],
+	["top", "iq5", "دشداشة سودة", 260, 2, 0, "dish", "1b1c20", "m"],
+	["top", "ia1", "عباية بتطريز ذهبي", 380, 3, 0, "abaya", "", "f"],
+	["top", "ia2", "عباية خمرية", 260, 2, 0, "abaya", "3a1420", "f"],
+	["top", "ia3", "عباية كحلية", 260, 2, 0, "abaya", "141f38", "f"],
 	["bot", "b1", "جينز أزرق", 0, 0, 0, "male_casualsuit04_bot", "", "m"],
 	["bot", "b2", "جينز كحلي", 70, 0, 0, "male_casualsuit04_bot", "22304a", "m"],
 	["bot", "b3", "جينز أسود", 90, 1, 0, "male_casualsuit04_bot", "1d1f23", "m"],
@@ -73,6 +81,13 @@ const WEAR := [
 	["shoes", "fh1", "بوت أبيض", 180, 2, 0, "toigo_ankle_boots_female", "", "f"],
 	["shoes", "fh2", "بوت أسود", 190, 2, 0, "toigo_ankle_boots_female", "23252a", "f"],
 	["hat", "fedora", "قبعة كلاسيك", 220, 2, 0, "fedora01", "", "mf"],
+	["hat", "ish1", "شماغ أحمر وعگال", 120, 2, 0, "shem_r", "", "m"],
+	["hat", "ish2", "شماغ أسود وعگال", 120, 2, 0, "shem_b", "", "m"],
+	["hat", "ish3", "غترة بيضة وعگال", 110, 2, 0, "ghutra", "f4f4f2", "m"],
+	["hat", "ihj1", "حجاب أسود", 40, 0, 0, "hijab", "17181b", "f"],
+	["hat", "ihj2", "حجاب بيج", 45, 0, 0, "hijab", "c9b79a", "f"],
+	["hat", "ihj3", "حجاب وردي", 55, 1, 0, "hijab", "c98f98", "f"],
+	["hat", "ihj4", "حجاب أزرق", 55, 1, 0, "hijab", "3d5878", "f"],
 	["helm", "helm_moto", "خوذة ماطور كاملة", 260, 2, 0, "culturalibre_motorcycle_helmet", "", "mf"],
 	["glass", "gm1", "نظارة طبية سودة", 45, 0, 0, "spamrakuen_tbm_glasses_frames_01", "", "mf"],
 	["glass", "gm2", "نظارة طبية حمرة", 60, 1, 0, "spamrakuen_sagerfrogs_glasses_02", "", "mf"],
@@ -99,7 +114,7 @@ const WEAR := [
 	["bag", "bag_red", "جنطة حمرة", 320, 3, 0, "bag_red", "", "mf"],
 ]
 # الي يغطي الجسم كله، فما وياه بنطرون
-const FULL := ["male_worksuit01", "toigo_shift_dress", "toigo_halter_dress_midi"]
+const FULL := ["male_worksuit01", "toigo_shift_dress", "toigo_halter_dress_midi", "dish", "abaya"]
 const CATS := ["top", "bot", "shoes", "hat", "glass", "mask", "bag"]
 const HAIRS := {"m": ["", "short04", "short01", "short02", "short03", "culturalibre_hair_05", "cortu_short_messy_hair", "afro01", "cortu_strawberry_cloud_hair"], "f": ["long01", "ponytail01", "braid01", "bob01", "bob02", "toigo_curled_under_bob_with_bangs", "cortu_straight_bangs", "faydaen_hair_1", "short02"]}
 const HAIRC := ["17120f", "2f211a", "4a2f1e", "7a4a26", "a8743f", "c9a468", "8e8a86", "dcd8d2", "7a1f1f", "24436a"]

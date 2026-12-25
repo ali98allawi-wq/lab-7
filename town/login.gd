@@ -5,6 +5,8 @@ var got: float = 0.0
 var last_err: String = ""
 # اسم الي سجل بيه قبل ما تنفتح اللعبة من جديد، حتى نبين إنه دخل
 static var just: String = ""
+# سجل خروج هسه: نبين طرق الدخول
+static var left: bool = false
 
 
 func setup() -> void:

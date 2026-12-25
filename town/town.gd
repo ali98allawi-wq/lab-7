@@ -960,9 +960,12 @@ func step(dt: float, at: Vector3) -> void:
 
 
 # الجودة: 0 خفيف، 1 متوسط، 2 عالي
+var far_k: float = 1.0
+
+
 func set_quality(q: int, cut: int = 0) -> void:
 	quality = q
-	var k: float = [0.55, 0.8, 1.0][q] * [1.0, 0.85, 0.72, 0.62][cut]
+	var k: float = [0.55, 0.8, 1.0][q] * [1.0, 0.85, 0.72, 0.62][cut] * far_k
 	for r in ranged:
 		r[0].visibility_range_end = r[2] * k
 		r[1].visibility_range_begin = r[2] * k

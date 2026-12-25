@@ -65,3 +65,9 @@ My decisions accepted (login message, stick speed, delete progress but keep logi
 ### «بلش» given 26 Dec 00:56 for both parts, in order
 Part 1: new characters, all 12 fixes, running/stick, chat on screen, login, city menu, sit/drink buttons, motorbikes (helmet, fall), dents/sounds.
 Part 2: story+tutorial (start 10 thousand, man «أبو الليل»), punch (3 hp)/stone (6 hp, 1 s pause, aim dot only with stone; safe in shops/clinic/story), friends+block+mute (signed-in only), Iraqi clothes (picture first).
+
+### Ali 26 Dec 02:19 (video SVID_20261226_015229 of One State start + settings), part of this same update
+28. Start screen: top right gear + account chip (user name, provider name + icon). Press chip -> small popup "signed in with X" + "switch account" -> dark screen with "sign out / cancel" -> window with sign-in tiles (guest, Google, Discord) -> spinner "signing in" -> return page (big provider icon + yellow "return to game") -> green banner "signed in" on top. Bottom centre: pulsing "press to play", under it name + level + city pill with green dot.
+29. Settings: full screen, slim icon rail on one side (graphics, controls, sound, profile, extras), steel grey-blue background, chosen option = light block, rows: label / segmented choices / slider with % / check box; preset cards with pictures.
+30. After "press to play": lobby screen with player, his car, a view, buttons enter / exit / missions / everything arranged. His picture of that screen did NOT arrive (only the title picture came) -> asked him to send it in this same chat, not another one.
+Progress: motorbikes, dents, chat, login page, cities page, sit/drink, pier, stairs tested OK (CI 02:07). Iraqi clothes baked (robe.py), picture sent for his approval.

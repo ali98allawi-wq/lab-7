@@ -376,12 +376,24 @@ func choose(id: String) -> void:
 	_foot()
 
 
+# الطقم المجاني: قطعة من كل قسم، أول مرة بس
+func gift(id: String) -> bool:
+	if not bool(game.S["free"]) or int(about(id)[3]) > 0 or int(about(id)[2]) > 2:
+		return false
+	for i in cart:
+		if i == id:
+			return true
+		if slot(i) == slot(id) and int(about(i)[3]) == 0 and int(about(i)[2]) <= 2:
+			return false
+	return true
+
+
 func _sum() -> Array:
 	var k: int = 0
 	var g: int = 0
 	for i in cart:
 		var a: Array = about(i)
-		k += int(a[1])
+		k += 0 if gift(i) else int(a[1])
 		g += int(a[3])
 	return [k, g]
 
@@ -399,7 +411,10 @@ func _foot() -> void:
 		ui.lab(pc, " %s " % q[0], 16, Color(str(q[1])).lightened(0.25))
 		r.add_child(pc)
 		if not has(pick):
-			price(r, a[1], a[3], 21, HORIZONTAL_ALIGNMENT_LEFT)
+			if gift(pick):
+				ui.lab(r, "هدية أول مرة", 21, Color("7ee2a0"))
+			else:
+				price(r, a[1], a[3], 21, HORIZONTAL_ALIGNMENT_LEFT)
 	else:
 		ui.lab(r, "اختار قطعة حتى تشوفها عليك", 20, SUB)
 	var c: HBoxContainer = ui.row(foot, 10)
@@ -460,7 +475,10 @@ func basket() -> void:
 		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		ui.lab(c, a[0], 22)
 		ui.lab(c, Data.RARE[int(a[2])][0], 16, Color(str(Data.RARE[int(a[2])][1])).lightened(0.2))
-		price(r, a[1], a[3], 21)
+		if gift(id):
+			ui.lab(r, "هدية", 21, Color("7ee2a0"))
+		else:
+			price(r, a[1], a[3], 21)
 		var x: Button = ui.btn(r, "", func() -> void:
 			cart.erase(id)
 			if cart.is_empty():
@@ -480,6 +498,7 @@ func basket() -> void:
 		for id in cart:
 			game.S["have"].append(id)
 			ui.count("buy", 1)
+		game.S["free"] = false
 		cart = []
 		# الي مجربها وما شراها ترجع لقطعته القديمة
 		for z in Data.CATS:
@@ -988,8 +1007,9 @@ func dealer(i: int) -> void:
 		ui._colors(s, d_c, func(x: int) -> void:
 			d_c = x
 			dealer(d_i))
-	var full: bool = game.S["cars"].size() >= car_max()
-	ui.lab(s, "سياراتك %d من %d موقف. الغرف تزيد المواقف" % [game.S["cars"].size(), car_max()], 17, RED if full else SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	var own: int = game.S["cars"].filter(func(z: Dictionary) -> bool: return not z.get("lent", false)).size()
+	var full: bool = own >= car_max()
+	ui.lab(s, "سياراتك %d من %d موقف. الغرف تزيد المواقف" % [own, car_max()], 17, RED if full else SUB, HORIZONTAL_ALIGNMENT_CENTER)
 	var p: int = Data.car_price(k, Cars.DATA)
 	var w: Button = ui.btn(v, "اشتري   %s" % Data.cash(p), func() -> void:
 		if game.pay(p):
@@ -1005,7 +1025,7 @@ func dealer(i: int) -> void:
 			game.save(), GREEN, Color.WHITE, "car", 62.0, 24)
 	w.name = "buy"
 	w.disabled = full
-	if game.S["cars"].size() > 1:
+	if own > 1:
 		ui.btn(v, "بيع سيارة من عندك", ui.sell, BOX2, TXT, "swap", 50.0, 19).name = "sell"
 
 
@@ -1019,6 +1039,9 @@ var t_c: String = ""
 
 func tune_open() -> void:
 	var q: Dictionary = game.card()
+	if q.get("lent", false):
+		ui.toast("هاي سيارة أبو الليل. عدّل سيارتك من تشتريها", true)
+		return
 	t_m = q["m"].duplicate()
 	t_c = str(q["c"])
 	t_in = false

@@ -108,7 +108,7 @@ static func list(w: Dictionary, lv: int) -> Array:
 	if lv == 0:
 		l.append(["eyelashes01", ""])
 	var hat: String = str(w.get("hat", ""))
-	if str(w.get("hair", "")) != "" and not hat.begins_with("helm") and hat != "culturalibre_motorcycle_helmet":
+	if str(w.get("hair", "")) != "" and not (H["p"].has(hat) and H["p"][hat].has("hh")) and not hat.begins_with("helm") and hat != "culturalibre_motorcycle_helmet":
 		l.append([w["hair"], hc])
 	if str(w.get("beard", "")) in ["beard_goatee", "beard_short"]:
 		l.append([w["beard"], hc])
@@ -120,6 +120,8 @@ static func list(w: Dictionary, lv: int) -> Array:
 	for k in ["hat", "glass"]:
 		if H["p"].has(str(w.get(k, ""))):
 			l.append([w[k], str(w.get(k + "c", ""))])
+	if hat in ["shem_r", "shem_b", "ghutra"]:
+		l.append(["egal", "141416"])
 	if str(w.get("mask", "")) != "" and not hat.begins_with("helm"):
 		l.append(["mask", str(w["mask"])])
 	return l.filter(func(q: Array) -> bool: return H["p"].has(str(q[0])))
@@ -413,7 +415,16 @@ static func anyone(i: int) -> Dictionary:
 	w["skin"] = ("f" if girl else "m") + str(p.call([1, 1, 2, 2, 0, 3]))
 	for q in ["noseWidth", "noseLength", "noseHump", "headWidth", "headLength", "chinWidth", "lips", "eyeSize", "cheekbones"]:
 		w["face"][q] = snappedf(r.randf_range(-0.7, 0.7), 0.1)
-	if girl:
+	if girl and r.randf() < 0.45:
+		w["hair"] = "long01"
+		w["brow"] = p.call(["eyebrow008", "eyebrow009", "eyebrow012"])
+		w["top"] = "abaya"
+		w["topc"] = p.call(["", "", "141f38", "3a1420"])
+		w["bot"] = ""
+		w["hat"] = "hijab"
+		w["hatc"] = p.call(["17181b", "17181b", "c9b79a", "3d5878"])
+		w["shoes"] = "shoes04"
+	elif girl:
 		w["hair"] = p.call(["long01", "ponytail01", "braid01", "bob01", "bob02", "cortu_straight_bangs"])
 		w["brow"] = p.call(["eyebrow008", "eyebrow009", "eyebrow012"])
 		w["top"] = p.call(["female_casualsuit01_top", "toigo_fisherman_sweater", "female_elegantsuit01_top", "toigo_basic_tucked_t-shirt"])
@@ -430,6 +441,15 @@ static func anyone(i: int) -> Dictionary:
 		w["shoes"] = p.call(["shoes01", "shoes02", "shoes04", "shoes05", "toigo_ankle_boots_male"])
 		w["topc"] = p.call(["", "", "1d1f23", "7d838b", "6b1a28", "2b5fa8", "5b6340"]) if not w["top"] in ["male_casualsuit05_top", "male_elegantsuit01_top", "male_casualsuit03_top"] else ""
 		w["botc"] = p.call(["", "", "22304a", "23262b", "6d6a60"]) if w["bot"] != "male_elegantsuit01_bot" else ""
+		if r.randf() < 0.22:
+			w["top"] = "dish"
+			w["topc"] = p.call(["f2f2ee", "f2f2ee", "c9b48c", "8d8f92", "24334d"])
+			w["bot"] = ""
+			w["shoes"] = "shoes04"
+			if r.randf() < 0.65:
+				w["hat"] = p.call(["shem_r", "shem_b", "ghutra"])
+				if w["hat"] == "ghutra":
+					w["hatc"] = "f4f4f2"
 		if w["top"] == "male_elegantsuit01_top":
 			w["bot"] = "male_elegantsuit01_bot"
 			w["botc"] = ""

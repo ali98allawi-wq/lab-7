@@ -32,6 +32,8 @@ var acc: Account
 var room: Room
 var studio: Studio
 var net: Online
+var stones: Node3D
+var tale: Node = null
 var st_yaw: float = 0.0
 var st_zoom: float = 1.0
 var st_focus: String = ""
@@ -94,7 +96,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 6000, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -129,6 +131,11 @@ func take_state(d: Dictionary) -> void:
 		S[k] = int(S[k])
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
 	S["gem"] = int(S["gem"])
+	# الي يلعب من قبل: القصة ما تنعاد عليه
+	S["tale"] = int(S["tale"]) if d.has("tale") else -1
+	S["free"] = bool(d.get("free", false))
+	for k in ["friends", "mutes", "blocks"]:
+		S[k] = S[k].filter(func(q: Variant) -> bool: return q is Array and q.size() == 2 and str(q[0]).length() == 12) if S[k] is Array else []
 	# الحفظ القديم: الأجسام تبدلت، فأسعار الأطقم القديمة ترجع لصاحبها
 	var gone: Array = S["have"].filter(func(i: Variant) -> bool: return Data.OLD.has(str(i)))
 	if not S["wear"].has("g"):
@@ -249,6 +256,12 @@ func _ready() -> void:
 	room = Room.new()
 	room.game = self
 	add_child(room)
+	stones = load("res://toss.gd").new()
+	stones.game = self
+	add_child(stones)
+	tale = load("res://tale.gd").new()
+	tale.game = self
+	add_child(tale)
 	net = Online.new()
 	net.game = self
 	add_child(net)
@@ -314,6 +327,9 @@ func _make_me() -> void:
 	for q in _ships():
 		me.treads.append([(q as Transform3D).affine_inverse(), 1.0, 2.15, -14.73, 0.213, 3.96, 0.2125, 14.0])
 	me.punched.connect(_punch_land)
+	me.tossed.connect(func() -> void: stones.launch())
+	if held_k != "" and stones != null:
+		stones.hold(held_k)
 	me.leap.connect(func() -> void: snd.hit("jump", 1.0))
 	me.landing.connect(func(v: float) -> void:
 		shake = maxf(shake, clampf(v * 0.03, 0.0, 0.35))
@@ -359,6 +375,7 @@ func begin() -> void:
 	if S["at"] is Array and S["at"].size() == 4:
 		at = Vector3(S["at"][0], float(S["at"][1]) + 0.1, S["at"][2])
 		yw = float(S["at"][3])
+	world.hour = float(S["hour"])
 	world.stream(at, true)
 	me.reset()
 	me.visible = true
@@ -373,10 +390,10 @@ func begin() -> void:
 		ui.chat_box()
 	call_deferred("_first_car")
 	snd.level("menu", 0.0, 1.0)
-	if not S["made"]:
+	if int(S["tale"]) >= 0:
 		S["made"] = true
 		save()
-		ui.welcome()
+		tale.begin()
 	elif back_k > 0:
 		ui.toast("الأجسام والملابس صارت جديدة. رجعنالك %s سعر ملابسك القديمة" % Data.cash(back_k))
 		back_k = 0
@@ -438,7 +455,7 @@ func free_curb(p: Vector3, skip: Node3D = null) -> Array:
 
 func call_car(i: int, free: bool = false) -> bool:
 	var q: Dictionary = S["cars"][i]
-	if not free and not pay(50, "استدعاء سيارة"):
+	if not free and not q.get("lent", false) and not pay(50, "استدعاء سيارة"):
 		return false
 	S["cur"] = i
 	var r: Array = free_curb(me.global_position)
@@ -592,18 +609,27 @@ func facing() -> float:
 func apply_settings() -> void:
 	var s: Dictionary = S["set"]
 	Engine.max_fps = int(s["fps"])
+	world.far_k = clampf(float(s.get("far", 1.0)), 0.5, 1.5)
 	world.set_quality(int(s["q"]))
-	world.sun.shadow_enabled = bool(s["shadow"])
+	var shq: int = int(s.get("sh", 1 if bool(s["shadow"]) else 0))
+	world.sun.shadow_enabled = shq > 0
+	if shq == 2:
+		world.sun.directional_shadow_max_distance *= 1.3
+	world.env.glow_enabled = bool(s.get("glow", false))
+	world.env.glow_intensity = 0.5
+	world.env.glow_bloom = 0.04
+	world.env.fog_enabled = bool(s.get("fog", true))
 	var hpx: float = float(DisplayServer.window_get_size().y)
-	var goal: float = [640.0, 800.0, 1000.0][int(s["q"])]
+	var goal: float = [640.0, 800.0, 1000.0][clampi(int(s.get("res", s["q"])), 0, 2)]
 	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0 if dry else 0.97)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if int(s["q"]) == 0 else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if not bool(s.get("aa", int(s["q"]) > 0)) else Viewport.MSAA_2X
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	low_n = 0
 	for k in s["vol"]:
 		snd.vol[k] = float(s["vol"][k])
 	snd.apply()
 	pad.big = float(s["size"])
+	pad.steer_k = str(s.get("steer", "btn"))
 	pad.queue_redraw()
 
 
@@ -727,7 +753,27 @@ func _tap(k: String) -> void:
 		"n_drink":
 			_drink()
 		"n_shake":
-			life.shake()
+			if near_i != "":
+				net.invite(near_i, "shake")
+			else:
+				life.shake()
+		"n_party":
+			if near_i != "":
+				net.invite(near_i, last_dance)
+			else:
+				life.party(last_dance)
+		"n_user":
+			ui.pals.card(near_i)
+		"n_yes":
+			net.yes()
+		"pick":
+			pad.pick_on = not pad.pick_on
+		"h_":
+			stones.hold("")
+			pad.pick_on = false
+		"h_stone":
+			stones.hold("stone")
+			pad.pick_on = false
 		"ride":
 			if lad_on:
 				# يترك السلم: يوگع بالماي
@@ -749,6 +795,7 @@ func _tap(k: String) -> void:
 		"horn":
 			snd.hit("horn", 1.0)
 			life.honk()
+			tale.honk()
 		"lamp":
 			lamp_on = not lamp_on
 			snd.hit("switch", 1.0)
@@ -800,7 +847,7 @@ func next_fm() -> void:
 # ============ دوائر المحلات ============
 
 func _spots(dt: float) -> void:
-	if not mode in ["walk", "drive"] or ui.busy():
+	if not mode in ["walk", "drive"] or ui.busy() or tale.busy():
 		return
 	var p: Vector3 = here()
 	var now: int = -1
@@ -1276,6 +1323,8 @@ func _smoke_up() -> void:
 
 
 func _puff(at: Vector3, v: Vector3, slip: float) -> void:
+	if not bool(S["set"].get("fx", true)):
+		return
 	if t - sm_t < 0.022:
 		return
 	sm_t = t
@@ -1333,7 +1382,7 @@ var want_out: float = 0.0
 
 
 func leave() -> void:
-	if mode != "drive":
+	if mode != "drive" or tale.busy():
 		return
 	# بعدها تمشي: يدوس بريك أول وينزل من توگف
 	if absf(car.v) > 2.5:
@@ -1767,7 +1816,9 @@ func _camera(dt: float) -> void:
 			at = Vector3(me.global_position.x, World.SEA + 0.7, me.global_position.z)
 			want_d = 4.0
 		want_f = 52.0 + 7.0 * r
-		want_side = 0.42
+		want_side = 0.42 if held_k == "" else 0.62
+		if held_k != "":
+			want_d *= 0.86
 		if mode == "room":
 			want_d = 2.0
 			want_f = 64.0
@@ -1918,11 +1969,11 @@ func _process(dt: float) -> void:
 	_pf("world")
 	_sky(dt)
 	_pf("sky")
-	idle_look += dt
+	idle_look = idle_look + dt if bool(S["set"].get("auto", true)) or mode in ["enter", "leave"] else 0.0
 	if pad.look != Vector2.ZERO:
 		var se: float = float(S["set"]["sens"])
 		cy -= pad.look.x * 0.0052 * se
-		cp = clampf(cp - pad.look.y * 0.0040 * se, -1.0, 0.55)
+		cp = clampf(cp - pad.look.y * 0.0040 * float(S["set"].get("sensy", se)), -1.0, 0.55)
 		pad.look = Vector2.ZERO
 		idle_look = 0.0
 	_keys_pc()
@@ -1968,6 +2019,8 @@ func _process(dt: float) -> void:
 	_pf("audio")
 	if stage != null:
 		_stage_cam(dt)
+	elif tale.cam_on:
+		tale.camera(dt)
 	else:
 		_camera(dt)
 	_spots(dt)
@@ -1976,6 +2029,7 @@ func _process(dt: float) -> void:
 	_pf("life")
 	nav.step(dt)
 	jobs.step(dt)
+	tale.step(dt)
 	room.step(dt)
 	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص
@@ -2000,6 +2054,8 @@ func _drive(dt: float, ok: bool) -> void:
 		car.brake = 1.0 if car.v > 1.0 else 0.0
 		if car.linear_velocity.length() < 0.25:
 			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
+	if tale.busy():
+		want_out = 0.0
 	if want_out > 0.0:
 		want_out -= dt
 		car.gas = 0.0
@@ -2010,7 +2066,7 @@ func _drive(dt: float, ok: bool) -> void:
 			leave()
 			return
 	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
-	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
+	car.steer_in = bot.get("steer", pad.steer if pad.steer_k != "btn" else (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
 	if not q.is_empty():
@@ -2161,6 +2217,8 @@ var seat_n: Array = []
 var cool_n: int = -1
 var near_t: float = 0.0
 var held_k: String = ""
+var near_i: String = ""
+var last_dance: String = "dn_hip"
 
 
 func _near(dt: float) -> void:
@@ -2178,6 +2236,12 @@ func _near(dt: float) -> void:
 	var l: Array = []
 	seat_n = []
 	cool_n = -1
+	near_i = ""
+	if not net.inv.is_empty():
+		if net.clock > float(net.inv["till"]) or not net.others.has(net.inv["i"]):
+			net.inv = {}
+		else:
+			l.append(["yes", "check", "وافق"])
 	if mode == "walk" and me.mode == "walk" and not swim_on and not lad_on and not me.fly and me.act_on == "":
 		var p: Vector3 = me.global_position
 		var bd: float = 1.35
@@ -2194,8 +2258,12 @@ func _near(dt: float) -> void:
 				cool_n = i
 				l.append(["drink", "water", "اشرب ماي"])
 				break
-		if not life.near_man().is_empty():
+		near_i = net.near_any(p, 2.6)
+		if near_i != "" or not life.near_man().is_empty():
 			l.append(["shake", "shake", "سلّم"])
+			l.append(["party", "party", "ارقص وياه" if near_i != "" and str(net.others[near_i]["man"].act_on).begins_with("dn_") else "ارقصوا سوا"])
+		if near_i != "":
+			l.append(["user", "user", str(net.others[near_i]["n"]).substr(0, 12)])
 	if str(l) != str(pad.near):
 		pad.near = l
 		pad.queue_redraw()
@@ -2294,7 +2362,14 @@ var hit_last: float = -9.0
 
 
 func _hit() -> void:
-	if mode != "walk" or swim_on or lad_on or t - hit_last < 0.9 or spot_in >= 0:
+	if mode != "walk" or swim_on or lad_on or t - hit_last < 0.9 or spot_in >= 0 or tale.busy():
+		return
+	if held_k != "":
+		if me.toss():
+			hit_last = t + 0.1
+			me.yaw = cy
+			me.rotation.y = cy
+			snd.hit("whoosh", 0.8)
 		return
 	if me.punch():
 		hit_last = t
@@ -2323,7 +2398,7 @@ func _punch_land() -> void:
 
 # واحد ضربني: ينقص شوية وما يخليه يموت
 func got_hit(k: float, f: Vector3) -> void:
-	if mode in ["enter", "leave", "faint"] or ui.busy() or spot_in >= 0:
+	if mode in ["enter", "leave", "faint"] or ui.busy() or spot_in >= 0 or tale.busy():
 		return
 	if mode == "walk" and me.mode == "walk":
 		me.ouch(f, 1.0)

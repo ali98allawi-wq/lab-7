@@ -34,6 +34,8 @@ var clock: float = 0.0
 var eye_t: float = -9.0
 var last_ms: int = 0
 var eye_n: int = 0
+# دعوة وصلتني: {i, a, till}
+var inv: Dictionary = {}
 
 
 func _ready() -> void:
@@ -194,7 +196,9 @@ func _send(dt: float) -> void:
 func _who() -> void:
 	var c: Dictionary = game.card()
 	var w: Dictionary = game.S["wear"]
-	cast("w", {"n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
+	if str(game.S["pid"]) == "":
+		game.S["pid"] = Crypto.new().generate_random_bytes(6).hex_encode()
+	cast("w", {"pid": game.S["pid"], "u": 1 if game.acc.on() else 0, "n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
 
 
 # أي غرفة أباوع عليها: رقم الفندق والغرفة. صفر = ولا وحدة
@@ -263,7 +267,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 	if not others.has(i):
 		if others.size() >= MAX:
 			return
-		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0, "ask": clock - 2.0}
+		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0, "pid": "", "u": false, "no": false, "ask": clock - 2.0}
 		# لاعب جديد: نعرّفه بنفسنا
 		full_t = minf(full_t, randf_range(0.1, 0.6))
 	var o: Dictionary = others[i]
@@ -274,6 +278,13 @@ func _hear(ev: String, d: Dictionary) -> void:
 			o["l"] = int(num(d.get("l", 1), 1.0, 999.0))
 			o["w"] = fix_wear(d.get("w"))
 			o["c"] = fix_car(d.get("c"))
+			o["u"] = int(num(d.get("u", 0), 0.0, 1.0)) == 1
+			var pid: String = str(d.get("pid", ""))
+			if pid.length() == 12 and pid.is_valid_hex_number() and pid != o["pid"]:
+				o["pid"] = pid
+				if game.ui.pals.has("blocks", pid):
+					o["no"] = true
+					to(i, "b", {"on": 1})
 		"p":
 			if o["w"].is_empty() and clock - float(o["ask"]) > 3.0:
 				o["ask"] = clock
@@ -298,9 +309,28 @@ func _hear(ev: String, d: Dictionary) -> void:
 			if game.ui.kind == "hotel" and clock - eye_t > 1.0:
 				eye_t = clock
 				game.ui.pg.hotel()
+		"b":
+			# حظرني أو شال الحظر: ما نشوف بعض
+			if str(d.get("to", "")) == id:
+				o["no"] = int(num(d.get("on", 1), 0.0, 1.0)) == 1 or game.ui.pals.has("blocks", o["pid"])
+		"f":
+			if str(d.get("to", "")) == id and not o["no"]:
+				game.ui.pals.hear(i, str(d.get("st", "")))
+		"d":
+			if str(d.get("to", "")) == id and not o["no"]:
+				_asked(i, str(d.get("a", "")), str(d.get("st", "")))
+		"t":
+			if o["no"] or clock - float(o.get("tt", -9.0)) < 0.7 or not (d.get("p") is Array and d.get("v") is Array) or d["p"].size() != 3 or d["v"].size() != 3:
+				return
+			o["tt"] = clock
+			var tp := Vector3(num(d["p"][0], -1500, 1500), num(d["p"][1], -60, 400), num(d["p"][2], -1500, 1500))
+			if tp.distance_to(o["at"]) < 6.0 and tp.distance_to(game.here()) < 90.0:
+				if o["man"] != null:
+					o["man"].toss()
+				game.stones.spawn(tp, Vector3(num(d["v"][0], -30, 30), num(d["v"][1], -30, 30), num(d["v"][2], -30, 30)), false)
 		"h":
 			# ضربة: بس إذا الضارب قريب مني فعلاً، ومرة بالثانية
-			if str(d.get("to", "")) == id and clock - float(o.get("hit", -9.0)) > 0.75 and d.get("f") is Array and d["f"].size() == 2:
+			if str(d.get("to", "")) == id and not o["no"] and clock - float(o.get("hit", -9.0)) > 0.75 and d.get("f") is Array and d["f"].size() == 2:
 				var fr := Vector3(num(d["f"][0], -1, 1), 0, num(d["f"][1], -1, 1))
 				var far: float = o["at"].distance_to(game.here())
 				if far < (3.2 if num(d.get("k"), 0, 9) < 4.0 else 45.0):
@@ -310,7 +340,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 			# أحد ما يعرف شكلنا بعد
 			full_t = minf(full_t, 0.3)
 		"m":
-			if clock - float(o["msg"]) < 0.8:
+			if o["no"] or game.ui.pals.has("mutes", o["pid"]) or clock - float(o["msg"]) < 0.8:
 				return
 			o["msg"] = clock
 			var x: String = clean(str(d.get("t", "")), 90)
@@ -427,7 +457,7 @@ func _move(dt: float) -> void:
 			k = 1.0
 		var m: int = b["m"] if k > 0.5 else a["m"]
 		var p: Vector3 = a["p"].lerp(b["p"], k)
-		var far: bool = p.distance_to(game.here()) > 230.0 or m == 3
+		var far: bool = p.distance_to(game.here()) > 230.0 or m == 3 or bool(o["no"])
 		var was: Vector3 = o["at"]
 		o["at"] = p
 		if far:
@@ -480,7 +510,7 @@ func _move(dt: float) -> void:
 				h.gait = 2 if v > 4.6 else (1 if v > 2.3 else 0)
 				h.state("walk" if v > 0.12 else "stop")
 		var g: Label3D = o["tag"]
-		g.visible = true
+		g.visible = bool(game.S["set"].get("tags", true)) or o["say"] > 0.0
 		g.global_position = p + Vector3(0, top, 0)
 		o["say"] = maxf(0.0, float(o["say"]) - dt)
 		var x: String = o["n"] if o["n"] != "" else "لاعب"
@@ -532,7 +562,7 @@ func physics(_dt: float) -> void:
 func spots() -> Array:
 	var l: Array = []
 	for o in others.values():
-		if not o["q"].is_empty():
+		if not o["q"].is_empty() and not o["no"]:
 			l.append(o["at"])
 	return l
 
@@ -550,7 +580,7 @@ func near_front(p: Vector3, f: Vector3, r: float) -> String:
 	var b: String = ""
 	for i in others:
 		var o: Dictionary = others[i]
-		if o["man"] == null or not is_instance_valid(o["man"]):
+		if o["man"] == null or not is_instance_valid(o["man"]) or o["no"]:
 			continue
 		var d: Vector3 = (o["man"].global_position - p) * Vector3(1, 0, 1)
 		if d.length() < r and d.normalized().dot(f) > 0.45:
@@ -575,3 +605,87 @@ func _bench_for(h: Man, p: Vector3) -> void:
 			h.bench_h = float(q[1])
 			h.bench_on = true
 			return
+
+
+func to(i: String, ev: String, d: Dictionary) -> void:
+	d["to"] = i
+	cast(ev, d)
+
+
+# أقرب لاعب يمي بأي اتجاه
+func near_any(p: Vector3, r: float) -> String:
+	var b: String = ""
+	for i in others:
+		var o: Dictionary = others[i]
+		if o["man"] == null or not is_instance_valid(o["man"]) or not o["man"].visible or o["no"] or o["w"].is_empty():
+			continue
+		var d: float = o["man"].global_position.distance_to(p)
+		if d < r:
+			r = d
+			b = i
+	return b
+
+
+# دعوة سلام أو رقص: طلب، وبعدها جواب
+func invite(i: String, a: String) -> void:
+	var o: Dictionary = others[i]
+	# هو يرقص هسه: ندخل وياه مباشرة
+	if a != "shake" and str(o["man"].act_on).begins_with("dn_"):
+		_face(o["man"].global_position)
+		game.me.act(o["man"].act_on)
+		game.me.ap.seek(o["man"].ap.current_animation_position, true)
+		return
+	o["inv"] = clock
+	to(i, "d", {"a": a, "st": "ask"})
+	game.ui.toast("دزيت لـ %s: %s" % [o["n"], "سلام" if a == "shake" else "ارقصوا سوا"])
+
+
+func _asked(i: String, a: String, st: String) -> void:
+	var o: Dictionary = others[i]
+	if not (a == "shake" or Data.ACTS.any(func(z: Array) -> bool: return z[0] == a)):
+		return
+	if st == "ask":
+		if clock - float(o.get("ia", -9.0)) < 3.0:
+			return
+		o["ia"] = clock
+		inv = {"i": i, "a": a, "till": clock + 10.0}
+		game.ui.toast("%s يريد %s. اضغط «وافق»" % [o["n"], "يسلم عليك" if a == "shake" else "ترقصون سوا"])
+	elif st == "yes" and clock - float(o.get("inv", -99.0)) < 14.0:
+		o["inv"] = -99.0
+		_together(i, a, true)
+
+
+# وافق على الدعوة
+func yes() -> void:
+	if inv.is_empty() or not others.has(inv["i"]):
+		inv = {}
+		return
+	var i: String = inv["i"]
+	var a: String = inv["a"]
+	inv = {}
+	if a == "friend":
+		game.ui.pals.yes(i)
+		return
+	to(i, "d", {"a": a, "st": "yes"})
+	_together(i, a, false)
+
+
+func _face(p: Vector3) -> void:
+	var d: Vector3 = p - game.me.global_position
+	if Vector2(d.x, d.z).length() > 0.05:
+		game.me.yaw = atan2(d.x, d.z)
+		game.me.rotation.y = game.me.yaw
+
+
+# go: الي دز الدعوة هو الي يقرب
+func _together(i: String, a: String, go: bool) -> void:
+	var m: Man = others[i]["man"]
+	if m == null or game.mode != "walk" or game.me.mode != "walk" or game.swim_on or m.global_position.distance_to(game.me.global_position) > 5.0:
+		return
+	if go:
+		var d: Vector3 = (game.me.global_position - m.global_position) * Vector3(1, 0, 1)
+		d = d.normalized() if d.length() > 0.1 else m.global_basis.z
+		var p: Vector3 = m.global_position + d * (1.12 if a == "shake" else 1.55)
+		game.me.global_position = Vector3(p.x, game.me.global_position.y, p.z)
+	_face(m.global_position)
+	game.me.act(("shake1" if go else "shake2") if a == "shake" else a)

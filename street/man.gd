@@ -1181,6 +1181,7 @@ func _climb_pose() -> void:
 		return
 	_ground_pose(dt)
 	_punch_pose(dt)
+	_toss_pose(dt)
 	_ouch_pose(dt)
 	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
@@ -1372,6 +1373,43 @@ func punch() -> bool:
 	if act_on != "":
 		act_stop()
 	return true
+
+
+# رمي: يسحب إيده ورا راسه ويرمي لگدام
+var toss_t: float = -1.0
+var grip_on: bool = false
+signal tossed
+
+
+func toss() -> bool:
+	if toss_t >= 0.0 or hit_t >= 0.0 or mode != "walk" or fly:
+		return false
+	toss_t = 0.0
+	if act_on != "":
+		act_stop()
+	return true
+
+
+func _toss_pose(dt: float) -> void:
+	if grip_on:
+		_grip(ARM_R, 0.9, 1.0, 0.7)
+	if toss_t < 0.0:
+		return
+	var was: float = toss_t
+	toss_t += dt / 0.72
+	if was < 0.50 and toss_t >= 0.50:
+		tossed.emit()
+	if toss_t >= 1.0:
+		toss_t = -1.0
+		return
+	var w: float = smoothstep(0.0, 0.18, toss_t) * (1.0 - smoothstep(0.78, 1.0, toss_t))
+	var out: float = smoothstep(0.34, 0.52, toss_t)
+	var end: float = smoothstep(0.52, 0.80, toss_t)
+	_twist(SPINE, Quaternion(Vector3.UP, 0.50 * w * (1.0 - out) * -1.0 + 0.45 * out * w) * Quaternion(Vector3.RIGHT, -0.16 * w * (1.0 - out) + 0.26 * out * w), 1.0)
+	var a: Vector3 = Vector3(-0.34, 1.72, -0.24).lerp(Vector3(-0.20, 1.86, 0.46), out).lerp(Vector3(0.06, 1.05, 0.46), end)
+	_ik(ARM_R, a, a + Vector3(-0.7, -0.35, -0.55).lerp(Vector3(-0.6, -0.7, -0.3), end), w, false)
+	var b: Vector3 = Vector3(0.24, 1.36, 0.46).lerp(Vector3(0.28, 1.05, 0.05), out)
+	_ik(ARM_L, b, b + Vector3(0.6, -0.8, -0.2), w * 0.8, false)
 
 
 func _punch_pose(dt: float) -> void:

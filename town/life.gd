@@ -670,6 +670,30 @@ func near_man() -> Dictionary:
 	return {}
 
 
+# يرقص وياك
+func party(clip: String) -> void:
+	var q: Dictionary = near_man()
+	var a: Man = game.me
+	if q.is_empty() or a.mode != "walk":
+		return
+	var b: Man = q["n"]
+	var d: Vector3 = (b.global_position - a.global_position) * Vector3(1, 0, 1)
+	var f: Vector3 = d.normalized() if d.length() > 0.1 else a.fwd()
+	b.global_position = a.global_position + f * 1.55
+	a.yaw = atan2(f.x, f.z)
+	b.yaw = a.yaw + PI
+	a.rotation.y = a.yaw
+	b.rotation.y = b.yaw
+	q["on"] = "stand"
+	q["t"] = 16.0
+	b.vel = 0.0
+	a.act(clip)
+	b.act(clip)
+	get_tree().create_timer(15.0).timeout.connect(func() -> void:
+		if is_instance_valid(b) and b.act_on != "":
+			b.act_stop())
+
+
 # يسلم عليه: الاثنين يمدون إيديهم سوا
 func shake() -> bool:
 	var q: Dictionary = near_man()

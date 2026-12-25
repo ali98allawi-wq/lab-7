@@ -80,7 +80,13 @@ def item(id,slot,gs,key=None,size=1024,keep=None,imgf=None):
     T={}
     for k in F:
         if head and k[1]!='0':continue
-        V=skin(F[k],it.j,it.we,Mb[k])*KS[k[0]];V[:,1]-=OFF[k];T[k]=V[src]
+        V=skin(F[k],it.j,it.we,Mb[k])*KS[k[0]];V[:,1]-=OFF[k]
+        if id=='toigo_basic_tucked_t-shirt':
+            lo_=V[np.unique(src)][:,1].min();t=np.clip((lo_+.13-V[:,1])/.13,0,1);V[:,1]-=.105*t;SB=TP[k][np.unique(SRC)];zc_=float(SB[np.abs(SB[:,1]-lo_)<.02][:,2].mean());ang=np.arctan2(V[:,0],V[:,2]-zc_);sa=np.arctan2(SB[:,0],SB[:,2]-zc_);sr=np.hypot(SB[:,0],SB[:,2]-zc_);arm_=np.abs(SB[:,0])<.26
+            for vi_ in np.nonzero(t>0)[0]:
+                q=arm_&(np.abs(SB[:,1]-V[vi_,1])<.02)&(np.abs((sa-ang[vi_]+np.pi)%(2*np.pi)-np.pi)<.16)
+                if q.any():rr_=np.hypot(V[vi_,0],V[vi_,2]-zc_);k_=max(1.,(sr[q].max()+.010)/max(rr_,.01));V[vi_,0]*=k_;V[vi_,2]=zc_+(V[vi_,2]-zc_)*k_
+        T[k]=V[src]
     c=comps(I,src) if slot=='suit' else np.zeros(len(I),int);y0=T[list(T)[0]];hip=Jb[list(T)[0]+'g'][0,1]
     grp={}
     for z in np.unique(c):
@@ -156,6 +162,19 @@ if __name__=='__main__':
         for k,(i,x) in deltas(lambda d:d[D_[g]]).items():
             if k[0]==g:dd[k]=(i,x)
     res.update(uv=np.stack(np.meshgrid(np.linspace(0,1,37),rw),-1).reshape(-1,2),I=I,n=n_,d=dd,bi=np.tile([5,0,0,0],(481,1)),bw=np.tile([1.,0,0,0],(481,1)),key='mask');lodreq('mask',res['pos']['m0'],I,res['uv'],[400,120]);parts.append(res)
+    # ملابس عراقية
+    import robe
+    M=robe.Maker(TP,{k:Jb[k+'g'] for k in ALL},SRC,BI_,bi,bw,HW,FACE,deltas,ALL,nrm);M.GN=GN;ev=np.unique(Item('low-poly').ref);M.eye={g:float(TP[g+'0'][ev][:,1].mean()) for g in 'mf'}
+    def add(key,slot,g,r,tx,hd=False,cut=(.35,.10)):
+        v,F,U,i,w,W,cov=r;ti=TI.get(tx);lum=float((lin(np.asarray(ti).astype(float))@[.2126,.7152,.0722]).mean()) if ti is not None else 1.
+        p=M.part(key,slot,g,v,F,U,i,w,W,cov,lum,tx,hd);nt=len(F);lodreq(key,v,F,U,[int(nt*cut[0]),int(nt*cut[1])]);parts.append(p);print(key,nt,round(lum,3),flush=True)
+    TI={'dish':robe.t_robe('dish'),'abaya':robe.t_robe('abaya'),'shem_r':robe.t_shem((168,30,34)),'shem_b':robe.t_shem((26,26,28)),'plain':robe.t_plain()}
+    for k,i in TI.items():tex(i,k,82)
+    add('dish','top','m',M.robe('m','dish',5200,flare=26.),'dish');add('abaya','top','f',M.robe('f','abaya',5600,tor=.020,cuff=.052,flare=16.,hem=.030,fold=.014,wrist=.004),'abaya')
+    add('hijab','hat','f',M.head('f','hijab',3200),'plain',True)
+    r=M.head('m','shemagh',3600)
+    for k in('shem_r','shem_b'):add(k,'hat','m',r,k,True)
+    add('ghutra','hat','m',r,'plain',True);add('egal','egal','m',M.egal(),'',True,(.5,.25))
     json.dump(LODQ,open('/tmp/lod/in.json','w'));r=json.loads(subprocess.check_output(['node','lod.mjs']))
     # عيون: ألوان
     for e in('brown','brownlight','green','blue','grey'):
@@ -183,6 +202,7 @@ if __name__=='__main__':
         e['v']={k:put(fl(x,4)) for k,x in p['pos'].items()}
         I0=p['I'][:,::-1].ravel().astype('<i4');e['i']=[put(I0.tobytes())]+[put(lodi(key,n).reshape(-1,3)[:,::-1].ravel().astype('<i4').tobytes()) for n in(1,2)]
         if p.get('hide') is not None:e['h']=put(p['hide'].astype(np.uint8).tobytes())
+        if key in('hijab','shem_r','shem_b','ghutra'):e['hh']=1
         if p.get('d'):
             e['d']={}
             for k,(i,x) in p['d'].items():e['d'][k]=[len(i)]+put(i.astype('<i4').tobytes()+fl(x,4))

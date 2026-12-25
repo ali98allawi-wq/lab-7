@@ -202,14 +202,20 @@ func go() -> void:
 	print("REPORT ", await g.acc._req("/rest/v1/rpc/city_report", {"code": "ci", "dev": "ci", "d": g.rec.pack(true)}))
 	print("LOAD ms ", Time.get_ticks_msec() - t0)
 	g.S["money"] = 400000
-	await wait(1.0)
+	g.S["cars"] = [{"k": "sedan", "c": "c9ced2", "p": 1.0, "d": 0.9, "e": 1.0, "b": 1.0, "f": 0.8, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}]
+	g.S["tale"] = -1
+	g.S["free"] = false
+	g.S["made"] = true
+	g.S["name"] = "علي"
+	g.ui.title()
+	await wait(1.6)
 	await shot("01_title")
 	press("set")
 	await wait(0.2)
 	await shot("02_settings")
 	say("tabs", press("ctl"))
 	await shot("02_settings_ctl")
-	press("about")
+	press("more")
 	await shot("02_settings_about")
 	g.ui.account("")
 	await wait(0.2)
@@ -217,10 +223,11 @@ func go() -> void:
 	g.bot = {"stick": Vector2.ZERO}
 	say("guest", press("guest"))
 	await wait(1.6)
-	if g.ui.kind == "cities":
-		await shot("03_cities")
-		press("city0")
-		await wait(1.6)
+	say("lobby", g.ui.kind == "lobby", g.ui.kind)
+	await wait(1.0)
+	await shot("03_lobby")
+	press("go")
+	await wait(1.8)
 	say("play", g.mode == "walk", g.mode)
 	await shot("04_welcome")
 	g.ui.close()
@@ -1168,6 +1175,16 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"gate":
+			await p_gate()
+		"tale":
+			await p_tale()
+		"pals":
+			await p_pals()
+		"toss":
+			await p_toss()
+		"iraq":
+			await p_iraq()
 		"bike":
 			await p_bike()
 		"dent":
@@ -1477,8 +1494,7 @@ func p_ui() -> void:
 	await shot("89_acc")
 	say("other provider asks", press("google") and g.ui.kind == "ask")
 	await shot("89_acc2")
-	g.ui.account("")
-	press("wipe")
+	g.ui.wipe_ask()
 	await wait(0.2)
 	await shot("89_wipe")
 	g.acc.st = "guest"
@@ -1487,6 +1503,329 @@ func p_ui() -> void:
 	await wait(0.3)
 	await shot("89_city")
 	g.ui.close()
+
+
+func p_gate() -> void:
+	var c: Array = g.S["cars"]
+	g.mode = "menu"
+	g.S["cars"] = c.slice(0, 1) + [{"k": "race", "c": "1f5e3a", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.5, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}]
+	g.acc.st = "in"
+	g.acc.tok = {"prov": "discord", "name": "ali_2001", "uid": "x", "access": "", "refresh": "", "till": 0.0}
+	g.Account.just = "Discord"
+	g.ui.title()
+	await wait(1.2)
+	await shot("90_in")
+	press("acc")
+	await wait(0.2)
+	await shot("90_pop")
+	say("swap", press("swap"))
+	await wait(0.2)
+	await shot("90_bye")
+	press("no")
+	g.acc.st = "guest"
+	g.acc.tok = {}
+	g.ui.title()
+	g.ui.gate.providers("")
+	await wait(0.3)
+	await shot("90_prov")
+	g.ui.gate.wait_("جاري تسجيل الدخول...")
+	await wait(0.3)
+	await shot("90_wait")
+	g.S["cur"] = 1
+	g.ui.gate.lobby()
+	await wait(1.6)
+	await shot("90_lobby")
+	press("l_task")
+	await wait(0.2)
+	say("lobby tasks", g.ui.kind == "tasks")
+	press("close")
+	say("back to lobby", g.ui.kind == "lobby", g.ui.kind)
+	press("l_news")
+	await wait(0.2)
+	await shot("90_news")
+	for t in ["screen", "ctl", "snd", "me", "more"]:
+		g.ui.settings(t)
+		await wait(0.2)
+		await shot("91_" + t)
+	g.ui.settings("ctl")
+	press("s_bar")
+	await wait(0.2)
+	say("steer bar", str(g.S["set"]["steer"]) == "bar" and g.pad.steer_k == "bar")
+	g.S["cur"] = 0
+	g.ui.play()
+	await wait(1.6)
+	say("enter from lobby", g.mode == "walk", g.mode)
+	if g.mode == "walk":
+		var b: Node3D = g.fleet[0]
+		g.car = b
+		g._drive_on()
+		await wait(0.4)
+		await shot("92_bar")
+		g.S["set"]["steer"] = "stick"
+		g.apply_settings()
+		await wait(0.2)
+		await shot("92_stick")
+		g.S["set"]["steer"] = "btn"
+		g.apply_settings()
+		g.leave()
+		await wait(2.5)
+
+
+func p_tale() -> void:
+	g.ui.close()
+	g.S["cars"] = []
+	for c in g.fleet.duplicate():
+		g.fleet.erase(c)
+		c.queue_free()
+	g.S["tale"] = 0
+	g.S["free"] = true
+	g.S["money"] = 10
+	g.S["jobs"] = 0
+	g.put_me(g.home(), 0.0)
+	g.tale.begin()
+	await wait(0.8)
+	await shot("93_face")
+	say("face first", press("put"))
+	await wait(0.4)
+	var e: Node = g.ui.win.find_child("nick", true, false)
+	say("asks name", e != null)
+	if e != null:
+		e.text = "علاوي"
+	await shot("93_name")
+	press("ok")
+	await wait(1.4)
+	say("cut starts", g.tale.on == "cut", g.tale.on)
+	for i in 8:
+		g.tale._line(i)
+		for z in 12:
+			await wait(0.12)
+		await shot("93_cut%d" % i)
+	press("skip")
+	await wait(1.6)
+	say("lesson", g.tale.on == "lesson" and g.mode == "drive", [g.tale.on, g.mode])
+	await shot("94_gas")
+	g.bot = {"gas": 1.0}
+	for i in 40:
+		await wait(0.1)
+		if g.tale.ls > 0:
+			break
+	say("gas ok", g.tale.ls == 1, g.tale.ls)
+	g.bot = {"gas": 0.2, "teach": "right"}
+	await wait(1.0)
+	g.bot = {"gas": 0.2, "teach": "left"}
+	await wait(1.0)
+	say("turns ok", g.tale.ls == 3, g.tale.ls)
+	await shot("94_hand")
+	g.bot = {"hand": true}
+	await wait(2.2)
+	say("hand ok", g.tale.ls == 4, g.tale.ls)
+	g.bot = {"brake": 1.0}
+	await wait(2.0)
+	say("reverse ok", g.tale.ls == 5, g.tale.ls)
+	g.bot = {}
+	await shot("94_horn")
+	g._tap("horn")
+	await wait(0.6)
+	say("lesson done", int(g.S["tale"]) == 2 and int(g.S["money"]) == 20, [g.S["tale"], g.S["money"]])
+	await shot("94_done")
+	await wait(6.5)
+	say("tour starts", g.tale.on == "" and not g.nav.goal.is_empty(), [g.tale.on, g.nav.goal])
+	await shot("95_tour")
+	g.leave()
+	await wait(3.0)
+	var s: Dictionary = g.nearest_spot("clothes", g.here())
+	g.put_me(Vector3(s["p"][0], 0.2, s["p"][1]), 0.0)
+	await wait(1.0)
+	g.ui.pg.choose("j2")
+	press("add")
+	g.ui.pg.choose("iq1") if false else null
+	await wait(0.4)
+	await shot("95_free")
+	say("free outfit", g.ui.pg._sum()[0] == 380 or g.ui.pg._sum()[0] == 0, g.ui.pg._sum())
+	g.ui.pg.cart = []
+	g.ui.pg.choose("t2")
+	press("add")
+	say("first is gift", g.ui.pg._sum()[0] == 0, g.ui.pg._sum())
+	press("cart")
+	press("buy")
+	await wait(0.4)
+	say("gift taken", not g.S["free"] and "t2" in g.S["have"], g.S["have"])
+	g.ui.close()
+	await wait(0.4)
+	say("next stop", int(g.S["tale"]) == 3, g.S["tale"])
+	await shot("95_next")
+	# يشتري سيارته: يرجّع سيارة أبو الليل
+	g.S["tale"] = -1
+	g.S["cars"].append({"k": "suv", "c": "9aa1a8", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}})
+	await wait(0.4)
+	say("asks back", g.tale.note_k == "back")
+	g.call_car(0)
+	await wait(0.5)
+	g.car = g.fleet[0]
+	g._drive_on()
+	await wait(0.4)
+	var c: Array = g.nav.curb(g.home())
+	g.car.global_position = c[0] + Vector3(0, 0.3, 0)
+	g.car.linear_velocity = Vector3.ZERO
+	await wait(2.4)
+	await shot("96_back")
+	say("gave back", g.tale.lent().is_empty() and g.mode == "walk", [g.S["cars"].size(), g.mode])
+	await wait(7.0)
+	say("story closed", g.tale.on == "", g.tale.on)
+
+
+func _pal(id: String, nm: String, at: Vector3, yw: float, act: String) -> void:
+	var N: Node = g.net
+	N._hear("w", {"i": id, "pid": "aabbccddeeff", "u": 1, "n": nm, "l": 4, "w": {"g": "m", "b": "m0", "top": "iq1", "hat": "ish1", "shoes": "h7", "beard": "full"}, "c": {}})
+	N._hear("p", {"i": id, "s": [0, at.x, at.y, at.z, yw, 0.0, 0, 0, 0, 1, 0.0, act], "t": N.clock})
+
+
+func _pal_run(id: String, at: Vector3, yw: float, act: String, sec: float) -> void:
+	for i in int(sec / 0.1):
+		_pal(id, "سيف", at, yw, act)
+		g.net._move(0.1)
+		await wait(0.1)
+
+
+func p_pals() -> void:
+	g.ui.close()
+	var N: Node = g.net
+	var id := "abcdef0123"
+	g.acc.st = "in"
+	g.acc.tok = {"prov": "google", "name": "Ali", "uid": "x"}
+	g.put_me(g.home(), 0.6)
+	g.cy = 0.6
+	await wait(0.4)
+	var f := Vector3(sin(0.6), 0, cos(0.6))
+	var at: Vector3 = g.me.global_position + f * 1.9
+	await _pal_run(id, at, 0.6 + PI, "", 1.0)
+	say("near buttons", g.pad.near.any(func(q: Array) -> bool: return q[0] == "user") and g.pad.near.any(func(q: Array) -> bool: return q[0] == "party"), g.pad.near)
+	await shot("97_near")
+	g._tap("n_user")
+	await wait(0.2)
+	await shot("97_card")
+	press("add")
+	N._hear("f", {"i": id, "to": N.id, "st": "yes"})
+	say("friend added", g.S["friends"].size() == 1, g.S["friends"])
+	N._hear("d", {"i": id, "to": N.id, "a": "dn_hip", "st": "ask"})
+	await _pal_run(id, at, 0.6 + PI, "", 0.4)
+	say("invite button", g.pad.near.any(func(q: Array) -> bool: return q[0] == "yes"), g.pad.near)
+	await shot("97_ask")
+	g._tap("n_yes")
+	await _pal_run(id, at, 0.6 + PI, "dn_hip", 1.6)
+	say("dance together", g.me.act_on == "dn_hip", g.me.act_on)
+	await shot("97_dance")
+	g.me.act_stop()
+	g.ui.pals.open("now")
+	await wait(0.2)
+	await shot("97_list")
+	g.ui.close()
+	g.ui.pals.block(id)
+	await _pal_run(id, at, 0.6 + PI, "", 0.4)
+	say("blocked hidden", not N.others[id]["man"].visible)
+	N._gone(id)
+	g.S["blocks"] = []
+	g.acc.st = "guest"
+	g.acc.tok = {}
+
+
+func p_toss() -> void:
+	g.ui.close()
+	var c: Array = g.free_curb(g.home())
+	g.put_me(c[0] + Vector3(0, 0.1, 0), c[1])
+	g.cy = c[1]
+	g.cp = -0.05
+	g._tap("pick")
+	await wait(0.2)
+	await shot("98_pick")
+	g._tap("h_stone")
+	await wait(0.8)
+	await shot("98_hold")
+	# شخص گدامه: الحجارة تصيبه
+	for q in g.life.folk.duplicate():
+		q["n"].global_position = g.me.global_position + g.me.fwd() * 9.0 + Vector3(0, 0, 0)
+		q["on"] = "stand"
+		q["t"] = 9.0
+		break
+	if g.life.folk.is_empty():
+		g.life._spawn_folk()
+	var q: Dictionary = g.life.folk[0]
+	q["n"].global_position = g.me.global_position + g.me.fwd() * 9.0
+	q["hits"] = 0
+	q["on"] = "stand"
+	q["t"] = 9.0
+	var d: Vector3 = q["n"].global_position + Vector3(0, 1.1, 0) - g.cam.global_position
+	g.cy = atan2(d.x, d.z)
+	await wait(0.5)
+	d = q["n"].global_position + Vector3(0, 1.1, 0) - g.cam.global_position
+	g.cy = atan2(d.x, d.z)
+	g.cp = atan2(d.y, Vector2(d.x, d.z).length())
+	await wait(0.2)
+	g._tap("hit")
+	await wait(0.32)
+	await shot("98_throw")
+	await wait(0.10)
+	await shot("98_fly")
+	await wait(1.2)
+	say("stone hits", int(q["hits"]) >= 1, [q["hits"], g.stones.fly.size()])
+	say("stone lands", g.stones.fly.size() > 0 and g.stones.fly[-1]["n"].linear_velocity.length() < 6.0)
+	# على سيارة
+	var b: Node3D = g.spawn_car(g.S["cars"][0], c[0] + Vector3(sin(c[1]), 0.02, cos(c[1])) * 12.0, c[1])
+	await wait(0.6)
+	d = b.global_position + Vector3(0, 0.8, 0) - g.cam.global_position
+	g.cy = atan2(d.x, d.z)
+	g.cp = atan2(d.y, Vector2(d.x, d.z).length())
+	await wait(0.6)
+	g._tap("hit")
+	await wait(1.6)
+	say("stone scratches car", b.dents.size() > 0, b.dents)
+	g._tap("h_")
+
+
+func p_iraq() -> void:
+	g.ui.close()
+	var F: GDScript = load("res://folk.gd")
+	var l: Array = []
+	var c: Array = g.free_curb(g.home())
+	var f := Vector3(sin(c[1]), 0, cos(c[1]))
+	var r := Vector3(cos(c[1]), 0, -sin(c[1]))
+	var W: Array = [{"b": "m0", "skin": "m1", "hair": "short02", "hc": "17120f", "beard": "full", "top": "dish", "topc": "f2f2ee", "hat": "shem_r", "shoes": "shoes04"}, {"b": "m3", "skin": "m2", "hair": "", "hc": "17120f", "beard": "full", "top": "dish", "topc": "8d8f92", "hat": "shem_b", "shoes": "shoes04"}, {"b": "f0", "skin": "f1", "hair": "long01", "hc": "17120f", "top": "abaya", "hat": "hijab", "hatc": "17181b", "shoes": "shoes04"}, {"b": "f2", "skin": "f1", "hair": "long01", "hc": "17120f", "top": "abaya", "topc": "3a1420", "hat": "hijab", "hatc": "c9b79a", "shoes": "shoes04"}, {"b": "m1", "skin": "m1", "hair": "short01", "hc": "17120f", "beard": "stub", "top": "dish", "topc": "c9b48c", "hat": "ghutra", "hatc": "f4f4f2", "shoes": "shoes04"}]
+	for i in W.size():
+		var w: Dictionary = W[i]
+		w.merge({"brow": "eyebrow001" if w["b"][0] == "m" else "eyebrow008", "eye": "brown", "face": {}})
+		var k: Dictionary = g.look()
+		k["mh"] = w
+		k["g"] = w["b"][0]
+		var m: Node3D = g.Man.new()
+		m.lite = true
+		m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		g.add_child(m)
+		m.sync = false
+		m.setup(k, 0)
+		m.ready_up()
+		m.global_position = c[0] + r * (float(i) - 2.0) * 0.95 + f * 3.2
+		m.yaw = c[1] + PI
+		m.rotation.y = m.yaw
+		if i == 1 or i == 3:
+			m.vel = 1.4
+			m.state("walk")
+		else:
+			m.state("stop")
+		l.append(m)
+	g.me.visible = false
+	g.put_me(c[0], c[1])
+	g.cy = c[1]
+	await wait(0.6)
+	await shot("99_iraq")
+	for m in l:
+		m.fixed_lod = 1
+		m.yaw += 2.4
+		m.rotation.y = m.yaw
+	await wait(0.4)
+	await shot("99_iraq_b")
+	for m in l:
+		m.queue_free()
+	g.me.visible = true
 
 
 func parts() -> void:

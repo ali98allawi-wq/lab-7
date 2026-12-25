@@ -31,12 +31,22 @@ var bar: ProgressBar = null
 var spot: Dictionary = {}
 var spot_i: int = -1
 var pg: Pages
+const Gate = preload("res://gate.gd")
+const Pals = preload("res://pals.gd")
+var gate: Gate
+var pals: Pals
 
 
 func _ready() -> void:
 	pg = Pages.new()
 	pg.ui = self
 	pg.game = game
+	gate = Gate.new()
+	gate.ui = self
+	gate.game = game
+	pals = Pals.new()
+	pals.ui = self
+	pals.game = game
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layout_direction = Control.LAYOUT_DIRECTION_RTL
@@ -469,69 +479,7 @@ func loading(k: float) -> void:
 
 
 func title() -> void:
-	if win != null:
-		win.queue_free()
-	bar = null
-	kind = "title"
-	game.pad.visible = false
-	win = Control.new()
-	win.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	win.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	add_child(win)
-	move_child(win, 0)
-	var g := TextureRect.new()
-	var gr := GradientTexture2D.new()
-	gr.fill_from = Vector2(1, 0)
-	gr.fill_to = Vector2(0.25, 0)
-	var gd := Gradient.new()
-	gd.colors = PackedColorArray([Color(0.02, 0.03, 0.05, 0.86), Color(0.02, 0.03, 0.05, 0.0)])
-	gr.gradient = gd
-	g.texture = gr
-	g.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	g.stretch_mode = TextureRect.STRETCH_SCALE
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	win.add_child(g)
-	var v := VBoxContainer.new()
-	var hold := PanelContainer.new()
-	hold.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	hold.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	hold.anchor_left = 1.0
-	hold.anchor_right = 1.0
-	hold.anchor_bottom = 1.0
-	hold.offset_left = -470
-	hold.offset_right = -56
-	hold.offset_top = 70
-	hold.offset_bottom = -50
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 14)
-	v.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	win.add_child(hold)
-	hold.add_child(v)
-	lab(v, "مزاد السيارات", 62, GOLD)
-	lab(v, "المدينة الجديدة", 26, TXT)
-	var sp := Control.new()
-	sp.custom_minimum_size.y = 22
-	v.add_child(sp)
-	var b := btn(v, "ابدي اللعب" if not game.S["made"] else "كمّل اللعب", func() -> void:
-		if not game.acc.asked and not game.acc.on():
-			account("")
-		else:
-			cities(), GOLD, INK, "car", 74.0, 30)
-	b.name = "play"
-	var a: String = game.acc.title()
-	btn(v, a, func() -> void: account(""), Color(BOX2, 0.92), TXT, "user").name = "acc"
-	btn(v, "الإعدادات", func() -> void: settings("screen"), Color(BOX2, 0.92), TXT, "gear").name = "set"
-	var r := row(v, 12)
-	btn(r, "تحديث", func() -> void: game.live.press(), GREEN if game.live.has() else Color(BOX2, 0.92), TXT, "update", 52.0, 19).name = "update"
-	btn(r, "إرسال الأخطاء", func() -> void: game.rec.send(), Color(BOX2, 0.92), TXT, "bug", 52.0, 19).name = "bug"
-	lab(v, "نسخة " + game.live.name_v(), 16, SUB)
-	game.snd.level("menu", 0.5, 1.0)
-	# رجع من تسجيل الدخول
-	if game.Account.just != "":
-		var jn: String = game.Account.just
-		game.Account.just = ""
-		big("تم الدخول", "انت مسجّل بـ %s. تقدمك رجع" % jn)
-		game.snd.hit("level", 1.0)
+	gate.title()
 
 
 # ============ اختيار المدينة ============
@@ -539,7 +487,7 @@ const CITIES := [["المدينة الجديدة", "شوارع وبحر وجبل
 
 
 func cities() -> void:
-	var v := open("cities", "اختار المدينة", "map", 760.0, GOLD, title)
+	var v := open("cities", "اختار المدينة", "map", 760.0, GOLD, gate.lobby if gate.view == "lobby" else title)
 	var s := scroll(v, 12)
 	for i in CITIES.size():
 		var q: Array = CITIES[i]
@@ -575,7 +523,7 @@ func cities() -> void:
 			r.add_child(pic("back", 34, GOLD))
 		b.pressed.connect(func() -> void:
 			game.snd.hit("click", 1.0)
-			play())
+			gate.enter() if gate.view == "title" else play())
 	lab(v, "كل مدينة إلها سيرفر ولاعبين. الباقي يفتح من يكثرون اللاعبين", 17, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
@@ -585,11 +533,15 @@ func play() -> void:
 			win.queue_free()
 			win = null
 		kind = ""
+		gate.clear()
 		game.begin())
 
 
 # كاميرا البداية: تلف على المدينة بهدوء
 func menu_cam(dt: float) -> void:
+	if gate.root != null:
+		gate.step(dt)
+		return
 	menu_a += dt * 0.022
 	var c := Vector3(-20, 0, 60)
 	var e: Vector3 = c + Vector3(cos(menu_a + 1.1) * 330.0, 92.0, sin(menu_a + 1.1) * 330.0)
@@ -611,7 +563,7 @@ func menu() -> void:
 	var v := open("menu", "القائمة", "menu", 620.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
-	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["chat", "الدردشة", "chat", chat], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
+	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["pals", "الأصدقاء", "user", func() -> void: pals.open()], ["chat", "الدردشة", "chat", chat], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
 		_tile(g, q[1], q[2], q[3]).name = q[0]
 	var r := row(v, 12)
 	btn(r, "رجّعني للشارع", func() -> void:
@@ -721,7 +673,7 @@ func garage() -> void:
 		for c in game.fleet:
 			if c.has_meta("card") and c.get_meta("card") == q:
 				here = true
-		item(s, "car", d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else "استدعيها\n50 ألف", func() -> void:
+		item(s, "car", "سيارة أبو الليل" if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
 			if here:
 				for c in game.fleet:
 					if c.has_meta("card") and c.get_meta("card") == q:
@@ -748,6 +700,7 @@ func acts() -> void:
 				if not game.life.shake():
 					toast("قرّب من شخص حتى تسلم عليه")
 			else:
+				game.last_dance = q[0]
 				game.me.act(q[0])).name = q[0]
 
 
@@ -769,7 +722,7 @@ func gifts() -> int:
 
 
 func tasks() -> void:
-	var v := open("tasks", "مهمات اليوم", "task", 580.0)
+	var v := open("tasks", "مهمات اليوم", "task", 580.0, GOLD, gate.lobby if game.mode == "menu" else Callable())
 	var s := scroll(v)
 	for q in TASKS:
 		if q[1] <= 0:
@@ -912,6 +865,8 @@ func sell() -> void:
 	var s := scroll(v)
 	for i in game.S["cars"].size():
 		var q: Dictionary = game.S["cars"][i]
+		if q.get("lent", false):
+			continue
 		var p: int = Data.sell_price(q, Cars.DATA)
 		item(s, "car", Cars.DATA[q["k"]]["n"], "حالتها %d%%" % int(float(q["e"]) * 100.0), Data.cash(p), func() -> void:
 			ask("تبيعها؟", "%s بـ %s" % [Cars.DATA[q["k"]]["n"], Data.cash(p)], "اي، بيعها", func() -> void:
@@ -1282,6 +1237,7 @@ func mini_chat() -> void:
 		clist.remove_child(c)
 		c.queue_free()
 	var l: Array = game.net.log_l
+	cbox.visible = not bool(game.S["set"].get("hush", false))
 	for i in range(maxi(0, l.size() - 3), l.size()):
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", sb(Color(INK, 0.50), 9, Color.TRANSPARENT, 6))
@@ -1370,113 +1326,14 @@ func chat_fill() -> void:
 # ============ الإعدادات ============
 
 func settings(tab: String) -> void:
-	var back: Callable = title if game.mode == "menu" else menu
-	var v := open("settings", "الإعدادات", "gear", 700.0, GOLD, func() -> void:
-		game.save()
-		game.apply_settings()
-		back.call())
-	var S: Dictionary = game.S["set"]
-	var t := row(v, 8)
-	for q in [["screen", "الشاشة", "screen"], ["ctl", "التحكم", "pad"], ["snd", "الأصوات", "sound"], ["about", "معلومات", "info"]]:
-		btn(t, q[1], func() -> void: settings(q[0]), GOLD if tab == q[0] else BOX2, INK if tab == q[0] else TXT, q[2], 52.0, 18).name = q[0]
-	var s := scroll(v, 14)
-	match tab:
-		"screen":
-			_pick(s, "جودة الصورة", [["خفيفة", 0], ["متوسطة", 1], ["عالية", 2]], int(S["q"]), func(x: int) -> void:
-				S["q"] = x
-				game.apply_settings()
-				settings(tab))
-			_pick(s, "أعلى سرعة للصورة", [["30", 30], ["45", 45], ["60", 60], ["90", 90]], int(S["fps"]), func(x: int) -> void:
-				S["fps"] = x
-				game.apply_settings()
-				settings(tab))
-			_check(s, "ظل الشمس", bool(S["shadow"]), func(on: bool) -> void:
-				S["shadow"] = on
-				game.apply_settings()
-				settings(tab))
-			_check(s, "أرقام الأداء على الشاشة", bool(S["info"]), func(on: bool) -> void:
-				S["info"] = on
-				settings(tab))
-			lab(s, "إذا اللعبة تتقطع: خلي الجودة خفيفة أول، وبعدها الظل", 17, SUB)
-		"ctl":
-			_slide(s, "سرعة الكاميرا", float(S["sens"]), 0.4, 2.0, func(x: float) -> void: S["sens"] = x)
-			_slide(s, "حجم الأزرار", float(S["size"]), 0.8, 1.3, func(x: float) -> void:
-				S["size"] = x
-				game.pad.big = x)
-			_check(s, "العب ويه الناس أونلاين", bool(S.get("net", true)), func(on: bool) -> void:
-				S["net"] = on
-				settings(tab))
-		"snd":
-			for q in [["all", "الصوت كله"], ["fx", "المؤثرات"], ["eng", "السيارات"], ["people", "الناس والمدينة"], ["music", "الموسيقى والراديو"]]:
-				_slide(s, q[1], float(S["vol"].get(q[0], game.snd.vol[q[0]])), 0.0, 1.0, func(x: float) -> void:
-					S["vol"][q[0]] = x
-					game.snd.vol[q[0]] = x
-					game.snd.apply())
-		_:
-			lab(s, "مزاد السيارات، نسخة " + game.live.name_v(), 24)
-			lab(s, "هذي نسخة تجربة للمدينة الجديدة. تقدمها منفصل عن النسخة 4.0", 19, SUB).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lab(s, "أصحاب المجسمات", 22, GOLD)
-			var l := lab(s, FileAccess.get_file_as_string("res://data/credits.txt"), 16, SUB, HORIZONTAL_ALIGNMENT_RIGHT)
-			l.text_direction = Control.TEXT_DIRECTION_LTR
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-
-func _pick(p: Node, t: String, l: Array, now: int, cb: Callable) -> void:
-	var bx := PanelContainer.new()
-	bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 14))
-	p.add_child(bx)
-	var v := col(bx, 10)
-	lab(v, t, 21)
-	var r := row(v, 8)
-	for q in l:
-		var on: bool = q[1] == now
-		btn(r, q[0], func() -> void: cb.call(q[1]), GOLD if on else BOX2, INK if on else TXT, "", 48.0, 19)
-
-
-func _check(p: Node, t: String, on: bool, cb: Callable) -> void:
-	var bx := PanelContainer.new()
-	bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 14))
-	p.add_child(bx)
-	var r := row(bx, 10)
-	var l := lab(r, t, 21)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var b := btn(r, "شغّال" if on else "طافي", func() -> void: cb.call(not on), GREEN if on else BOX2, Color.WHITE, "", 46.0, 18)
-	b.size_flags_horizontal = Control.SIZE_SHRINK_END
-	b.custom_minimum_size.x = 120
-
-
-func _slide(p: Node, t: String, v0: float, lo: float, hi: float, cb: Callable) -> void:
-	var bx := PanelContainer.new()
-	bx.add_theme_stylebox_override("panel", sb(BOX, 16, Color.TRANSPARENT, 14))
-	p.add_child(bx)
-	var v := col(bx, 6)
-	var r := row(v)
-	var l := lab(r, t, 21)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var n := lab(r, "%d%%" % int(v0 * 100.0), 19, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-	var s := HSlider.new()
-	s.min_value = lo
-	s.max_value = hi
-	s.step = 0.05
-	s.value = v0
-	s.custom_minimum_size.y = 34
-	s.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	s.focus_mode = Control.FOCUS_NONE
-	var tr := sb(BOX2, 5, Color.TRANSPARENT, 5)
-	s.add_theme_stylebox_override("slider", tr)
-	s.add_theme_stylebox_override("grabber_area", sb(GOLD, 5, Color.TRANSPARENT, 5))
-	s.add_theme_stylebox_override("grabber_area_highlight", sb(GOLD, 5, Color.TRANSPARENT, 5))
-	s.value_changed.connect(func(x: float) -> void:
-		n.text = "%d%%" % int(x * 100.0)
-		cb.call(x))
-	v.add_child(s)
+	gate.settings(tab)
 
 
 # ============ الحساب ============
 
 # حذف التقدم: سؤالين، لأن ما يرجع
 func wipe_ask() -> void:
-	var back := func() -> void: account("")
+	var back := func() -> void: settings("me")
 	ask("تحذف كل تقدمك؟", "الفلوس والسيارات والملابس والمستوى تنمسح، وتبدي من الصفر", "اي، كمّل", func() -> void:
 		ask("آخر سؤال: متأكد؟", "بعد الحذف ما نگدر نرجّع أي شي. تسجيل دخولك يبقى", "احذف كلشي", func() -> void:
 			dark("نبدي من جديد", func() -> void: game.start_over()), back), back)
@@ -1484,6 +1341,8 @@ func wipe_ask() -> void:
 
 func account(note: String) -> void:
 	var A: Node = game.acc
+	if game.mode == "menu" and gate.account(note):
+		return
 	var back: Callable = title if game.mode == "menu" else menu
 	var v := open("account", "حسابي", "user", 600.0, GOLD, func() -> void:
 		if A.st == "wait":

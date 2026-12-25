@@ -254,7 +254,22 @@ func icon(on: CanvasItem, k: String, c: Vector2, z: float, col: Color = Color.WH
 	on.draw_texture_rect_region(icons, Rect2(c - Vector2(z, z) / 2.0, Vector2(z, z)), Rect2(Vector2(i % icn, i / icn) * icz, Vector2(icz, icz)), col)
 
 
+# الدرس: بس هالأزرار تبين، وسهم على الزر المطلوب
+var only: Array = []
+var point: String = ""
+
+
 func spots() -> Dictionary:
+	var d: Dictionary = _spots()
+	if only.is_empty():
+		return d
+	for k in d.keys():
+		if not k in only:
+			d.erase(k)
+	return d
+
+
+func _spots() -> Dictionary:
 	var w: float = size.x
 	var h: float = size.y
 	var b: float = big
@@ -264,8 +279,9 @@ func spots() -> Dictionary:
 	else:
 		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0], "bug": [Vector2(w - 206, 50), 31.0], "update": [Vector2(w - 282, 50), 31.0], "chat": [Vector2(w - 358, 50), 31.0]}
 	if driving:
-		d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
-		d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
+		if steer_k == "btn":
+			d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
+			d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
 		d["gas"] = [Vector2(w - 44 - 58 * b, h - 44 - 92 * b), 74.0 * b]
 		d["brake"] = [Vector2(w - 44 - 212 * b, h - 44 - 62 * b), 68.0 * b]
 		d["exit"] = [Vector2(w - 44 - 44 * b, h - 60 - 264 * b), 38.0 * b]
@@ -285,18 +301,42 @@ func spots() -> Dictionary:
 		return d
 	d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
 	d["hit"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
+	d["pick"] = [Vector2(w - 44 - 290 * b, h - 60 - 98 * b), 30.0 * b]
+	if pick_on:
+		d["h_"] = [Vector2(w - 44 - 306 * b, h - 60 - 206 * b), 42.0 * b]
+		d["h_stone"] = [Vector2(w - 44 - 408 * b, h - 60 - 206 * b), 42.0 * b]
+		d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
+		return d
 	d["act"] = [Vector2(w - 44 - 212 * b, h - 60 - 148 * b), 40.0 * b]
 	d["view"] = [Vector2(w - 44 - 122 * b, h - 60 - 196 * b), 34.0 * b]
 	if can_ride or can_boat or can_climb:
 		d["ride"] = [Vector2(w - 44 - 40 * b, h - 60 - 232 * b), 48.0 * b]
 	# أزرار تطلع بس من تكون يم الشي: گعدة، شرب ماي، سلام
 	for i in near.size():
-		d["n_" + str(near[i][0])] = [Vector2(w - 44 - (330 + 104 * (i / 2)) * b, h - 60 - (44 + 106 * (i % 2)) * b), 42.0 * b]
+		d["n_" + str(near[i][0])] = [Vector2(w - 44 - (366 + 108 * (i / 2)) * b, h - 60 - (44 + 106 * (i % 2)) * b), 42.0 * b]
 	return d
+
+
+# السياقة بالشريط أو بالعصا: قيمة ناعمة من -1 لحد 1
+var steer: float = 0.0
+var steer_k: String = "btn":
+	set(v):
+		steer_k = v
+		steer = 0.0
+		queue_redraw()
+
+
+func steer_at() -> Vector2:
+	return Vector2(64 + 140 * big, size.y - 60 - 70 * big)
 
 
 # الأشياء القريبة: [المفتاح، الأيقونة، الاسم]
 var near: Array = []
+# قائمة الرمي مفتوحة
+var pick_on: bool = false:
+	set(v):
+		pick_on = v
+		queue_redraw()
 # سحب العصا لفوگ لحد القفل: يركض وحده
 var lock_hot: bool = false
 
@@ -316,6 +356,9 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var p: Vector2 = inv * e.position
 		if e.pressed:
+			var nt: Control = game.tale.note
+			if nt != null and is_instance_valid(nt) and nt.is_visible_in_tree() and Rect2(nt.position, nt.size).has_point(p):
+				return
 			# الدردشة: اللمسة إلها، وإذا لمس برّه يسد الكيبورد
 			var cb: Control = game.ui.cbox
 			if cb != null and Rect2(cb.position, cb.size).has_point(p):
@@ -336,9 +379,12 @@ func _input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				tap.emit("map")
 				return
-			if not driving and p.x < size.x * 0.42 and p.y > size.y * 0.35:
+			if driving and steer_k != "btn" and (only.is_empty() or "right" in only) and p.distance_to(steer_at()) < 190.0 * big:
+				fingers[e.index] = ["steer", p]
+				steer = clampf((p.x - steer_at().x) / (100.0 * big), -1.0, 1.0)
+			elif not driving and p.x < size.x * 0.42 and p.y > size.y * 0.35:
 				run_lock = false
-				fingers[e.index] = ["stick", base() if p.distance_to(base()) < 150.0 else p]
+				fingers[e.index] = ["stick", base() if p.distance_to(base()) < 150.0 or int(game.S["set"].get("free", 1)) == 0 else p]
 				_stick(p, fingers[e.index][1])
 			else:
 				fingers[e.index] = ["look", p]
@@ -346,6 +392,8 @@ func _input(e: InputEvent) -> void:
 			var k: String = fingers[e.index][0]
 			fingers.erase(e.index)
 			held.erase(k)
+			if k == "steer":
+				steer = 0.0
 			if k == "stick":
 				run_lock = lock_hot and not room
 				lock_hot = false
@@ -356,6 +404,8 @@ func _input(e: InputEvent) -> void:
 		var f: Array = fingers[e.index]
 		if f[0] == "stick":
 			_stick(p, f[1])
+		elif f[0] == "steer":
+			steer = clampf((p.x - steer_at().x) / (100.0 * big), -1.0, 1.0)
 		elif f[0] == "look":
 			look += p - Vector2(f[1])
 			f[1] = p
@@ -380,6 +430,7 @@ func clear() -> void:
 	lock_hot = false
 	run_lock = false
 	stick = Vector2.ZERO
+	steer = 0.0
 	queue_redraw()
 
 
@@ -397,7 +448,7 @@ func _process(dt: float) -> void:
 		flash = maxf(0.0, flash - dt * 1.5)
 		live = true
 	clock_t -= dt
-	if live or clock_t <= 0.0:
+	if live or clock_t <= 0.0 or point != "":
 		clock_t = 0.5
 		queue_redraw()
 	mini.visible = not room
@@ -474,6 +525,13 @@ func _draw() -> void:
 		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car")}.get(k, k)
 		if k == "hit":
 			nm = "stone" if game.held_k == "stone" else "fist"
+		elif k == "pick":
+			nm = "swap"
+		elif k == "h_" or k == "h_stone":
+			nm = "fist" if k == "h_" else "stone"
+			word(self, c + Vector2(0, r + 15), "إيد فارغة" if k == "h_" else "حجارة", 17)
+			if (k == "h_") == (game.held_k == ""):
+				draw_arc(c, r + 4, 0, TAU, 48, GOLD, 3.0, true)
 		elif k.begins_with("n_"):
 			for q in near:
 				if "n_" + str(q[0]) == k:
@@ -496,7 +554,15 @@ func _draw() -> void:
 			if n > 0:
 				draw_circle(c + Vector2(20, -20), 11, Color("2fbf71"))
 				word(self, c + Vector2(20, -20), str(n), 15)
+	if pick_on and s.has("h_"):
+		word(self, (s["h_"][0] + s["h_stone"][0]) / 2.0 - Vector2(0, 66 * big), "الرمي", 21, GOLD)
 	_card()
+	# نقطة التأشير: بس من تكون الحجارة بإيده
+	if not driving and not room and game.held_k != "" and game.mode == "walk":
+		var o: Vector2 = size / 2.0
+		draw_arc(o, 11, 0, TAU, 28, Color(0, 0, 0, 0.35), 4.0, true)
+		draw_arc(o, 11, 0, TAU, 28, Color(1, 1, 1, 0.85), 2.0, true)
+		draw_circle(o, 3.0, GOLD)
 	if not driving:
 		var b: Vector2 = base()
 		for f in fingers.values():
@@ -514,7 +580,32 @@ func _draw() -> void:
 			draw_arc(la, 25, 0, TAU, 32, GOLD if lock_hot or run_lock else Color(1, 1, 1, 0.4), 2.0, true)
 			icon(self, "lock", la, 28, Color(0.05, 0.06, 0.08) if lock_hot or run_lock else Color.WHITE)
 	else:
+		if steer_k != "btn" and (only.is_empty() or "right" in only):
+			var o: Vector2 = steer_at()
+			var x := Vector2(steer * 100.0 * big, 0)
+			if steer_k == "bar":
+				var s2 := StyleBoxFlat.new()
+				s2.set_corner_radius_all(int(44 * big))
+				s2.bg_color = Color(0.04, 0.05, 0.07, 0.40)
+				s2.border_color = Color(1, 1, 1, 0.34)
+				s2.set_border_width_all(2)
+				draw_style_box(s2, Rect2(o - Vector2(144, 44) * big, Vector2(288, 88) * big))
+				icon(self, "left", o - Vector2(112, 0) * big, 34, Color(1, 1, 1, 0.6))
+				icon(self, "right", o + Vector2(112, 0) * big, 34, Color(1, 1, 1, 0.6))
+			else:
+				draw_circle(o, 100.0 * big, Color(0.04, 0.05, 0.07, 0.30))
+				draw_arc(o, 100.0 * big, 0, TAU, 64, Color(1, 1, 1, 0.34), 2.5, true)
+				x = Vector2(steer * 62.0 * big, 0)
+			draw_circle(o + x, 36.0 * big, Color(1, 1, 1, 0.55) if absf(steer) < 0.02 else GOLD)
 		_dash()
+	if point != "":
+		var c: Vector2 = steer_at() if point in ["left", "right"] and steer_k != "btn" else (s[point][0] if s.has(point) else Vector2(-99, -99))
+		var r: float = 110.0 * big if point in ["left", "right"] and steer_k != "btn" else (s[point][1] * (1.35 if point in ["gas", "brake"] else 1.1) if s.has(point) else 0.0)
+		if r > 0.0:
+			var q: float = fposmod(Time.get_ticks_msec() / 900.0, 1.0)
+			draw_arc(c, r + 26.0 * q, 0, TAU, 56, Color(GOLD, 1.0 - q), 5.0, true)
+			draw_arc(c, r + 4.0, 0, TAU, 56, GOLD, 3.0, true)
+			icon(self, "arrow", c - Vector2(0, r + 46.0 + 12.0 * sin(q * TAU)), 58, GOLD)
 	if info != "":
 		draw_string(font, Vector2(24, size.y - 14), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
 
@@ -542,7 +633,7 @@ func _card() -> void:
 	var gt: Texture2D = game.ui.Pages.tex("gem")
 	if gt != null:
 		draw_texture_rect(gt, Rect2(x + 94, 85, 26, 26), false)
-		word(self, Vector2(x + 124, 98), str(int(S["gem"])), 17, Color("8ff2ea"), -1)
+		word(self, Vector2(x + 124, 98), str(int(S["gem"])), 17, Color("ffd45e"), -1)
 	# الهدف
 	var g: Dictionary = game.nav.goal
 	if not g.is_empty() and not room:
@@ -576,8 +667,9 @@ func _dash() -> void:
 	for i in 14:
 		var d := Vector2.from_angle(lerpf(a0, a1, float(i) / 13.0))
 		draw_line(c + d * 50.0, c + d * (55.0 if i % 2 == 1 else 53.0), Color(1, 1, 1, 0.5), 2.0, true)
-	word(self, c + Vector2(0, -6), str(speed), 42)
-	word(self, c + Vector2(0, 26), "كم/س", 15, Color(1, 1, 1, 0.7))
+	var ml: bool = int(game.S["set"].get("mph", 0)) == 1
+	word(self, c + Vector2(0, -6), str(int(speed * 0.621)) if ml else str(speed), 42)
+	word(self, c + Vector2(0, 26), "ميل/س" if ml else "كم/س", 15, Color(1, 1, 1, 0.7))
 	var q: Dictionary = game.card()
 	if q.is_empty() or boat:
 		return
