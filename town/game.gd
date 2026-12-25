@@ -428,6 +428,8 @@ func _faint() -> void:
 
 
 func put_me(p: Vector3, yw: float) -> void:
+	if rec != null:
+		rec.skip_t = maxf(rec.skip_t, 0.5)
 	world.stream(p, true)
 	if me.act_on != "":
 		me.act_stop()
