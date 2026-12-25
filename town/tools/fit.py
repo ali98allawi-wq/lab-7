@@ -16,7 +16,7 @@ for k in KS:
             ey=float(np.median(E[:,1]));b=P[abs(P[:,1]-ey-.02)<.03];b2=b[abs(b[:,0])<.5]
             hw=float(np.percentile(abs(b2[:,0]),88));zf=float(b2[:,2].max());zb=float(b2[:,2].min());top=float(P[:,1].max());ez=float(np.percentile(E[:,2],95));al=V[np.unique(I[(lab==1)|(lab==3)])]
             DIM[k]=dict(eye=[ey,ez],hw=hw,zf=zf,zb=zb,top=top);H['k'][k]['d']=[round(v,4) for v in(ey,ez,hw,zf,zb,top)];print(k,H['k'][k]['d'])
-        w=lab==1;cut=w&(Y.max(1)>ny-.025)&~((Y.mean(1)<ny+.035)&(np.hypot(X.mean(1),Z.mean(1)-a['at'][4][2])>.078))
+        w=lab==1;cut=w&(Y.max(1)>ny-.055)&~((Y.mean(1)<ny+.035)&(np.hypot(X.mean(1),Z.mean(1)-a['at'][4][2])>np.where(Y.mean(1)<ny-.01,.070,.080)))
         hair=np.zeros(len(I),bool)
         for q in np.unique(c[lab==3]):
             m=c==q;P=V[I[m]].reshape(-1,3)
@@ -26,7 +26,7 @@ for k in KS:
             m=c==q
             if Y[m].max()>1.12:t|=m
         sk=(lab==2)|(w&(Y.min(1)<ny+.03))
-        g={'head':put(I[cut]),'full':put(I[w]),'face':put(I[(lab==3)&~hair]),'hair':put(I[hair]),'top':put(I[(lab==0)&t]),'bot':put(I[(lab==0)&~t]),'skin':put(I[sk]),'limb':put(I[lab==2])}
+        g={'head':put(I[cut]),'full':put(I[w]),'face':put(I[(lab==3)&~hair]),'hair':put(I[hair]),'top':put(I[(lab==0)&t]),'bot':put(I[(lab==0)&~t]),'skin':put(I[sk]),'limb':put(I[lab==2]),'chest':put(I[w&(Y.min(1)<ny+.04)])}
         if k in('x9','x11'):
             u=np.zeros(len(I),bool)
             for q in np.unique(c[lab==3]):
@@ -81,7 +81,12 @@ class M:
     def out(s):return np.concatenate(s.P),np.concatenate(s.N),np.concatenate(s.C),np.concatenate(s.R),np.concatenate(s.T)
 def emit(nm,m,mode,extra=None):
     P,N,C,R,T=m.out();o=len(blob);blob.extend(P.astype('<f4').tobytes()+N.astype('<f4').tobytes()+np.concatenate([np.clip(C,0,1),R[:,None]],1).astype('<f4').tobytes()+np.ascontiguousarray(T[:,::-1]).astype('<i4').tobytes());H['a'][nm]=dict(o=o,nv=len(P),ni=int(T.size),m=mode,**(extra or {}));return m
+def neck(k):
+    a,lab,C=split(k);ny=a['at'][4];P=a['V'][np.unique(a['I'][lab==1])]-ny;b=P[(P[:,1]>.03)&(P[:,1]<.06)];cz=(np.percentile(b[:,2],95)+np.percentile(b[:,2],5))/2;rx=np.percentile(abs(b[:,0]),95);rz=(np.percentile(b[:,2],95)-np.percentile(b[:,2],5))/2;print(k,'neck',rx.round(3),rz.round(3),cz.round(3));rx=min(rx,.058);rz=min(rz,.056);cz=min(cz,.012);m=M();col=np.clip(np.array(H['k'][k]['tone'][0])*.92,0,1)**(1/2.2)
+    f=lambda t:1-.12*max(0,-t)/.05
+    m.grid(lambda u,v:(lambda t:np.array([np.sin(u*2*np.pi)*(rx-.006)*f(t),t,cz-.014*(1-v)+np.cos(u*2*np.pi)*(rz-.006)*f(t)]))(-.045+.095*v),20,6,col,.8);return m
 hexc=lambda h:np.array([int(h[i:i+2],16)/255 for i in(0,2,4)])
+for k in KS:emit('neck_'+k,neck(k),'neck')
 S3=lambda a,b:np.array([np.cos(b)*np.sin(a),np.sin(b),np.cos(b)*np.cos(a)])
 # الشفقة: بوحدات الراس (كرة نصف قطرها 1 حوالين مركز الجمجمة)
 def cap(col,brim,btn=True):

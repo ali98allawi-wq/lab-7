@@ -249,7 +249,15 @@ static func mesh(av: String, f: Dictionary, lv: int, arr: Callable, bones: Calla
 	var gn := Vector3.ONE
 	if hd != av:
 		gn = Vector3(clampf(tf[0] / maxf(tb[0], 0.01), 0.35, 2.6), clampf(tf[1] / maxf(tb[1], 0.01), 0.35, 2.6), clampf(tf[2] / maxf(tb[2], 0.01), 0.35, 2.6))
-	_piece(am, ba, _ix(gb["skin"]), Vector3.ZERO, _mat(av, gn, "", 0.2, 0.005), "s%s%d" % [av, lv])
+	_piece(am, ba, _ix(gb["limb"]), Vector3.ZERO, _mat(av, gn, "", 0.2, 0.005), "s%s%d" % [av, lv])
+	# الصدر والرگبة من نفس صورة الوجه، فلونها يتعدل ويه الوجه مو ويه الإيدين
+	var tc: Array = qb["tone"][0]
+	var gc := Vector3.ONE
+	if hd != av:
+		gc = Vector3(clampf(tf[0] / maxf(tc[0], 0.01), 0.2, 5.0), clampf(tf[1] / maxf(tc[1], 0.01), 0.2, 5.0), clampf(tf[2] / maxf(tc[2], 0.01), 0.2, 5.0))
+		if lv < 2:
+			_thing(am, "neck_" + hd, _joint(bb, 4), Vector3.ONE, 4)
+	_piece(am, ba, _ix(gb["chest"]), Vector3.ZERO, _mat(av, gc, "", 0.2, 0.003), "c%s%d" % [av, lv])
 	if lv < 2:
 		var mid := Vector3(0, ey, (float(d[3]) + float(d[4])) / 2.0 - 0.004) + off
 		var hw: float = d[2]

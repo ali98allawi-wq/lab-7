@@ -34,7 +34,7 @@ def thing(nm):
     if q['m'] in('hat','helm'):P=P*([.086,.128,.112] if q['m']=='helm' else [.090,.082,.108])
     return [dict(p=P,n=P,u=P[:,:2],t=T_[(C[T_[:,0],:3]==cc).all(1)].astype(np.int64),m=dict(col=[1,1,1,1],raw=np.maximum(cc,.05),two=True),im=None) for cc in np.unique(C[:,:3],axis=0)],P,q['m']
 for n in H['a']:
-    if n.startswith('strap'):continue
+    if n.startswith(('strap','neck')):continue
     ps,P,m=thing(n);c=(P.min(0)+P.max(0))/2;r=np.linalg.norm(np.ptp(P,axis=0))/2;yaw=np.radians({'glass':25,'bag':155}.get(m,35));el={'hat':.25,'bag':.18}.get(m,.12);d=r/np.tan(np.radians(15))*.98
     save(n,render(ps,c+[np.sin(yaw)*d,el*d,np.cos(yaw)*d],c,30))
 a9=split('x9')
