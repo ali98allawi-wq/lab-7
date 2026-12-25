@@ -466,7 +466,7 @@ func apply_settings() -> void:
 	world.sun.shadow_enabled = bool(s["shadow"])
 	var hpx: float = float(DisplayServer.window_get_size().y)
 	var goal: float = [640.0, 800.0, 1000.0][int(s["q"])]
-	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0)
+	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0 if dry else 0.97)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if int(s["q"]) == 0 else Viewport.MSAA_2X
 	low_n = 0
 	for k in s["vol"]:
