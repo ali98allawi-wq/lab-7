@@ -1532,6 +1532,16 @@ func p_gate() -> void:
 	g.ui.gate.wait_("جاري تسجيل الدخول...")
 	await wait(0.3)
 	await shot("90_wait")
+	for q in 3:
+		g.S["set"].merge({"q": q, "res": q, "sh": q, "far": [0.7, 1.0, 1.2][q], "aa": q > 0, "glow": q == 2}, true)
+		g.apply_settings()
+		g.ui.gate.shown = ""
+		g.ui.title()
+		g.ui.win.visible = false
+		await wait(1.2)
+		await shot("q%d" % q)
+	g.S["set"].merge({"q": 1, "res": 1, "sh": 1, "far": 1.0, "aa": true, "glow": false}, true)
+	g.apply_settings()
 	g.S["cur"] = 1
 	g.ui.gate.lobby()
 	await wait(1.6)
@@ -1570,14 +1580,6 @@ func p_gate() -> void:
 		g.apply_settings()
 		g.leave()
 		await wait(5.0)
-		for q in 3:
-			g.S["set"].merge({"q": q, "res": q, "sh": q, "far": [0.7, 1.0, 1.2][q], "aa": q > 0, "glow": q == 2}, true)
-			g.apply_settings()
-			g.put_me(b.global_transform * Vector3(-1.9, 0.1, 2.0), b.global_rotation.y + 0.9)
-			g.cy = b.global_rotation.y + 2.5
-			g.pad.visible = false
-			await wait(0.9)
-			await shot("q%d" % q)
 		g.pad.visible = true
 		g.S["set"].merge({"q": 1, "res": 1, "sh": 1, "far": 1.0, "aa": true, "glow": false}, true)
 		g.apply_settings()
@@ -1793,6 +1795,7 @@ func p_toss() -> void:
 	g.cy = atan2(d.x, d.z)
 	g.cp = atan2(d.y, Vector2(d.x, d.z).length())
 	await wait(0.6)
+	print("CARHIT car ", b.global_position, " aim ", g.stones.aim(), " me ", g.me.global_position)
 	g._tap("hit")
 	await wait(1.6)
 	say("stone scratches car", b.dents.size() > 0, b.dents)

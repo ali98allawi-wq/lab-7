@@ -1,1 +1,1 @@
-bld5 p:gate p:iraq p:toss p:pals p:tale
+bld5 p:gate p:toss p:tale

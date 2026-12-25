@@ -68,10 +68,19 @@ func scene(v: String) -> void:
 			l["mh"] = w
 			l["g"] = str(w["b"]).left(1)
 			return l
-		crew.append(_person(g.call({"b": "f0", "skin": "f1", "hair": "long01", "hc": "17120f", "brow": "eyebrow008", "eye": "brown", "face": {}, "top": "abaya", "hat": "hijab", "hatc": "17181b", "shoes": "shoes04"}), -1.15, -0.35, 0.35))
-		crew.append(_person(g.call({"b": "m2", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow002", "eye": "brown", "beard": "full", "face": {}, "top": "male_casualsuit05_top", "topc": "23252a", "bot": "male_casualsuit04_bot", "shoes": "shoes01"}), 1.10, -0.30, -0.35))
-		crew.append(_person(g.call({"b": "m3", "skin": "m1", "hair": "short01", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "full", "face": {}, "top": "dish", "topc": "f2f2ee", "hat": "shem_r", "shoes": "shoes04"}), 2.15, -1.0, -0.5))
+		crew.append(_person(g.call({"b": "f0", "skin": "f1", "hair": "long01", "hc": "17120f", "brow": "eyebrow008", "eye": "brown", "face": {}, "top": "abaya", "hat": "hijab", "hatc": "17181b", "shoes": "shoes04"}), -1.15, -0.35, 0.45))
+		crew.append(_person(g.call({"b": "m2", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow002", "eye": "brown", "beard": "full", "face": {}, "top": "male_casualsuit05_top", "topc": "23252a", "bot": "male_casualsuit04_bot", "shoes": "shoes01"}), 1.10, -0.30, 0.30))
+		crew.append(_person(g.call({"b": "m3", "skin": "m1", "hair": "short01", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "full", "face": {}, "top": "dish", "topc": "f2f2ee", "hat": "shem_r", "shoes": "shoes04"}), 2.15, -1.0, 0.0))
 		F.ok()
+		# ضوا ناعم من جهة الكاميرا حتى الوجوه تبين
+		var li := OmniLight3D.new()
+		li.light_color = Color("ffe2bd")
+		li.light_energy = 1.5
+		li.omni_range = 9.0
+		li.omni_attenuation = 0.8
+		li.light_specular = 0.2
+		root.add_child(li)
+		li.global_position = at + Basis(Vector3.UP, ang) * Vector3(0.6, 2.3, 4.2)
 	for m in crew:
 		m.visible = v == "title"
 	_me()
@@ -89,7 +98,7 @@ func _me() -> void:
 		mine.queue_free()
 	if ride != null:
 		ride.queue_free()
-	mine = _person(game.look(), 0.0 if view == "title" else -0.55, 0.45, 0.0 if view == "title" else 0.25)
+	mine = _person(game.look(), 0.0 if view == "title" else -0.55, 0.45, 0.55 if view == "title" else 0.70)
 	ride = game.cars.make_player({"k": c["k"], "c": c["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": c["m"]}, game.look(), 0 if int(S["set"]["q"]) > 0 else 1)
 	ride.get_meta("driver").visible = false
 	root.add_child(ride)
@@ -235,7 +244,7 @@ func _corner(w: Control) -> void:
 # ============ شاشة البداية ============
 
 func title() -> void:
-	game.world.hour = 17.35
+	game.world.hour = 17.1
 	scene("title")
 	var w: Control = _win("title")
 	_shade(w, Vector2(0, 1), Vector2(0, 0.45), 0.86)
