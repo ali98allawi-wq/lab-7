@@ -276,8 +276,16 @@ func _fresh_cars() -> void:
 			car = null
 		fleet.erase(c)
 		remove_child(c)
+		var d: Car = spawn_car(q, at.origin, 0.0)
+		d.global_transform = at
+		d.reset_physics_interpolation()
+		for i in d.wh.size():
+			for k in ["x", "x0", "y", "spin"]:
+				d.wh[i][k] = c.wh[i][k]
+			d.wh[i]["node"].position.y = c.wh[i]["y"]
+		# بعيدة وگاعها ما محمل: تبقى ثابتة لحد ما نوصلها
+		d.freeze = true
 		c.queue_free()
-		spawn_car(q, at.origin + Vector3(0, 0.05, 0), atan2(at.basis.z.x, at.basis.z.z))
 
 
 func home() -> Vector3:
