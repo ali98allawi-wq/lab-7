@@ -93,9 +93,9 @@ func spots() -> Dictionary:
 	var b: float = big
 	var d: Dictionary = {}
 	if not room:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "map": [Vector2(w - 130, 50), 31.0], "bag": [Vector2(w - 206, 50), 31.0], "task": [Vector2(w - 282, 50), 31.0]}
+		d = {"menu": [Vector2(w - 54, 50), 31.0], "map": [Vector2(w - 130, 50), 31.0], "bag": [Vector2(w - 206, 50), 31.0], "task": [Vector2(w - 282, 50), 31.0], "bug": [Vector2(w - 358, 50), 31.0], "update": [Vector2(w - 434, 50), 31.0]}
 	else:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0]}
+		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0], "bug": [Vector2(w - 206, 50), 31.0], "update": [Vector2(w - 282, 50), 31.0]}
 	if driving:
 		d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
 		d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
@@ -252,6 +252,8 @@ func _draw() -> void:
 		_ring(c, r, k, (k == "run" and run_lock) or (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
 		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "boat" if can_boat else "car"}.get(k, k)
 		icon(self, nm, c, r * 1.22)
+		if k == "update" and game.live.has():
+			draw_circle(c + Vector2(20, -20), 9, Color("2fbf71"))
 		if k == "task":
 			var n: int = game.ui.gifts()
 			if n > 0:

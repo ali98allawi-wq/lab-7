@@ -2,11 +2,16 @@ config_version=5
 
 [application]
 
-config/name="مدينة المزاد"
-run/main_scene="res://main.tscn"
+config/name="مزاد السيارات"
+config/version="5.0.2"
+run/main_scene="res://boot.tscn"
 config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.35, 0.5, 0.68, 1)
 boot_splash/show_image=false
+
+[debug]
+
+settings/gdscript/always_track_call_stacks=true
 
 [display]
 

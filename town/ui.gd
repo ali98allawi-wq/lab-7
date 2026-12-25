@@ -68,6 +68,10 @@ func _ready() -> void:
 	add_child(veil)
 
 
+func busy_dark() -> bool:
+	return veil.color.a > 0.3
+
+
 func busy() -> bool:
 	return win != null or veil.color.a > 0.3
 
@@ -242,6 +246,10 @@ func open(k: String, title_t: String, icon_k: String, w: float = 560.0, tint: Co
 		mr.add_child(pic("cash", 24, Color("7ee2a0")))
 		lab(mr, Data.cash(int(game.S["money"])), 20)
 		h.add_child(m)
+	var bg := btn(h, "", func() -> void: game.rec.send(), BOX2, SUB, "bug", 50.0)
+	bg.size_flags_horizontal = Control.SIZE_SHRINK_END
+	bg.custom_minimum_size = Vector2(56, 50)
+	bg.name = "bug"
 	var x := btn(h, "", back if back.is_valid() else close, BOX2, TXT, "back" if back.is_valid() else "close", 50.0)
 	x.size_flags_horizontal = Control.SIZE_SHRINK_END
 	x.custom_minimum_size = Vector2(56, 50)
@@ -301,6 +309,8 @@ func _tips_at(mid: bool) -> void:
 
 
 func toast(t: String, bad: bool = false) -> void:
+	if game.rec != null:
+		game.rec.ev("toast", t)
 	while tips.get_child_count() > 2:
 		var o: Node = tips.get_child(0)
 		tips.remove_child(o)
@@ -489,7 +499,10 @@ func title() -> void:
 	var a: String = game.acc.title()
 	btn(v, a, func() -> void: account(""), Color(BOX2, 0.92), TXT, "user").name = "acc"
 	btn(v, "الإعدادات", func() -> void: settings("screen"), Color(BOX2, 0.92), TXT, "gear").name = "set"
-	lab(v, "نسخة تجربة 5.0", 16, SUB)
+	var r := row(v, 12)
+	btn(r, "تحديث", func() -> void: game.live.press(), GREEN if game.live.has() else Color(BOX2, 0.92), TXT, "update", 52.0, 19).name = "update"
+	btn(r, "إرسال الأخطاء", func() -> void: game.rec.send(), Color(BOX2, 0.92), TXT, "bug", 52.0, 19).name = "bug"
+	lab(v, "نسخة " + game.live.name_v(), 16, SUB)
 	game.snd.level("menu", 0.5, 1.0)
 
 
@@ -1383,7 +1396,7 @@ func settings(tab: String) -> void:
 					game.snd.vol[q[0]] = x
 					game.snd.apply())
 		_:
-			lab(s, "مزاد السيارات، نسخة تجربة 5.0", 24)
+			lab(s, "مزاد السيارات، نسخة " + game.live.name_v(), 24)
 			lab(s, "هذي نسخة تجربة للمدينة الجديدة. تقدمها منفصل عن النسخة 4.0", 19, SUB).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lab(s, "أصحاب المجسمات", 22, GOLD)
 			var l := lab(s, FileAccess.get_file_as_string("res://data/credits.txt"), 16, SUB, HORIZONTAL_ALIGNMENT_RIGHT)

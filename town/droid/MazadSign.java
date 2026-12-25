@@ -33,6 +33,13 @@ public class MazadSign extends GodotPlugin {
         return s;
     }
 
+    /** يعيد تشغيل اللعبة بعد التحديث */
+    @UsedByGodot public void restart() {
+        final Activity a = getActivity();
+        if (a == null) return;
+        a.runOnUiThread(() -> org.godotengine.godot.utils.ProcessPhoenix.triggerRebirth(a));
+    }
+
     @UsedByGodot public void sign(final String client, final String nonce) {
         final Activity a = getActivity();
         if (a == null) { emitSignal("failed", "no activity"); return; }

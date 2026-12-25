@@ -79,6 +79,8 @@ var cam_far: int = 0
 var ghost_t: float = 0.0
 # للفحص: بدون حفظ
 var dry: bool = false
+var live: Node = null
+var rec: Node = null
 
 
 static func fresh() -> Dictionary:
@@ -148,6 +150,12 @@ func _ready() -> void:
 	randomize()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
 	load_state()
+	live = load("res://live.gd").new()
+	live.game = self
+	add_child(live)
+	rec = load("res://rec.gd").new()
+	rec.game = self
+	add_child(rec)
 	Engine.max_fps = int(S["set"]["fps"])
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	snd = Sounds.new()
@@ -220,6 +228,7 @@ func _ready() -> void:
 	ready_ok = true
 	print("INFO ready ms ", Time.get_ticks_msec())
 	ui.title()
+	live.good()
 
 
 func _tick() -> void:
@@ -307,6 +316,7 @@ func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
 	add_child(c)
 	c.spec = {"p": q["p"], "d": q["d"], "e": q["e"], "b": q["b"], "f": q["f"], "m": q["m"]}
 	c.setup(cars, q["k"], q["c"], look(), marks_mm)
+	c.set_meta("look_av", S["av"])
 	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6
 	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0}.get(q["k"], 165000.0)
 	c.puffs = _puff
@@ -575,6 +585,10 @@ func _new_day() -> void:
 func _tap(k: String) -> void:
 	idle_look = 9.0 if k in ["gas"] else idle_look
 	match k:
+		"bug":
+			rec.send()
+		"update":
+			live.press()
 		"jump":
 			if swim_on:
 				_swim_out()
