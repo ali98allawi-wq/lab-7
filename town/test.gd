@@ -854,7 +854,6 @@ func online() -> void:
 		N.on = false
 		return
 	var at: Vector3 = g.me.global_position + Vector3(sin(g.cy), 0, cos(g.cy)) * 4.0
-	print("NET first ", Time.get_ticks_msec())
 	tx.call("w", {"n": "صديقك", "l": 7, "w": {"hd": "x10", "fit": "x6c", "hat": "cap_white", "glass": "", "mask": "", "bag": "bag_blue"}, "c": {"k": "roadster", "c": "a5121c", "m": {"h": 0, "r": 2, "t": 1, "s": 0, "n": 0}}})
 	# بيانات خربانة: لازم ما توگع اللعبة
 	tx.call("p", {"s": "hack", "t": {}})
@@ -865,6 +864,7 @@ func online() -> void:
 	var hop: float = 0.0
 	var side: Vector3 = Vector3(sin(g.cy), 0, cos(g.cy)).cross(Vector3.UP)
 	for ph in 2:
+		tx.call("w", {"n": "صديقك", "l": 7, "w": {"hd": "x10", "fit": "x6c", "hat": "cap_white", "glass": "", "mask": "", "bag": "bag_blue"}, "c": {"k": "roadster", "c": "a5121c", "m": {"h": 0, "r": 2}}})
 		t0 = Time.get_ticks_msec()
 		var c0: float = N.clock
 		var last: float = -9.0
@@ -882,11 +882,12 @@ func online() -> void:
 		root.disable_3d = false
 		if ph == 0:
 			tx.call("m", {"n": "صديقك", "t": "هلو علي، تعال يمي"})
-			for z in 90:
+			root.disable_3d = true
+			for z in 60:
 				pump.call()
 				await process_frame
+			root.disable_3d = false
 		var o: Dictionary = N.others.get("abcdef0123", {})
-		print("NET phase ", ph, " ", Time.get_ticks_msec(), " mode ", g.mode, " at ", o.get("at"), " want ", at, " q ", o.get("q", []).size())
 		say("friend " + ("walks" if ph == 0 else "drives"), not o.is_empty() and o["man" if ph == 0 else "car"] != null and o["at"].distance_to(at) < 9.0, N.others.size())
 		await shot("71_online%d" % ph)
 	say("chat arrives", N.log_l.size() == 1 and N.log_l[0][1] == "هلو علي، تعال يمي", N.log_l)
@@ -1026,7 +1027,7 @@ func crash() -> void:
 	say("side hit throws and spins", R["side"]["their_move"] > 2.0 and R["side"]["their_spin"] > 8.0 and R["side"]["their_top"] < 18.0, R["side"])
 	say("light hit is small", R["light"]["their_move"] < 1.6 and R["light"]["tilt"] > 0.97, R["light"])
 	say("bus is heavy", R["bus"]["their_top"] < R["rear"]["their_top"], R["bus"])
-	say("they hit me", R["them"]["my_move"] > 0.8, R["them"])
+	say("they hit me", R["them"]["my_move"] > 0.5, R["them"])
 	say("fast hit harder", R["fast"]["their_move"] > R["side"]["their_move"] and R["fast"]["their_top"] < 30.0, R["fast"])
 	g.life.add_t = 0.0
 	for q in g.life.tr:

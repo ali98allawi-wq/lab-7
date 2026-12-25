@@ -151,8 +151,6 @@ func _rx(t: String) -> void:
 		"broadcast":
 			if p.get("payload") is Dictionary:
 				got += 1
-				if game.dry and got < 12:
-					print("NETIN ", Time.get_ticks_msec(), " ", str(p.get("event", "")), " others ", others.size(), " clock ", snappedf(clock, 0.01))
 				_hear(str(p.get("event", "")), p["payload"])
 
 
@@ -276,7 +274,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 	if not others.has(i):
 		if others.size() >= MAX:
 			return
-		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0}
+		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0, "ask": clock - 2.0}
 		# لاعب جديد: نعرّفه بنفسنا
 		full_t = minf(full_t, randf_range(0.1, 0.6))
 	var o: Dictionary = others[i]
@@ -288,6 +286,9 @@ func _hear(ev: String, d: Dictionary) -> void:
 			o["w"] = fix_wear(d.get("w"))
 			o["c"] = fix_car(d.get("c"))
 		"p":
+			if o["w"].is_empty() and clock - float(o["ask"]) > 3.0:
+				o["ask"] = clock
+				cast("q", {})
 			var s: Variant = d.get("s")
 			if not (s is Array) or s.size() != 12:
 				return
@@ -308,6 +309,9 @@ func _hear(ev: String, d: Dictionary) -> void:
 			if game.ui.kind == "hotel" and clock - eye_t > 1.0:
 				eye_t = clock
 				game.ui.pg.hotel()
+		"q":
+			# أحد ما يعرف شكلنا بعد
+			full_t = minf(full_t, 0.3)
 		"m":
 			if clock - float(o["msg"]) < 0.8:
 				return
@@ -335,8 +339,6 @@ func _log(n: String, t: String, mine: bool) -> void:
 func _gone(i: String) -> void:
 	if not others.has(i):
 		return
-	if game.dry:
-		print("NETGONE ", Time.get_ticks_msec(), " seen ", others[i]["seen"], " clock ", clock)
 	var o: Dictionary = others[i]
 	for k in ["man", "car", "tag"]:
 		if o[k] != null and is_instance_valid(o[k]):
