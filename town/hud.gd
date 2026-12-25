@@ -26,6 +26,11 @@ var can_boat: bool = false:
 		if v != can_boat:
 			can_boat = v
 			queue_redraw()
+var can_climb: bool = false:
+	set(v):
+		if v != can_climb:
+			can_climb = v
+			queue_redraw()
 var speed: int = 0
 var info: String = ""
 var run_lock: bool = false
@@ -271,7 +276,7 @@ func spots() -> Dictionary:
 	d["run"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
 	d["act"] = [Vector2(w - 44 - 212 * b, h - 60 - 148 * b), 40.0 * b]
 	d["view"] = [Vector2(w - 44 - 122 * b, h - 60 - 196 * b), 34.0 * b]
-	if can_ride or can_boat:
+	if can_ride or can_boat or can_climb:
 		d["ride"] = [Vector2(w - 44 - 40 * b, h - 60 - 232 * b), 48.0 * b]
 	return d
 
@@ -430,7 +435,7 @@ func _draw() -> void:
 			_pedal(c, r, k)
 			continue
 		_ring(c, r, k, (k == "run" and run_lock) or (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
-		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "boat" if can_boat else "car"}.get(k, k)
+		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car")}.get(k, k)
 		icon(self, nm, c, r * 1.22)
 		if k == "update" and game.live.has():
 			draw_circle(c + Vector2(20, -20), 9, Color("2fbf71"))

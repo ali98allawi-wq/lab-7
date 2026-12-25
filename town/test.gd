@@ -246,6 +246,13 @@ func go() -> void:
 	if FileAccess.file_exists("res://prof.txt"):
 		await night()
 		await hands()
+		for q in g.world.J["ins"]:
+			if q[0] == "yacht":
+				var yt := Transform3D(Basis(Vector3.UP, q[4]), Vector3(q[1], q[2], q[3]))
+				g.world.stream(yt.origin, true)
+				await stairs(yt, q[4])
+				await ladder(yt)
+				break
 		await crash()
 		for z in 2:
 			await online()
@@ -680,6 +687,20 @@ func go() -> void:
 		g.bot = {"stick": Vector2.ZERO}
 		say("climbs ship stairs", g.me.global_position.y > y0 + 2.4, [y0, g.me.global_position.y, yt.affine_inverse() * g.me.global_position])
 		await shot("52_up")
+		await shot("52_up")
+		# ينزل نفس الدرج
+		g.put_me(yt * Vector3(1.59, 6.9, -11.2), float(q[4]) + PI)
+		g.cy = q[4] + PI
+		await wait(0.5)
+		var y1: float = g.me.global_position.y
+		g.bot = {"stick": Vector2(0, -0.6)}
+		await wait(2.0)
+		g.cp = -0.5
+		await shot("52_down")
+		await wait(3.5)
+		g.bot = {"stick": Vector2.ZERO}
+		say("goes down ship stairs", y1 - g.me.global_position.y > 2.6, [y1, g.me.global_position.y, yt.affine_inverse() * g.me.global_position])
+		await ladder(yt)
 		# يمشي لجهة السياج: ما يطلع برّه
 		g.put_me(yt * Vector3(0.0, 4.2, -15.6), float(q[4]))
 		await wait(0.6)
@@ -1048,3 +1069,67 @@ func crash() -> void:
 		if g.mode == "walk":
 			break
 	g.bot = {}
+
+
+func stairs(yt: Transform3D, h: float) -> void:
+	for d in 2:
+		var up: bool = d == 0
+		g.put_me(yt * (Vector3(1.59, 4.0, -15.9) if up else Vector3(1.59, 6.9, -11.2)), h + (0.0 if up else PI))
+		g.cy = h + (0.0 if up else PI)
+		g.cp = -0.45
+		await wait(0.6)
+		var y: float = g.me.global_position.y
+		g.bot = {"stick": Vector2(0, -0.6)}
+		await wait(2.2)
+		await shot("75_%s" % ("up" if up else "down"))
+		await wait(3.2)
+		g.bot = {"stick": Vector2.ZERO}
+		say("ship stairs " + ("up" if up else "down"), absf(g.me.global_position.y - y) > 2.6, [y, g.me.global_position.y, yt.affine_inverse() * g.me.global_position])
+
+
+# البلم يم السفينة: ينزل بالماي مو عليها، وبعدها السلم صعود ونزول
+func ladder(yt: Transform3D) -> void:
+	var B: Node3D = g.boats[0]
+	var b0: Transform3D = B.global_transform
+	B.global_position = yt * Vector3(6.4, 0, -10.5)
+	B.global_position.y = -1.7
+	B.rotation = Vector3(0, atan2(yt.basis.z.x, yt.basis.z.z), 0)
+	g.put_me(B.global_position + Vector3(0, 1.5, 0), 0.0)
+	g._board()
+	await wait(0.5)
+	say("in boat by ship", g.mode == "boat", g.mode)
+	g._unboard()
+	await wait(0.4)
+	say("leaves boat into water", g.swim_on and g.mode == "walk" and g.me.global_position.y < -1.7, [g.mode, g.swim_on, g.me.global_position.y])
+	g._swim_out()
+	say("no jump onto ship", g.swim_on, yt.affine_inverse() * g.me.global_position)
+	var w: Vector3 = yt * Vector3(5.2, 0, -13.2)
+	g.me.global_position = Vector3(w.x, -2.6, w.z)
+	await wait(0.3)
+	say("ladder button", g.pad.can_climb and g.near_ladder().size() == 3)
+	g._tap("ride")
+	g.cy = atan2(-yt.basis.x.x, -yt.basis.x.z) + 0.7
+	g.cp = -0.1
+	g.bot = {"stick": Vector2(0, -1.0)}
+	await wait(1.3)
+	await shot("76_lad1")
+	await wait(0.7)
+	await shot("76_lad2")
+	await wait(1.1)
+	await shot("76_lad3")
+	await wait(2.2)
+	g.bot = {"stick": Vector2.ZERO}
+	await wait(0.4)
+	say("climbs onto deck", not g.lad_on and not g.swim_on and absf((yt.affine_inverse() * g.me.global_position).y - 3.7) < 0.3, yt.affine_inverse() * g.me.global_position)
+	await shot("76_deck")
+	g._tap("ride")
+	await wait(1.3)
+	g.bot = {"stick": Vector2(0, 1.0)}
+	await wait(3.8)
+	g.bot = {"stick": Vector2.ZERO}
+	say("ladder down to water", g.swim_on and not g.lad_on, yt.affine_inverse() * g.me.global_position)
+	B.global_transform = b0
+	g._hulls()
+	g.swim_on = false
+	g.me.lock = ""
+	g.me.reset()

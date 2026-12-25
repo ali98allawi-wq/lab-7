@@ -99,6 +99,9 @@ var fw: float = 0.0
 # إيد تمسك شي ثابت بالعالم (مسكة ماطور البلم)
 var reach_w: float = 0.0
 var reach_at := Vector3.ZERO
+# سلم حبل: أربع مسكات بالعالم [يد يمين، يد يسار، رجل يمين، رجل يسار] ووزنها
+var rung: Array = []
+var rung_w: float = 0.0
 # الوگعة: الحركة المسجلة ومكان بدايتها، أو وگعة فيزيائية بعد ضربة سيارة
 var fk: float = 0.0
 var fy: float = 0.0
@@ -795,6 +798,8 @@ func reset() -> void:
 	pel = 0.0
 	fo = [0.0, 0.0]
 	reach_w = 0.0
+	rung = []
+	rung_w = 0.0
 	state("walk")
 
 
@@ -1138,6 +1143,18 @@ func _climb_pose() -> void:
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
 		if jk == 0:
 			_fly_pose(fw)
+		return
+	if rung.size() == 4 and rung_w > 0.0:
+		var iv: Transform3D = global_transform.affine_inverse()
+		_twist(SPINE, Quaternion(Vector3.RIGHT, 0.10 * rung_w), 1.0)
+		_twist(HEAD, Quaternion(Vector3.RIGHT, -0.28 * rung_w), 1.0)
+		for i in 2:
+			var sx: float = -1.0 if i == 0 else 1.0
+			var h: Vector3 = iv * (rung[i] as Vector3)
+			_ik(ARM_R if i == 0 else ARM_L, h, h + Vector3(0.7 * sx, -0.7, -0.4), rung_w, false)
+			_grip(ARM_R if i == 0 else ARM_L, 0.9 * rung_w, 1.0 * rung_w, 0.5 * rung_w)
+			var f: Vector3 = iv * (rung[i + 2] as Vector3)
+			_ik(LEG_R if i == 0 else LEG_L, f, f + Vector3(0.45 * sx, 0.6, 1.2), rung_w, true)
 		return
 	if reach_w > 0.0:
 		var rp: Vector3 = global_transform.affine_inverse() * reach_at

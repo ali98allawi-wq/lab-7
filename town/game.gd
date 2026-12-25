@@ -686,7 +686,9 @@ func _tap(k: String) -> void:
 		"update":
 			live.press()
 		"jump":
-			if swim_on:
+			if lad_on:
+				pass
+			elif swim_on:
 				_swim_out()
 			elif mode == "walk" and me.mode == "walk" and not me.fly:
 				if me.act_on != "":
@@ -696,7 +698,15 @@ func _tap(k: String) -> void:
 		"run":
 			pad.run_lock = not pad.run_lock
 		"ride":
-			if pad.can_ride:
+			if lad_on:
+				# يترك السلم: يوگع بالماي
+				if lad_k < 0.0:
+					_ladder_off()
+			elif pad.can_climb:
+				var l: Array = near_ladder()
+				if not l.is_empty():
+					_ladder_on(l)
+			elif pad.can_ride:
 				enter()
 			elif pad.can_boat:
 				_board()
@@ -719,7 +729,8 @@ func _tap(k: String) -> void:
 		"view":
 			cam_far = (cam_far + 1) % 3
 		"act":
-			ui.acts()
+			if not lad_on:
+				ui.acts()
 		"menu":
 			ui.menu()
 		"map":
@@ -904,7 +915,7 @@ func _swim_out() -> void:
 	for a in 8:
 		var d := Vector3.FORWARD.rotated(Vector3.UP, me.yaw + PI + a * PI / 4.0)
 		var h: Dictionary = me._ray(p + d * 1.3 + Vector3(0, 5.0, 0), p + d * 1.3 + Vector3(0, 0.4, 0), 1)
-		if not h.is_empty() and h["normal"].y > 0.7 and h["position"].y > World.SEA + 0.2:
+		if not h.is_empty() and h["normal"].y > 0.7 and h["position"].y > World.SEA + 0.2 and by_ship(h["position"]) < 0:
 			swim_on = false
 			me.lock = ""
 			me.reset()
@@ -912,7 +923,7 @@ func _swim_out() -> void:
 			me.yaw = atan2(d.x, d.z)
 			me.act("up_f")
 			return
-	ui.toast("قرّب من الحايط أكثر")
+	ui.toast("السفينة تصعد لها من سلم الحبل على جانبها" if by_ship(p) >= 0 else "قرّب من الحايط أكثر")
 
 
 # ============ البلم ============
@@ -976,22 +987,183 @@ func _board() -> void:
 	me.act("sit_m")
 
 
+# النزول: إذا يمه ساحل أو رصيف يوگف عليه، وإلا ينزل بالماي يم البلم. السفينة إلها سلم
 func _unboard() -> void:
 	var p: Vector3 = boat.global_position
-	for r in [2.4, 4.0, 6.0, 9.0]:
+	for r in [2.2, 3.2]:
 		for a in 16:
 			var q: Vector3 = p + Vector3(sin(a * TAU / 16.0), 0, cos(a * TAU / 16.0)) * r
-			var h: Dictionary = me._ray(q + Vector3(0, 6, 0), q - Vector3(0, 1.5, 0), 1)
-			if not h.is_empty() and h["position"].y > World.SEA - 0.4 and h["normal"].y > 0.7:
-				me.reset()
-				me.act_stop()
-				me.global_position = h["position"] + Vector3(0, 0.05, 0)
-				mode = "walk"
-				pad.driving = false
-				pad.clear()
-				boat = null
+			var h: Dictionary = me._ray(q + Vector3(0, 3.0, 0), q - Vector3(0, 1.5, 0), 1)
+			if not h.is_empty() and h["position"].y > World.SEA - 0.4 and h["normal"].y > 0.7 and by_ship(h["position"]) < 0:
+				_off_boat(h["position"] + Vector3(0, 0.05, 0), false)
 				return
-	ui.toast("قرّب من الساحل أو الرصيف حتى تنزل")
+	# الجهة الفارغة: يمين البلم، يساره، أو وراه
+	var b: Basis = boat.global_basis
+	for d in [b.x, -b.x, -b.z]:
+		var q: Vector3 = p + (d as Vector3).normalized() * (2.0 if d != -b.z else 3.4)
+		if me._ray(p + Vector3(0, 0.3, 0), q + Vector3(0, 0.3, 0) + (q - p).normalized() * 0.4, 1).is_empty():
+			_off_boat(Vector3(q.x, World.SEA - 0.95, q.z), world.ground_y(q.x, q.z) < World.SEA - 0.95)
+			return
+	ui.toast("المكان ضيق. ابعد البلم شوية")
+
+
+func _off_boat(at: Vector3, wet: bool) -> void:
+	me.reset()
+	me.act_stop()
+	if not wet:
+		at.y = maxf(at.y, world.ground_y(at.x, at.z) + 0.05)
+	me.global_position = at
+	me.yaw = boat_h
+	me.rotation.y = boat_h
+	mode = "walk"
+	pad.driving = false
+	pad.clear()
+	boat = null
+	if wet:
+		swim_on = true
+		me.lock = "tread_m"
+		me.clip = ""
+		me._play("tread_m", 0.25)
+		snd.hit("land", 0.7)
+		if by_ship(at) >= 0:
+			ui.toast("اسبح لسلم الحبل على جانب السفينة")
+
+
+# ============ السفن وسلم الحبل ============
+# مكان السلم بإحداثيات السفينة، على الجانبين
+const LAD_X := 3.93
+const LAD_Z := -13.45
+const LAD_LO := 0.72
+const LAD_HI := 3.45
+const DECK := 3.70
+var ships: Array = []
+var lad: Transform3D = Transform3D()
+var lad_on: bool = false
+var lad_s: float = 1.0
+var lad_h: float = 0.0
+# الصعود للسطح أو النزول منه: 0 لحد 1، وصفر يعني هو على السلم نفسه
+var lad_k: float = -1.0
+var lad_in: bool = true
+
+
+func _ships() -> Array:
+	if ships.is_empty():
+		for q in world.J["ins"]:
+			if q[0] == "yacht":
+				ships.append(Transform3D(Basis(Vector3.UP, float(q[4])), Vector3(q[1], q[2], q[3])))
+	return ships
+
+
+# رقم السفينة الي يمها هالمكان، أو -1
+func by_ship(p: Vector3) -> int:
+	var l: Array = _ships()
+	for i in l.size():
+		var v: Vector3 = (l[i] as Transform3D).affine_inverse() * p
+		if absf(v.x) < 7.0 and absf(v.z) < 21.0:
+			return i
+	return -1
+
+
+# السلم القريب: [السفينة، الجهة، من فوگ لو من جوه]
+func near_ladder() -> Array:
+	var i: int = by_ship(me.global_position)
+	if i < 0 or lad_on or mode != "walk" or me.mode != "walk":
+		return []
+	var v: Vector3 = (ships[i] as Transform3D).affine_inverse() * me.global_position
+	var sd: float = signf(v.x) if v.x != 0.0 else 1.0
+	if swim_on and Vector2(absf(v.x) - LAD_X, v.z - LAD_Z).length() < 2.6 and absf(v.x) > 3.0:
+		return [i, sd, false]
+	if not swim_on and absf(v.y - DECK) < 0.7 and Vector2(absf(v.x) - 3.0, v.z - LAD_Z).length() < 1.25:
+		return [i, sd, true]
+	return []
+
+
+func _ladder_on(l: Array) -> void:
+	lad = ships[l[0]]
+	lad_s = l[1]
+	lad_on = true
+	lad_in = not l[2]
+	lad_h = LAD_LO if not l[2] else LAD_HI
+	lad_k = -1.0 if not l[2] else 1.0
+	swim_on = false
+	me.reset()
+	me.act_stop()
+	pad.run_lock = false
+	snd.hit("land", 0.35)
+
+
+func _ladder_off() -> void:
+	lad_on = false
+	me.rung = []
+	me.rung_w = 0.0
+
+
+func _ladder(dt: float) -> void:
+	var st: float = -float(bot.get("stick", pad.stick).y)
+	if absf(st) < 0.15:
+		st = 0.0
+	var out := Vector3(LAD_X * lad_s + 0.27 * lad_s, 0, LAD_Z)
+	var deck := Vector3(3.0 * lad_s, DECK, LAD_Z)
+	var p: Vector3
+	var w: float = 1.0
+	if lad_k >= 0.0:
+		# فوگ الحافة: يصعد رجله ويعبر للسطح، وبالعكس من ينزل
+		lad_k = clampf(lad_k + dt / 0.95 * (1.0 if lad_in else -1.0), 0.0, 1.0)
+		var k: float = smoothstep(0.0, 1.0, lad_k)
+		p = Vector3(lerpf(out.x, deck.x, smoothstep(0.25, 1.0, lad_k)), lerpf(LAD_HI, DECK, k) + sin(lad_k * PI) * 0.42, LAD_Z)
+		w = 1.0 - smoothstep(0.35, 0.8, lad_k)
+		if lad_in and lad_k >= 1.0:
+			_ladder_off()
+			me.global_position = lad * (deck + Vector3(0, 0.04, 0))
+			me.vel = 0.0
+			snd.hit("walk1", 1.0)
+			return
+		if not lad_in and lad_k <= 0.0:
+			lad_k = -1.0
+	else:
+		lad_h += st * dt * 0.95
+		if lad_h > LAD_HI:
+			lad_h = LAD_HI
+			lad_k = 0.0
+			lad_in = true
+		elif lad_h < LAD_LO - 0.02:
+			_ladder_off()
+			var q: Vector3 = lad * Vector3(out.x + 0.7 * lad_s, 0, LAD_Z)
+			me.global_position = Vector3(q.x, World.SEA - 0.95, q.z)
+			swim_on = true
+			me.lock = "tread_m"
+			me.clip = ""
+			me._play("tread_m", 0.25)
+			return
+		p = Vector3(out.x, lad_h, LAD_Z)
+	var to: Vector3 = lad * p
+	me.global_position = me.global_position.lerp(to, 1.0 - exp(-dt * 11.0)) if lad_k < 0.0 else to
+	me.vel = 0.0
+	var f: Vector3 = lad.basis * Vector3(-lad_s, 0, 0)
+	me.yaw = lerp_angle(me.yaw, atan2(f.x, f.z), 1.0 - exp(-dt * 10.0))
+	me.rotation.y = me.yaw
+	me.state("stop")
+	# كل إيد ورجل تمسك درجة وتبقى عليها لحد ما الجسم يعبرها، وبعدها تنتقل للي فوگها
+	var h: float = lerpf(LAD_HI, p.y, 1.0) if lad_k < 0.0 else LAD_HI
+	var g: Array = []
+	for i in 4:
+		var off: float = 0.0 if i == 0 or i == 3 else 0.5
+		var u: float = h / 0.6 + off
+		var fr: float = u - floorf(u)
+		var mv: float = smoothstep(0.62, 1.0, fr)
+		var y: float = (floorf(u) - off + mv) * 0.6 + (1.80 if i < 2 else 0.60)
+		var side: float = (0.17 if i < 2 else 0.11) * (-1.0 if i % 2 == 0 else 1.0)
+		if i < 2:
+			y = minf(y, 4.80)
+		else:
+			y = clampf(y, 0.3, 3.9) + 0.07
+		var x: float = LAD_X * lad_s + sin(mv * PI) * 0.10 * lad_s + (0.0 if i < 2 else 0.07 * lad_s)
+		if i < 2 and y > 4.0:
+			x = lerpf(x, 3.60 * lad_s, clampf((y - 4.0) / 0.5, 0.0, 1.0))
+			side *= 1.0 + 1.6 * clampf((y - 4.0) / 0.5, 0.0, 1.0)
+		g.append(lad * Vector3(x, y, LAD_Z) + f.cross(Vector3.UP) * -side)
+	me.rung = g
+	me.rung_w = move_toward(me.rung_w, w, dt * 5.0) if lad_k < 0.0 else w
 
 
 func _sail(dt: float) -> void:
@@ -1624,9 +1796,11 @@ func _process(dt: float) -> void:
 		var s: Vector2 = bot.get("stick", pad.stick) if ok else Vector2.ZERO
 		var d: Vector3 = Vector3(-s.x, 0, -s.y).rotated(Vector3.UP, cy)
 		var fast: bool = bot.get("fast", pad.run_lock)
-		if mode == "walk":
+		if mode == "walk" and not lad_on:
 			_struck(dt)
-		if mode == "room" or not _swim(dt):
+		if lad_on:
+			_ladder(dt)
+		elif mode == "room" or not _swim(dt):
 			me.act_step(s.length() > 0.15)
 			if me.act_on == "":
 				me.move(d if mode == "walk" else d * 0.5, fast and mode == "walk", dt)
@@ -1642,8 +1816,9 @@ func _process(dt: float) -> void:
 			step_n = me.steps
 			snd.hit("%s%d" % ["run" if me.vel > 4.5 else "walk", randi() % 6], randf_range(0.93, 1.07))
 		var c: Car = near_car() if mode == "walk" else null
+		pad.can_climb = lad_on or not near_ladder().is_empty()
 		pad.can_ride = c != null and not swim_on
-		pad.can_boat = c == null and mode == "walk" and near_boat() != null
+		pad.can_boat = c == null and not pad.can_climb and mode == "walk" and near_boat() != null
 	elif mode == "drive":
 		_drive(dt, ok)
 	elif mode == "boat":
