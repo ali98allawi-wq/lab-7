@@ -70,13 +70,14 @@ jobs:
           $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --verbose out/x2.apk >> emu.log 2>&1 || true
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --install "system-images;android-34;google_apis;x86_64" emulator platform-tools > /dev/null 2>&1
+          export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
           echo no | $S/avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6 --force
-          printf 'disk.dataPartition.size=3G\nhw.ramSize=5000\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=280\n' >> $(find ~/.android ~/.config/.android -name config.ini 2>/dev/null | head -1)
+          printf 'disk.dataPartition.size=3G\nhw.ramSize=5000\nhw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=280\n' >> $ANDROID_AVD_HOME/t.avd/config.ini
           $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 5000 -cores 4 -accel on -no-snapshot > emu2.log 2>&1 &
-          sleep 45; tail -20 emu2.log; A=$ANDROID_HOME/platform-tools/adb; timeout 240 $A wait-for-device; timeout 240 bash -c "until [ \"\$($A shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
-          $A install out/x2.apk >> emu.log 2>&1; $A logcat -c; $A shell monkey -p com.ali.mazad.city -c android.intent.category.LAUNCHER 1 >> emu.log 2>&1
-          mkdir -p emu; for i in 1 2 3 4; do sleep 40; $A exec-out screencap -p > emu/s$i.png; done
-          $A logcat -d | grep -iE "godot|mazad|AndroidRuntime|FATAL|DEBUG  " | head -300 > emu/cat.log; $A shell pidof com.ali.mazad.city >> emu.log; $A emu kill || true
+          sleep 45; tail -20 emu2.log; A=$ANDROID_HOME/platform-tools/adb; timeout 120 $A wait-for-device; timeout 240 bash -c "until [ \"\$($A shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
+          timeout 200 $A install out/x2.apk >> emu.log 2>&1; timeout 20 $A logcat -c; timeout 40 $A shell monkey -p com.ali.mazad.city -c android.intent.category.LAUNCHER 1 >> emu.log 2>&1
+          mkdir -p emu; for i in 1 2 3 4; do sleep 40; timeout 60 $A exec-out screencap -p > emu/s$i.png; done
+          timeout 60 $A logcat -d | grep -iE "godot|mazad|AndroidRuntime|FATAL|DEBUG  " | head -300 > emu/cat.log; timeout 20 $A shell pidof com.ali.mazad.city >> emu.log; timeout 20 $A emu kill || true
           zip -qr $GITHUB_WORKSPACE/town.zip emu emu.log emu2.log
       - name: Upload
         if: steps.w.outputs.go == '1'
