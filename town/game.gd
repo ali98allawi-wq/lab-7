@@ -1562,6 +1562,8 @@ func _drive(dt: float, ok: bool) -> void:
 	if not ok:
 		car.gas = 1.0 if car.v < -1.0 else 0.0
 		car.brake = 1.0 if car.v > 1.0 else 0.0
+		if car.linear_velocity.length() < 0.25:
+			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
 	if want_out > 0.0:
 		want_out -= dt
 		car.gas = 0.0

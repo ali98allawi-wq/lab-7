@@ -313,7 +313,7 @@ func go() -> void:
 		var b0: Vector3 = g.car.global_position
 		g._tap(k)
 		await wait(2.5)
-		say("car stays " + k, g.ui.busy() and g.car.global_position.distance_to(b0) < 0.2, g.car.global_position.distance_to(b0))
+		say("car stays " + k, g.ui.busy() and g.car.global_position.distance_to(b0) < 0.03, g.car.global_position.distance_to(b0))
 		g.ui.close()
 		await wait(0.4)
 	g.bot = {"gas": 0.8}
