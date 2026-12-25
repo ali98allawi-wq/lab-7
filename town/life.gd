@@ -202,7 +202,7 @@ func _spawn_car() -> void:
 	n.freeze = true
 	n.collision_layer = 2
 	n.collision_mask = 1 | 2 | 4
-	n.mass = 1400.0 if not big else 4200.0
+	n.mass = 1400.0
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	var z: Vector3
 	if big:
@@ -210,6 +210,7 @@ func _spawn_car() -> void:
 		if e["hw"] < 7.0 and b[3] > 6.0:
 			b = BIG[[2, 3].pick_random()]
 		z = Vector3(b[1], b[2], b[3])
+		n.mass = {"v_bus": 9500.0, "v_garb": 8500.0, "v_van": 2200.0, "tuk": 480.0, "v_school": 7000.0, "v_tow": 5200.0}.get(b[0], 4200.0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = game.world.mesh(b[0])
 		n.add_child(mi)
@@ -220,9 +221,10 @@ func _spawn_car() -> void:
 		n.add_child(game.cars.make(c[0], c[1]))
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(z.x, z.y * 0.82, z.z)
+	var low: float = 0.20 if z.y < 2.2 else 0.30
+	bs.size = Vector3(z.x, z.y * 0.96 - low, z.z)
 	cs.shape = bs
-	cs.position.y = z.y * 0.55
+	cs.position.y = low + bs.size.y / 2.0
 	n.add_child(cs)
 	# تايرات كروية: توگف عليها من تنضرب، والوزن جوّه
 	var wr: float = 0.46 if big else 0.34
@@ -233,7 +235,7 @@ func _spawn_car() -> void:
 			var sp := SphereShape3D.new()
 			sp.radius = wr
 			ws.shape = sp
-			ws.position = Vector3(x * (z.x / 2.0 - wr * 0.7), wr, k2 * wz)
+			ws.position = Vector3(x * (z.x / 2.0 - wr - 0.04), wr, k2 * wz)
 			n.add_child(ws)
 	n.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	n.center_of_mass = Vector3(0, z.y * (0.36 if big else 0.38), 0)
@@ -398,6 +400,12 @@ func _free(q: Dictionary, v: Vector3) -> void:
 func _wreck(q: Dictionary, dt: float, me: Vector3) -> void:
 	var n: RigidBody3D = q["n"]
 	Crash.slide(n, q["l"], dt)
+	# أول ثانية من الضربة: المقدمة ما تنرفع إلا بالسرعة العالية، مثل الحقيقي
+	if float(q["loose"]) > 8.0:
+		Crash.settle(n)
+		for c in game.fleet:
+			if is_instance_valid(c) and c.global_position.distance_to(n.global_position) < 9.0:
+				Crash.settle(c)
 	var v: Vector3 = n.linear_velocity
 	q["calm"] = float(q["calm"]) + dt if v.length() < 0.35 else 0.0
 	# تدعم الي يمشي

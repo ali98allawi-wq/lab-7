@@ -52,6 +52,19 @@ static func push(c: RigidBody3D, at: Vector3, n: Vector3, v2: Vector3, m2: float
 	return -vn
 
 
+# يحد الرفعة: نقل الوزن الحقيقي يميل السيارة شوية، والقلبة تجي من ضربة جانبية سريعة
+static func settle(n: RigidBody3D) -> void:
+	var v: Vector3 = n.linear_velocity
+	var fast: float = smoothstep(20.0, 34.0, Vector2(v.x, v.z).length())
+	v.y = minf(v.y, 0.7 + 2.2 * fast)
+	n.linear_velocity = v
+	var b: Basis = n.global_basis
+	var w: Vector3 = n.angular_velocity * b
+	w.x = clampf(w.x, -0.55 - 0.9 * fast, 0.55 + 0.9 * fast)
+	w.z = clampf(w.z, -0.9 - 2.6 * fast, 0.9 + 2.6 * fast)
+	n.angular_velocity = b * w
+
+
 # سيارة زحمة ندعمت: تاير يزحف بالجنب ويفرمل على الطول
 static func slide(n: RigidBody3D, hl: float, dt: float) -> void:
 	var up: float = n.global_basis.y.y

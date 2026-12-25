@@ -993,7 +993,7 @@ func crash() -> void:
 			q["n"].queue_free()
 		g.life.tr.clear()
 		var guard: int = 0
-		while guard < 4000 and (g.life.tr.is_empty() or bool(g.life.tr[0]["big"]) != c[7]):
+		while guard < 4000 and (g.life.tr.is_empty() or bool(g.life.tr[0]["big"]) != c[7] or c[7] and g.life.tr[0]["n"].mass < 6000.0):
 			guard += 1
 			for q in g.life.tr:
 				q["n"].queue_free()
@@ -1054,6 +1054,8 @@ func crash() -> void:
 	say("side hit throws and spins", R["side"]["their_move"] > 2.0 and R["side"]["their_spin"] > 8.0 and R["side"]["their_top"] < 18.0, R["side"])
 	say("light hit is small", R["light"]["their_move"] < 1.6 and R["light"]["tilt"] > 0.97, R["light"])
 	say("bus is heavy", R["bus"]["their_top"] < R["rear"]["their_top"], R["bus"])
+	for k9 in ["rear", "side", "bus", "light", "them"]:
+		say("stays on wheels " + k9, R[k9]["my_tilt"] > 0.85 and R[k9]["tilt"] > 0.85, [R[k9]["my_tilt"], R[k9]["tilt"]])
 	say("they hit me", R["them"]["my_move"] > 0.5, R["them"])
 	say("fast hit harder", R["fast"]["their_move"] > R["side"]["their_move"] and R["fast"]["their_top"] < 30.0, R["fast"])
 	g.life.add_t = 0.0
@@ -1122,6 +1124,9 @@ func ladder(yt: Transform3D) -> void:
 	await wait(0.4)
 	say("climbs onto deck", not g.lad_on and not g.swim_on and absf((yt.affine_inverse() * g.me.global_position).y - 3.7) < 0.3, yt.affine_inverse() * g.me.global_position)
 	await shot("76_deck")
+	g.put_me(yt * Vector3(2.8, 3.9, -13.4), 0.0)
+	await wait(0.4)
+	say("ladder button on deck", g.pad.can_climb)
 	g._tap("ride")
 	await wait(1.3)
 	g.bot = {"stick": Vector2(0, 1.0)}

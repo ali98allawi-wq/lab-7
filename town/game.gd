@@ -1059,7 +1059,7 @@ func by_ship(p: Vector3) -> int:
 	var l: Array = _ships()
 	for i in l.size():
 		var v: Vector3 = (l[i] as Transform3D).affine_inverse() * p
-		if absf(v.x) < 7.0 and absf(v.z) < 21.0:
+		if absf(v.x) < 10.0 and absf(v.z) < 23.0:
 			return i
 	return -1
 
