@@ -328,8 +328,8 @@ func _log(n: String, t: String, mine: bool) -> void:
 		fresh_n += 1
 	if game.ui.kind == "chat":
 		game.ui.chat_fill()
-	elif not mine:
-		game.ui.toast("%s: %s" % [n, t])
+	else:
+		game.ui.mini_chat()
 	game.pad.queue_redraw()
 
 
@@ -382,10 +382,10 @@ func _body(o: Dictionary, m: int) -> void:
 		a.lite = true
 		a.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(a)
+		a.sync = false
 		a.setup(_look(o), 1)
 		a.ready_up()
 		a.fixed_lod = -1
-		a.sync = false
 		o["man"] = a
 	if o["tag"] == null:
 		var t := Label3D.new()
@@ -446,7 +446,9 @@ func _move(dt: float) -> void:
 			o["v"] = v
 			c.global_transform = Transform3D(Basis((a["q"] as Quaternion).slerp(b["q"], minf(k, 1.0))), p)
 			o["spin"] = fposmod(float(o["spin"]) + v * dt / 0.36, TAU)
-			Cars.roll(c.get_meta("mo"), o["spin"], clampf(lerpf(a["s"], b["s"], minf(k, 1.0)) * 1.6, -1.0, 1.0), v, true)
+			var tilt: float = Cars.roll(c.get_meta("mo"), o["spin"], clampf(lerpf(a["s"], b["s"], minf(k, 1.0)) * 1.6, -1.0, 1.0), v, true)
+			if c.get_meta("mo").has_meta("two"):
+				c.get_meta("mo").rotation.z = tilt
 			Cars.lights(c.get_meta("mo"), 2.2 if game.world.night > 0.25 else 0.0, 0.0)
 			top = float(Cars.DATA[o["c"]["k"]]["top"]) + 0.35
 		elif o["man"] != null:
@@ -464,10 +466,12 @@ func _move(dt: float) -> void:
 					h.clip = ""
 					h._play(w, 0.35)
 				h.state("walk")
-			elif act != "" and Data.ACTS.any(func(z: Array) -> bool: return z[0] == act):
+			elif act != "" and (act in Data.ACT_NET or Data.ACTS.any(func(z: Array) -> bool: return z[0] == act)):
 				h.vel = 0.0
 				if h.act_on != act:
 					h.act(act)
+					if act == "sit_m":
+						_bench_for(h, p)
 				h.act_step(false)
 			else:
 				if h.act_on != "" or h.lock != "":
@@ -560,3 +564,14 @@ func strike(i: String, k: float, f: Vector3) -> void:
 	var o: Dictionary = others[i]
 	if o["man"] != null and is_instance_valid(o["man"]):
 		o["man"].ouch(f, 1.0)
+
+
+# گاعد على مسطبة عندي هم: نفس الكرسي ونفس الارتفاع
+func _bench_for(h: Man, p: Vector3) -> void:
+	for q in game.seats_l:
+		if Vector2(q[0].x - p.x, q[0].z - p.z).length() < 0.75:
+			h.bench_to = p
+			h.bench_y = h.yaw
+			h.bench_h = float(q[1])
+			h.bench_on = true
+			return

@@ -101,6 +101,7 @@ func _aim() -> void:
 func _rider(p: Vector3) -> void:
 	man = Man.new()
 	man.lite = true
+	man.sync = false
 	man.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(man)
 	var l: Dictionary = game.look()

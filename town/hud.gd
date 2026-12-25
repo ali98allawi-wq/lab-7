@@ -316,6 +316,12 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var p: Vector2 = inv * e.position
 		if e.pressed:
+			# الدردشة: اللمسة إلها، وإذا لمس برّه يسد الكيبورد
+			var cb: Control = game.ui.cbox
+			if cb != null and Rect2(cb.position, cb.size).has_point(p):
+				return
+			if cb != null and game.ui.cline.has_focus():
+				game.ui.cline.release_focus()
 			var s: Dictionary = spots()
 			for k in s:
 				if p.distance_to(s[k][0]) < s[k][1] * 1.18:

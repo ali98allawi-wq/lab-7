@@ -103,7 +103,7 @@ const FULL := ["male_worksuit01", "toigo_shift_dress", "toigo_halter_dress_midi"
 const CATS := ["top", "bot", "shoes", "hat", "glass", "mask", "bag"]
 const HAIRS := {"m": ["", "short04", "short01", "short02", "short03", "culturalibre_hair_05", "cortu_short_messy_hair", "afro01", "cortu_strawberry_cloud_hair"], "f": ["long01", "ponytail01", "braid01", "bob01", "bob02", "toigo_curled_under_bob_with_bangs", "cortu_straight_bangs", "faydaen_hair_1", "short02"]}
 const HAIRC := ["17120f", "2f211a", "4a2f1e", "7a4a26", "a8743f", "c9a468", "8e8a86", "dcd8d2", "7a1f1f", "24436a"]
-const BEARDS := [["", "حليق"], ["stub", "خفيفة"], ["full", "كاملة"], ["beard_goatee", "سكسوكة"], ["beard_short", "كثيفة"]]
+const BEARDS := [["", "حليق"], ["stub", "خفيفة"], ["full", "كاملة"], ["beard_short", "كثيفة"]]
 const BROWS := ["eyebrow001", "eyebrow002", "eyebrow003", "eyebrow004", "eyebrow008", "eyebrow009", "eyebrow010", "eyebrow012"]
 const EYES := [["brown", "5a3018"], ["brownlight", "8a5a2c"], ["green", "5f7a3c"], ["blue", "4a78a8"], ["grey", "7d868c"]]
 const SKINS := ["e3b394", "cf9a78", "b57d5a", "8f5c40", "5e3a28"]
@@ -213,7 +213,9 @@ const SHOPS := {
 	"jobs": ["مكتب التوصيل", "jobs", "ff9d2e", []],
 }
 # بالمعرض: النوع واللون الأول
-const CARS := ["sedan", "taxi", "pickup", "roadster", "classic", "suv", "royal", "sport"]
+const CARS := ["sedan", "taxi", "pickup", "roadster", "classic", "suv", "royal", "sport", "scooter", "chopper", "tour", "race"]
+# الماطورات: تعديلها صبغ ومحرك بس
+const BIKES := ["scooter", "chopper", "tour", "race"]
 const COLORS := ["e6e8ea", "15181b", "9aa1a8", "a5121c", "24435f", "1f5e3a", "c9851a", "5a1016", "3b2a6b", "c8b48a"]
 # تعديلات: المفتاح، الاسم، الأيقونة، والخيارات [اسم، سعر]
 const MODS := [
@@ -251,6 +253,8 @@ const INNER := [
 # برادات الماي: x, z, الأرض, الاتجاه
 const COOLERS := [[-158.31, 198.15, 0.15, 3.056], [476.35, 163.47, 0.15, 0.148], [7.01, -99.11, 0.15, -1.468], [6.47, 125.92, 0.15, 1.597], [431.05, 390.26, 0.15, -2.937], [-244.26, 28.89, 0.15, 1.64], [-519.58, -68.41, 0.15, 0.01], [-354.33, 348.14, 0.15, -1.681], [431.64, -37.12, 0.15, -3.049], [257.12, 262.56, 0.15, -1.571], [246.27, -64.22, 0.15, -1.571], [148.34, 245.71, 0.15, -1.626], [256.62, 54.63, 0.15, -1.571], [340.29, -145.53, 0.15, -3.05], [-207.94, -161.17, 0.15, -0.089], [77.6, 402.21, 0.15, -0.007], [368.68, 197.05, 0.15, -3.018], [582.19, -66.16, 0.15, 0.047], [-49.74, 35.48, 0.15, -1.498], [-353.48, 102.45, 0.15, 1.595], [-49.66, 308.24, 0.15, 3.083], [-333.57, -159.1, 0.15, 3.064], [597.99, 166.97, 0.15, -3.069], [-425.08, 267.26, 0.15, -0.036], [127.97, 47.14, 0.15, 1.641], [-117.82, -74.88, 0.15, -1.469], [247.04, 367.72, 0.15, -1.571], [-444.01, -165.44, 0.15, 3.107], [307.75, -261.84, 0.15, 0.086], [174.38, 141.98, 0.15, 1.571], [-593.97, 310.15, 0.15, 1.464], [-421.95, -269.74, 0.15, 3.093], [122.47, -205.57, 0.15, -1.498], [-572.38, 206.41, 0.15, -1.624]]
 
+# حركات تنشاف عند الباقين غير الرقص
+const ACT_NET := ["sit_m", "up_sm", "drink_m", "shake1", "shake2", "throw_m"]
 const ACTS := [["dn_hip", "هيب هوب", "dance"], ["dn_samba", "سامبا", "dance"], ["dn_belly", "شرقي", "dance"], ["dn_silly", "رقصة مضحكة", "dance"]]
 
 

@@ -1030,9 +1030,9 @@ func stairs(yt: Transform3D, h: float) -> void:
 		await wait(0.6)
 		var y: float = g.me.global_position.y
 		g.bot = {"stick": Vector2(0, -0.6)}
-		await wait(2.2)
+		await wait(0.75)
 		await shot("75_%s" % ("up" if up else "down"))
-		await wait(3.2)
+		await wait(4.6)
 		g.bot = {"stick": Vector2.ZERO}
 		say("ship stairs " + ("up" if up else "down"), absf(g.me.global_position.y - y) > 2.6, [y, g.me.global_position.y, yt.affine_inverse() * g.me.global_position])
 
@@ -1164,6 +1164,12 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"bike":
+			await p_bike()
+		"dent":
+			await p_dent()
+		"ui":
+			await p_ui()
 		"walk":
 			await p_walk()
 		"ship":
@@ -1237,7 +1243,7 @@ func p_walk() -> void:
 	# الجسر الخشب
 	for q in g.world.J["ins"]:
 		if q[0] == "pier":
-			g.put_me(Vector3(q[1], -0.1, float(q[3]) - 8.0), 0.0)
+			g.put_me(Vector3(q[1], -0.1, q[3]) + Basis(Vector3.UP, float(q[4])) * Vector3(0.2, 0, -8.0), 0.0)
 			g.cy = float(q[4])
 			await wait(0.8)
 			g.bot = {"stick": Vector2(0, -1)}
@@ -1340,6 +1346,133 @@ func p_ship() -> void:
 					break
 			say("jump from ship swims", g.swim_on, [g.me.global_position, g.me.fly])
 			break
+
+
+func p_bike() -> void:
+	g.ui.close()
+	for k in ["race", "chopper", "scooter"]:
+		var c: Array = g.free_curb(g.home())
+		g.put_me(c[0] + Vector3(0, 0.1, 0), 0.0)
+		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+		g.S["cars"].append(q)
+		var b: Node3D = g.spawn_car(q, c[0] + Vector3(0, 0.1, 0), c[1])
+		await wait(0.8)
+		say("bike stands " + k, b.global_basis.y.y > 0.97, b.global_basis.y.y)
+		g.put_me(b.global_transform * Vector3(1.6, 0.05, 0.4), c[1])
+		g.cy = c[1] + 2.2
+		await wait(0.3)
+		g._tap("ride")
+		await wait(1.0)
+		if k == "race":
+			await shot("87_mount")
+		for i in 12:
+			await wait(0.2)
+			if g.mode == "drive":
+				break
+		say("rides " + k, g.mode == "drive", g.mode)
+		await shot("87_%s" % k)
+		g.bot = {"gas": 1.0}
+		await wait(2.4)
+		say("bike goes " + k, b.v > 6.0 and b.global_basis.y.y > 0.93, [b.v, b.global_basis.y.y])
+		g.bot = {"gas": 0.4, "steer": 1.0}
+		await wait(0.55)
+		await shot("87_lean_%s" % k)
+		say("leans " + k, absf(b.lean) > 0.12, b.lean)
+		g.bot = {"brake": 1.0}
+		await wait(2.2)
+		g.bot = {}
+		say("bike upright " + k, b.global_basis.y.y > 0.93 and absf(b.v) < 1.5, [b.global_basis.y.y, b.v])
+		g._tap("exit")
+		await wait(1.8)
+		say("gets off " + k, g.mode == "walk", g.mode)
+	# دعمة قوية: يوگع من الماطور
+	var bk: Node3D = g.fleet[-1]
+	g.put_me(bk.global_transform * Vector3(1.2, 0.05, 0.3), 0.0)
+	await wait(0.3)
+	g._tap("ride")
+	for i in 16:
+		await wait(0.2)
+		if g.mode == "drive":
+			break
+	if g.mode == "drive":
+		bk.linear_velocity = bk.global_basis.z * 14.0
+		await wait(0.1)
+		bk.pre_v = bk.linear_velocity
+		bk.linear_velocity = Vector3.ZERO
+		bk.hit = 13.0
+		await wait(0.5)
+		await shot("87_fall")
+		say("thrown off", g.mode == "walk" and g.me.mode == "rag", [g.mode, g.me.mode])
+		await wait(4.0)
+
+
+func p_dent() -> void:
+	g.ui.close()
+	var c: Array = g.free_curb(g.home())
+	var b: Node3D = g.fleet[0]
+	g.put_me(c[0] + Vector3(3.2, 0.1, 0), 0.0)
+	b.global_transform = Transform3D(Basis(Vector3.UP, c[1]), c[0])
+	b.wake()
+	b.add_dent(b.global_basis.z, 0.17)
+	b.add_dent(b.global_basis.x, 0.14)
+	await wait(0.6)
+	var f: Vector3 = b.global_basis.z
+	g.cy = atan2(-f.x, -f.z) - 0.5
+	g.put_me(b.global_position + f * 3.6 + b.global_basis.x * 1.6 + Vector3(0, 0.1, 0), 0.0)
+	g.me.visible = false
+	g.cy = atan2(-f.x, -f.z) + 0.35
+	await wait(0.8)
+	await shot("88_dent")
+	g.me.visible = true
+	# سيارة وحش: النزول والكاميرا
+	var q: Dictionary = {"k": "sedan", "c": "24435f", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 3, "r": 2, "t": 1, "s": 2, "n": 0}}
+	g.S["cars"].append(q)
+	var m: Node3D = g.spawn_car(q, c[0] + Vector3(0, 0.2, 0), c[1])
+	await wait(1.0)
+	g.put_me(m.global_transform * Vector3(2.0, 0.1, 0.3), 0.0)
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	await wait(1.2)
+	await shot("88_high")
+	g._tap("exit")
+	for i in 4:
+		await wait(0.42)
+		await shot("88_out%d" % i)
+	await wait(1.5)
+	say("leaves high car", g.mode == "walk" and g.me.global_position.y < 0.6, [g.mode, g.me.global_position.y])
+
+
+func p_ui() -> void:
+	g.ui.close()
+	g.net.log_l = [["سيف", "هلو شباب منو يتسابق؟", false], ["Ali", "اني جاي للكورنيش", true], ["نور", "انتظروني دقيقة أصبغ سيارتي", false]]
+	g.ui.mini_chat()
+	await wait(0.4)
+	await shot("89_chat")
+	g.ui.acts()
+	await wait(0.3)
+	await shot("89_acts")
+	g.ui.close()
+	g.acc.st = "in"
+	g.acc.tok = {"prov": "discord", "name": "Ali", "uid": "x", "access": "", "refresh": "", "till": 0.0}
+	g.ui.account("")
+	await wait(0.3)
+	await shot("89_acc")
+	say("other provider asks", press("google") and g.ui.kind == "ask")
+	await shot("89_acc2")
+	g.ui.account("")
+	press("wipe")
+	await wait(0.2)
+	await shot("89_wipe")
+	g.acc.st = "guest"
+	g.acc.tok = {}
+	g.ui.cities()
+	await wait(0.3)
+	await shot("89_city")
+	g.ui.close()
 
 
 func parts() -> void:

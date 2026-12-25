@@ -1084,7 +1084,7 @@ func tune() -> void:
 	var side: VBoxContainer = ui.col(b, 7)
 	side.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	side.custom_minimum_size.x = 158
-	for m in (Data.INNER if t_in else OUTER):
+	for m in (Data.INNER if t_in else (OUTER if not str(q["k"]) in Data.BIKES else [OUTER[0]])):
 		var x := chip(side, m[1], m[0] == t_k, func() -> void:
 			t_k = m[0]
 			re_tune(), "k_" + m[0], tint, m[2], 50.0)

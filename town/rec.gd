@@ -237,7 +237,12 @@ func _input(e: InputEvent) -> void:
 
 
 func _sig() -> String:
-	return "%s %s %s %s %d" % [game.mode, game.ui.kind, game.S["money"], game.ui.win.get_instance_id() if game.ui.win != null else 0, game.ui.tips.get_child_count()]
+	# نص الصفحة كله داخل بالبصمة: بعض الصفحات تتغير بمكانها وما تنفتح من جديد
+	var tx: String = ""
+	if game.ui.win != null:
+		for q in game.ui.win.find_children("*", "Label", true, false):
+			tx += q.text
+	return "%s %s %s %s %d %d" % [game.mode, game.ui.kind, game.S["money"], game.ui.win.get_instance_id() if game.ui.win != null else 0, game.ui.tips.get_child_count(), (tx + str(game.ui.pg.pick) + str(game.ui.pg.wr)).hash()]
 
 
 # زر انضغط وما صار شي

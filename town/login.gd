@@ -3,6 +3,8 @@ extends "res://account.gd"
 
 var got: float = 0.0
 var last_err: String = ""
+# اسم الي سجل بيه قبل ما تنفتح اللعبة من جديد، حتى نبين إنه دخل
+static var just: String = ""
 
 
 func setup() -> void:
@@ -70,7 +72,25 @@ func _restore(d: Dictionary) -> void:
 
 
 func again() -> void:
+	if st == "in" and just == "" and not wiping:
+		just = "Google" if str(tok.get("prov", "")) == "google" else "Discord"
 	game.get_tree().reload_current_scene()
+
+
+var wiping: bool = false
+
+
+# بداية جديدة: التقدم ينمسح من الجهاز ومن الحساب، والدخول يبقى
+func start_over() -> void:
+	wiping = true
+	var keep: Dictionary = game.S["set"]
+	game.S = game.fresh()
+	game.S["set"] = keep
+	if st == "in":
+		game.mode = "menu"
+		last = ""
+		await push(true)
+	_blank()
 
 
 func _blank() -> void:

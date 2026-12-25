@@ -516,7 +516,7 @@ func title() -> void:
 		if not game.acc.asked and not game.acc.on():
 			account("")
 		else:
-			play(), GOLD, INK, "car", 74.0, 30)
+			cities(), GOLD, INK, "car", 74.0, 30)
 	b.name = "play"
 	var a: String = game.acc.title()
 	btn(v, a, func() -> void: account(""), Color(BOX2, 0.92), TXT, "user").name = "acc"
@@ -526,6 +526,57 @@ func title() -> void:
 	btn(r, "إرسال الأخطاء", func() -> void: game.rec.send(), Color(BOX2, 0.92), TXT, "bug", 52.0, 19).name = "bug"
 	lab(v, "نسخة " + game.live.name_v(), 16, SUB)
 	game.snd.level("menu", 0.5, 1.0)
+	# رجع من تسجيل الدخول
+	if game.Account.just != "":
+		var jn: String = game.Account.just
+		game.Account.just = ""
+		big("تم الدخول", "انت مسجّل بـ %s. تقدمك رجع" % jn)
+		game.snd.hit("level", 1.0)
+
+
+# ============ اختيار المدينة ============
+const CITIES := [["المدينة الجديدة", "شوارع وبحر وجبل", true], ["مدينة الجبل", "قريباً", false], ["مدينة الصحراء", "قريباً", false]]
+
+
+func cities() -> void:
+	var v := open("cities", "اختار المدينة", "map", 760.0, GOLD, title)
+	var s := scroll(v, 12)
+	for i in CITIES.size():
+		var q: Array = CITIES[i]
+		var on: bool = q[2]
+		var b := Button.new()
+		b.name = "city%d" % i
+		b.custom_minimum_size.y = 128
+		b.focus_mode = Control.FOCUS_NONE
+		b.disabled = not on
+		for z in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(z, sb(BOX if on else Color(BOX, 0.5), 18, GOLD if on else LINE, 12))
+		s.add_child(b)
+		var r := row(b, 18)
+		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		r.offset_left = 16
+		r.offset_right = -16
+		r.offset_top = 10
+		r.offset_bottom = -10
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var im: TextureRect = pg.photo("map", true)
+		im.custom_minimum_size = Vector2(170, 0)
+		im.modulate = Color.WHITE if on else Color(0.35, 0.38, 0.42)
+		im.clip_contents = true
+		r.add_child(im)
+		var c := col(r, 2)
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lab(c, q[0], 30, GOLD if on else SUB)
+		lab(c, q[1], 19, SUB)
+		if on:
+			var n: int = game.net.others.size()
+			lab(c, ("متصل. %d لاعب غيرك بيها" % n if n > 0 else "متصل. كن أول واحد يدخل") if game.net.joined else "السيرفر: محلي", 18, Color("7ee2a0") if game.net.joined else SUB)
+			r.add_child(pic("back", 34, GOLD))
+		b.pressed.connect(func() -> void:
+			game.snd.hit("click", 1.0)
+			play())
+	lab(v, "كل مدينة إلها سيرفر ولاعبين. الباقي يفتح من يكثرون اللاعبين", 17, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 func play() -> void:
@@ -1155,6 +1206,106 @@ func _map_tap(p: Vector2) -> void:
 var chat_v: VBoxContainer = null
 
 
+# مربع صغير على الشاشة: آخر ثلاث رسائل، وخانة كتابة
+var cbox: VBoxContainer = null
+var cline: LineEdit = null
+var clist: VBoxContainer = null
+var ckey: String = ""
+
+
+func chat_box() -> void:
+	cbox = VBoxContainer.new()
+	cbox.name = "chatbox"
+	cbox.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	cbox.add_theme_constant_override("separation", 5)
+	cbox.position = Vector2(26, 192)
+	cbox.custom_minimum_size.x = 330
+	cbox.size.x = 330
+	cbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	game.pad.add_child(cbox)
+	clist = VBoxContainer.new()
+	clist.add_theme_constant_override("separation", 3)
+	clist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cbox.add_child(clist)
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 6)
+	cbox.add_child(r)
+	cline = LineEdit.new()
+	cline.name = "cline"
+	cline.placeholder_text = "اكتب رسالة..."
+	cline.max_length = 90
+	cline.custom_minimum_size = Vector2(0, 42)
+	cline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cline.text_direction = Control.TEXT_DIRECTION_RTL
+	cline.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cline.add_theme_font_size_override("font_size", 18)
+	for q in ["normal", "focus"]:
+		cline.add_theme_stylebox_override(q, sb(Color(INK, 0.55 if q == "normal" else 0.9), 12, GOLD if q == "focus" else Color(1, 1, 1, 0.16), 10))
+	r.add_child(cline)
+	var go := func(t: String) -> void:
+		if t.strip_edges() == "":
+			cline.release_focus()
+			return
+		if not game.net.joined:
+			toast("ماكو اتصال هسه", true)
+		elif game.net.say(t):
+			cline.text = ""
+			cline.release_focus()
+			chat_fill()
+		else:
+			toast("شوية شوية، انتظر ثانية")
+	cline.text_submitted.connect(go)
+	var b := Button.new()
+	b.name = "csend"
+	b.custom_minimum_size = Vector2(46, 42)
+	b.focus_mode = Control.FOCUS_NONE
+	for z in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(z, sb(Color(GREEN, 0.9), 12, Color.TRANSPARENT, 4))
+	var i := TextureRect.new()
+	i.texture = Pages.tex("ic_send")
+	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	i.flip_h = true
+	i.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	i.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(i)
+	b.pressed.connect(func() -> void: go.call(cline.text))
+	r.add_child(b)
+	mini_chat()
+
+
+# آخر ثلاث رسائل
+func mini_chat() -> void:
+	if clist == null:
+		return
+	for c in clist.get_children():
+		clist.remove_child(c)
+		c.queue_free()
+	var l: Array = game.net.log_l
+	for i in range(maxi(0, l.size() - 3), l.size()):
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sb(Color(INK, 0.50), 9, Color.TRANSPARENT, 6))
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var t := RichTextLabel.new()
+		t.bbcode_enabled = true
+		t.fit_content = true
+		t.scroll_active = false
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.text_direction = Control.TEXT_DIRECTION_RTL
+		t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t.custom_minimum_size.x = 316
+		t.add_theme_font_override("normal_font", font)
+		t.add_theme_font_size_override("normal_font_size", 17)
+		t.push_paragraph(HORIZONTAL_ALIGNMENT_RIGHT, Control.TEXT_DIRECTION_RTL)
+		t.push_color(Color("7ee2a0") if l[i][2] else GOLD)
+		t.add_text(str(l[i][0]) + ": ")
+		t.pop()
+		t.push_color(TXT)
+		t.add_text(str(l[i][1]))
+		p.add_child(t)
+		clist.add_child(p)
+
+
 func chat() -> void:
 	var N: Node = game.net
 	N.fresh_n = 0
@@ -1196,6 +1347,7 @@ func chat() -> void:
 
 
 func chat_fill() -> void:
+	mini_chat()
 	game.net.fresh_n = 0
 	if chat_v == null or not is_instance_valid(chat_v):
 		return
@@ -1322,6 +1474,14 @@ func _slide(p: Node, t: String, v0: float, lo: float, hi: float, cb: Callable) -
 
 # ============ الحساب ============
 
+# حذف التقدم: سؤالين، لأن ما يرجع
+func wipe_ask() -> void:
+	var back := func() -> void: account("")
+	ask("تحذف كل تقدمك؟", "الفلوس والسيارات والملابس والمستوى تنمسح، وتبدي من الصفر", "اي، كمّل", func() -> void:
+		ask("آخر سؤال: متأكد؟", "بعد الحذف ما نگدر نرجّع أي شي. تسجيل دخولك يبقى", "احذف كلشي", func() -> void:
+			dark("نبدي من جديد", func() -> void: game.start_over()), back), back)
+
+
 func account(note: String) -> void:
 	var A: Node = game.acc
 	var back: Callable = title if game.mode == "menu" else menu
@@ -1347,10 +1507,25 @@ func account(note: String) -> void:
 				A.stop_wait()
 				account(""), BOX2, TXT)
 		"in":
-			lab(s, A.title(), 30, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-			lab(s, "تقدمك ينحفظ بحسابك ويرجع على أي جهاز", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-			btn(s, "تسجيل خروج", func() -> void:
-				ask("تسجيل خروج؟", "تقدمك محفوظ، ويرجع من تدخل مرة ثانية", "اي، سجّل خروج", A.out, func() -> void: account("")), RED, Color.WHITE, "exit")
+			var pn: String = "Google" if str(A.tok.get("prov", "")) == "google" else "Discord"
+			var bx := PanelContainer.new()
+			bx.add_theme_stylebox_override("panel", sb(Color(GREEN, 0.16), 16, GREEN, 14))
+			s.add_child(bx)
+			var br := row(bx, 14)
+			br.add_child(pic("check", 40, GREEN))
+			var bc := col(br, 0)
+			lab(bc, "انت مسجّل بـ %s" % pn, 26, TXT)
+			lab(bc, A.title(), 20, SUB)
+			lab(s, "تقدمك ينحفظ بحسابك ويرجع على أي جهاز", 19, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+			var bye := func() -> void: ask("تسجيل خروج؟", "تقدمك محفوظ، ويرجع من تدخل مرة ثانية", "اي، سجّل خروج", A.out, func() -> void: account(""))
+			for q in [["google", "Google", white, INK], ["discord", "Discord", Color("5865f2"), Color.WHITE]]:
+				var mine: bool = q[1] == pn
+				btn(s, ("مسجّل بـ %s" if mine else "ادخل بـ %s") % q[1], func() -> void:
+					if mine:
+						ask("انت مسجّل بـ %s" % pn, "تريد تسجّل خروج؟", "اي، سجّل خروج", A.out, func() -> void: account(""))
+					else:
+						ask("انت مسجّل بـ %s" % pn, "حتى تدخل بـ %s لازم تسجّل خروج أول" % q[1], "سجّل خروج", A.out, func() -> void: account("")), q[2] if mine else Color(q[2], 0.45), q[3], q[0], 56.0, 21).name = q[0]
+			btn(s, "تسجيل خروج", bye, RED, Color.WHITE, "exit").name = "out"
 		"out":
 			lab(s, "حسابك انفتح على جهاز ثاني", 27, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 			btn(s, "كمّل هنا", func() -> void: A._enter(), GREEN, Color.WHITE)
@@ -1370,7 +1545,9 @@ func account(note: String) -> void:
 				A.asked = true
 				A._keep()
 				if game.mode == "menu":
-					play()
+					cities()
 				else:
 					close(), BOX2, TXT, "user", 58.0, 21).name = "guest"
+	if A.st in ["in", "guest"] and game.S["made"]:
+		btn(s, "احذف البيانات وابدي من جديد", wipe_ask, Color(RED, 0.22), RED.lightened(0.3), "flip", 50.0, 19).name = "wipe"
 	btn(v, "الخصوصية", func() -> void: OS.shell_open(A.URL + "/functions/v1/login/privacy"), Color(BOX, 0.6), SUB, "", 42.0, 17)

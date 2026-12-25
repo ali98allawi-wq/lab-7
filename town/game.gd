@@ -168,6 +168,10 @@ func save() -> void:
 
 # مكان السيارة وحالتها تنكتب ببطاقتها
 func _keep_cars() -> void:
+	# مصلّحة كاملة: الطعجات تروح
+	for c in fleet:
+		if c.has_meta("card") and float(c.get_meta("card")["e"]) > 0.985 and c.dents.size() > 0:
+			c.dents.clear()
 	for c in fleet:
 		if c.has_meta("card"):
 			var q: Dictionary = c.get_meta("card")
@@ -336,7 +340,8 @@ func _fresh_cars() -> void:
 		for i in d.wh.size():
 			for k in ["x", "x0", "y", "spin"]:
 				d.wh[i][k] = c.wh[i][k]
-			d.wh[i]["node"].position.y = c.wh[i]["y"]
+			if not d.two:
+				d.wh[i]["node"].position.y = c.wh[i]["y"]
 		# بعيدة وگاعها ما محمل: تبقى ثابتة لحد ما نوصلها
 		d.freeze = true
 		c.queue_free()
@@ -364,6 +369,8 @@ func begin() -> void:
 	mode = "walk"
 	pad.visible = true
 	pad.driving = false
+	if ui.cbox == null:
+		ui.chat_box()
 	call_deferred("_first_car")
 	snd.level("menu", 0.0, 1.0)
 	if not S["made"]:
@@ -399,6 +406,8 @@ func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
 	_tuned(c, q)
 	c.puffs = _puff
 	c.set_meta("card", q)
+	if q.get("dn") is Array:
+		c.dents = q["dn"]
 	c.global_transform = Transform3D(Basis(Vector3.UP, yw), at)
 	c.reset_physics_interpolation()
 	fleet.append(c)
@@ -485,11 +494,11 @@ func _tuned(c: Car, q: Dictionary) -> void:
 	var en: float = float(m.get("en", 0))
 	var tu: float = float(m.get("tu", 0))
 	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6 * (1.0 + 0.04 * en + 0.02 * tu)
-	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0}.get(q["k"], 165000.0) * (1.0 + 0.08 * en + 0.10 * tu)
-	c.push = 8200.0 * (1.0 + 0.05 * en + 0.05 * tu)
+	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0, "scooter": 11000.0, "chopper": 42000.0, "tour": 52000.0, "race": 98000.0}.get(q["k"], 165000.0) * (1.0 + 0.08 * en + 0.10 * tu)
+	c.push = ({"scooter": 1000.0, "chopper": 2300.0, "tour": 2500.0, "race": 3300.0}.get(q["k"], 8200.0)) * (1.0 + 0.05 * en + 0.05 * tu)
 	c.stop_k = 1.0 + 0.10 * float(m.get("br", 0))
 	c.mu = 1.12 + 0.05 * float(m.get("ti", 0))
-	c.stiff = 0.22 + 0.07 * float(m.get("su", 0))
+	c.stiff = (0.22 if not c.two else 0.6) + 0.07 * float(m.get("su", 0))
 
 
 func add_xp(x: int) -> void:
@@ -1310,7 +1319,8 @@ func enter() -> void:
 	mode = "enter"
 	# من جهة الراكب: يصعد من بابه وبعدها يتحول لمكان السايق
 	var lp: Vector3 = c.global_transform.affine_inverse() * me.global_position
-	far_side = lp.x < 0.0 and _door_n(true) != ""
+	far_side = not c.two and lp.x < 0.0 and _door_n(true) != ""
+	bike_k = 0.0
 	shift_t = -1.0
 	me.stop_t = -1.0
 	me.land_t = -1.0
@@ -1335,6 +1345,14 @@ func leave() -> void:
 	car.on = false
 	pad.clear()
 	me.visible = true
+	if car.two:
+		bike_k = 1.0
+		var ct: Transform3D = car.global_transform
+		bike_at = ct * Vector3(0.75, 0, float(Cars.DATA[car.kind]["seat"][2]) + 0.2)
+		bike_at.y = _gy(bike_at)
+		bike_y = atan2(ct.basis.z.x, ct.basis.z.z)
+		_seat(0.0)
+		return
 	me.ride_start("exit_m")
 	_seat(0.0)
 
@@ -1412,7 +1430,84 @@ func _approach(dt: float) -> bool:
 	return false
 
 
+# الماطور: يلزم الستيرن، يعبر رجله فوگ المقعد، ويگعد. والنزول بالعكس
+var bike_k: float = 0.0
+var bike_at := Vector3.ZERO
+var bike_y: float = 0.0
+
+
+func _bike_seat(dt: float) -> void:
+	var drv: Node3D = car.model.get_meta("driver")
+	if mode == "enter":
+		if bike_k <= 0.0:
+			var side: float = 1.0 if (car.global_transform.affine_inverse() * me.global_position).x > 0.0 else -1.0
+			var go: Vector3 = car.global_transform * Vector3(0.62 * side, 0, float(Cars.DATA[car.kind]["seat"][2]) + 0.25)
+			var to: Vector3 = (go - me.global_position) * Vector3(1, 0, 1)
+			if to.length() > 0.35:
+				me.vel = lerpf(me.vel, 2.6, minf(1.0, dt * 6.0))
+				me.yaw = lerp_angle(me.yaw, atan2(to.x, to.z), minf(1.0, dt * 11.0))
+				me.rotation.y = me.yaw
+				me.global_position += to.normalized() * minf(to.length(), me.vel * dt)
+				me.global_position.y = lerpf(me.global_position.y, _gy(me.global_position), minf(1.0, dt * 14.0))
+				me.state("walk")
+				return
+			bike_at = me.global_position
+			bike_y = me.yaw
+		bike_k = minf(1.0, bike_k + dt / 1.2)
+	else:
+		bike_k = maxf(0.0, bike_k - dt / 1.0)
+	me.board(drv, bike_k, bike_at, bike_y)
+	if mode == "enter" and bike_k >= 1.0:
+		_bike_off()
+		_drive_on()
+		pad.queue_redraw()
+	elif mode == "leave" and bike_k <= 0.0:
+		_bike_off()
+		me.global_position = Vector3(bike_at.x, _gy(bike_at), bike_at.z)
+		me.yaw = bike_y
+		me.rotation = Vector3(0, bike_y, 0)
+		mode = "walk"
+		pad.driving = false
+		car = null
+		pad.queue_redraw()
+
+
+func _bike_off() -> void:
+	me.grips = []
+	me.pegs = []
+	me.lean = 0.0
+	me.feet_w = [0.0, 0.0]
+	me.rail = []
+	me.scale = Vector3.ONE
+	me.state("walk")
+	me.clip = ""
+	me.vel = 0.0
+
+
+# وگعة من الماطور بعد دعمة قوية: السايق يطير وماطوره يزحف
+func _throw_off(v: Vector3) -> void:
+	var c: Car = car
+	c.on = false
+	me.visible = true
+	me.global_position = c.global_position + Vector3(0, 0.55, 0)
+	me.yaw = atan2(v.x, v.z)
+	me.rotation = Vector3(0, me.yaw, 0)
+	me.scale = Vector3.ONE
+	mode = "walk"
+	car = null
+	pad.driving = false
+	pad.clear()
+	me.state("walk")
+	me.knock(v * 0.8 + Vector3(0, 1.0, 0))
+	hurt(clampf(v.length() * 1.1, 4.0, 28.0))
+	c.apply_torque_impulse(c.global_basis.z * c.mass * randf_range(0.5, 0.9) * (1.0 if randf() < 0.5 else -1.0))
+	pad.queue_redraw()
+
+
 func _seat(dt: float) -> void:
+	if car.two:
+		_bike_seat(dt)
+		return
 	if mode == "enter" and me.ride_on == "":
 		if not _approach(dt):
 			return
@@ -1446,11 +1541,14 @@ func _seat(dt: float) -> void:
 		me.lock = ""
 		_shift(0.0, drv, atan2(f.x, f.z))
 		return
+	var soft: bool = me.ride_low
 	me.ride_end()
 	_door(0.0)
 	if into:
 		_drive_on()
 	else:
+		if soft:
+			me.dip_v = -2.4
 		me.rotation = Vector3(0, me.yaw, 0)
 		me.global_position.y = _gy(me.global_position)
 		mode = "walk"
@@ -1634,6 +1732,10 @@ func _audio() -> void:
 	if car != null and car.hit > 0.0:
 		var h: float = car.hit
 		car.hit = 0.0
+		if car.two and mode == "drive" and h > 5.0:
+			_throw_off(car.pre_v)
+			snd.hit("crash", 1.0)
+			return
 		if h > 0.7:
 			shake = maxf(shake, clampf(h * 0.16, 0.12, 1.0))
 			if t - _hs > 0.18:
@@ -1929,6 +2031,7 @@ func _drive(dt: float, ok: bool) -> void:
 			fuel_warn = 60.0
 			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
 	if car.hit > 1.6 and not q.is_empty():
+		q["dn"] = car.dents
 		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
 		if car.hit > 7.0:
 			hurt((car.hit - 6.0) * 2.2)
@@ -2229,3 +2332,9 @@ func got_hit(k: float, f: Vector3) -> void:
 	pad.flash = 1.0
 	snd.hit("punch", 0.9)
 	S["hp"] = maxf(5.0, float(S["hp"]) - k)
+
+
+func start_over() -> void:
+	mode = "menu"
+	ready_ok = false
+	acc.start_over()

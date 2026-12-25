@@ -424,7 +424,7 @@ static func anyone(i: int) -> Dictionary:
 	else:
 		w["hair"] = p.call(["short01", "short02", "short04", "short04", "culturalibre_hair_05", "short03", "", "cortu_short_messy_hair"])
 		w["brow"] = p.call(["eyebrow001", "eyebrow002", "eyebrow003", "eyebrow004"])
-		w["beard"] = p.call(["", "full", "full", "stub", "stub", "beard_goatee", "beard_short"])
+		w["beard"] = p.call(["", "full", "full", "stub", "stub", "beard_short"])
 		w["top"] = p.call(["male_casualsuit02_top", "male_casualsuit03_top", "male_casualsuit04_top", "male_casualsuit04_top", "male_casualsuit05_top", "male_casualsuit06_top", "namuhekam_male_polo_shirt", "male_elegantsuit01_top"])
 		w["bot"] = p.call(["male_casualsuit02_bot", "male_casualsuit04_bot", "toigo_wool_pants", "male_elegantsuit01_bot"])
 		w["shoes"] = p.call(["shoes01", "shoes02", "shoes04", "shoes05", "toigo_ankle_boots_male"])

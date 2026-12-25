@@ -16,10 +16,10 @@ const DATA := {
 	"sport": {"n": "شهاب", "t": "سوبر سبورت", "v": 95, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
 	"suv": {"n": "الحصان", "t": "جيب عالي", "v": 48, "mx": 185.0, "acc": 5.6, "art": "suv", "floor": 0.48, "rec": -0.1, "seat": [0.42, 0.88, -0.20], "back": [-0.42, 0.88, -0.95], "l": 2.56, "w": 1.08, "top": 1.86, "side": 1.85, "off": -0.16},
 	"bike": {"n": "بايسكل", "t": "بلا بانزين", "v": 0.35, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
-	"scooter": {"n": "زاجل", "t": "سكوتر", "v": 2.5, "mx": 95.0, "acc": 3.6, "art": "scooter", "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
-	"chopper": {"n": "الصقر", "t": "چوپر", "v": 8, "mx": 165.0, "acc": 6.0, "art": "chopper", "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
-	"tour": {"n": "الرحّال", "t": "ماطور سفر", "v": 10, "mx": 190.0, "acc": 6.4, "art": "tour", "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
-	"race": {"n": "الريح", "t": "ماطور سباق", "v": 14, "mx": 285.0, "acc": 10.5, "art": "race", "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
+	"scooter": {"n": "زاجل", "t": "سكوتر", "v": 2.5, "mx": 95.0, "acc": 3.6, "art": "scooter", "top": 1.15, "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
+	"chopper": {"n": "الصقر", "t": "چوپر", "v": 8, "mx": 165.0, "acc": 6.0, "art": "chopper", "top": 1.2, "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
+	"tour": {"n": "الرحّال", "t": "ماطور سفر", "v": 10, "mx": 190.0, "acc": 6.4, "art": "tour", "top": 1.3, "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
+	"race": {"n": "الريح", "t": "ماطور سباق", "v": 14, "mx": 285.0, "acc": 10.5, "art": "race", "top": 1.15, "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
 	"taxi": {"n": "تكسي بغداد", "t": "تكسي", "v": 14, "mx": 150.0, "acc": 5.0, "art": "taxi", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "side": 1.75},
 	"tipper": {"n": "القلاب", "t": "شاحنة", "v": 70, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.9, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
 	"semi": {"n": "التريلة", "t": "رأس تريلة", "v": 85, "mx": 125.0, "acc": 3.2, "art": "semi", "floor": 1.22, "rec": -0.05, "seat": [0.52, 1.60, 0.70], "back": [-0.52, 1.60, 0.70], "l": 3.85, "w": 1.3, "top": 3.4, "side": 2.4},
@@ -52,6 +52,11 @@ float fn(vec3 x) {
 	return mix(mix(mix(fh(i), fh(i + vec3(1,0,0)), f.x), mix(fh(i + vec3(0,1,0)), fh(i + vec3(1,1,0)), f.x), f.y),
 		mix(mix(fh(i + vec3(0,0,1)), fh(i + vec3(1,0,1)), f.x), mix(fh(i + vec3(0,1,1)), fh(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
+// طعجات: مكان كل وحدة بالعالم وعمقها، ومركز السيارة
+uniform int dent_n = 0;
+uniform vec4 dent[6];
+uniform vec3 dent_c;
+varying float dk;
 // كم رغوة بهذي النقطة: الجهة المرشوشة، وتسيل لجوّه بخطوط
 float foam_of(vec3 p, out float puff) {
 	vec3 q = abs(p) / foam_z;
@@ -68,6 +73,19 @@ float foam_of(vec3 p, out float puff) {
 	return max(smoothstep(need - 0.10, need + 0.10, v * 1.12 - 0.05), smoothstep(0.0, 0.5, v) * (0.5 + 0.2 * fine));
 }
 void vertex() {
+	dk = 0.0;
+	if (dent_n > 0) {
+		vec3 dw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		vec3 mv = vec3(0.0);
+		for (int di = 0; di < dent_n; di++) {
+			float dr = 0.42 + dent[di].w * 1.8;
+			float a = smoothstep(dr, dr * 0.15, distance(dw, dent[di].xyz)) * dent[di].w;
+			a *= 0.55 + 0.9 * fn(VERTEX * 8.0);
+			mv += normalize(dent_c - dw + vec3(0.0, 0.0001, 0.0)) * a;
+			dk = max(dk, a * 6.0);
+		}
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * mv;
+	}
 	if (foam_on > 0.5) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
 		fp = vec3(w.x * foam_h.y - w.z * foam_h.x, w.y, w.x * foam_h.x + w.z * foam_h.y);
@@ -114,6 +132,11 @@ void fragment() {
 			SPECULAR = mix(SPECULAR, 0.3, k);
 			EMISSION = mix(EMISSION, fc * 0.10, k);
 		}
+	}
+	// خدوش حوالين الطعجة
+	if (dk > 0.05) {
+		float sc = smoothstep(0.42, 0.62, fn(lp * vec3(34.0, 9.0, 34.0))) * clamp(dk, 0.0, 1.0);
+		ALBEDO = mix(ALBEDO, vec3(0.11, 0.115, 0.12), sc * 0.8);
 	}
 }
 "
@@ -536,6 +559,11 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 			look = look.duplicate()
 			look["cover"] = "helmet"
 			look["coverc"] = tone(c)
+		if look.has("mh") and not str(look["mh"].get("hat", "")).begins_with("helm") and str(look["mh"].get("hat", "")) != "culturalibre_motorcycle_helmet":
+			look = look.duplicate()
+			look["mh"] = look["mh"].duplicate()
+			look["mh"]["hat"] = "culturalibre_motorcycle_helmet"
+			look["mh"].erase("hatc")
 		var man: Node3D = _rider(look, Vector3.ZERO, [gr, Vector3(-gr.x, gr.y, gr.z)], [pg, Vector3(-pg.x, pg.y, pg.z)], d["lean"])
 		hull.add_child(man)
 		_sit_at(man, v3(d["seat"]))

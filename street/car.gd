@@ -24,6 +24,8 @@ var push: float = 8200.0
 var stop_k: float = 1.0
 var stiff: float = 0.22
 var last_v := Vector3.ZERO
+# السرعة قبل آخر دعمة
+var pre_v := Vector3.ZERO
 var skid: float = 0.0
 var wheelspin: float = 0.0
 var base: float = 1.45
@@ -33,11 +35,17 @@ var marks: MultiMesh
 static var mark_i: int = 0
 var sh: Node3D
 var hull_y: float = 0.0
+var hull_n: Node3D = null
 var flat_t: float = 0.0
 const MARKS := 1800
 static var tops: Dictionary = {}
 # سيارة تمشي وحدها
 var npc: bool = false
+
+
+# ماطور: تايرين يبينون وأربع نقاط توازن، والبدي يميل بالاستدارة
+var two: bool = false
+var lean: float = 0.0
 
 
 # مواصفات سيارة اللاعب: نظافة وتعديلات
@@ -49,6 +57,7 @@ var tired: float = 1.0
 
 func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) -> void:
 	kind = k
+	two = Cars.TWO.has(k)
 	marks = mk
 	var d: Dictionary = Cars.DATA[k]
 	var c: Dictionary = {"k": k, "c": hex, "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
@@ -56,6 +65,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 		c[q] = spec[q]
 	model = cars.make_player(c, look, 1)
 	add_child(model)
+	hull_n = model.get_meta("hull")
 	for n in model.get_children():
 		if n is MeshInstance3D and n.mesh is PlaneMesh:
 			sh = n
@@ -108,8 +118,28 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	pm.friction = 0.22
 	pm.bounce = 0.12
 	physics_material_override = pm
-	var top: float = d["top"]
+	var top: float = d.get("top", 1.1)
 	# البدي مرفوع عن الگاع حتى التاير يصعد الرصيف قبل البدي
+	if two:
+		mass = 300.0 if k == "scooter" else 420.0
+		center_of_mass = Vector3(0, 0.30, 0.0)
+		inertia = Vector3(mass * 0.75, mass * 0.60, mass * 0.34)
+		for q in [[Vector3(0.44, 0.52, hl * 1.72), Vector3(0, 0.56, 0)], [Vector3(0.50, 0.55, 0.62), Vector3(0, 1.10, -0.25)]]:
+			var cs := CollisionShape3D.new()
+			var cv := ConvexPolygonShape3D.new()
+			cv.points = _bevel(q[0], 0.10)
+			cs.shape = cv
+			cs.position = q[1]
+			add_child(cs)
+		var iv: Transform3D = model.global_transform.affine_inverse()
+		for w in model.get_meta("wheels"):
+			var p: Vector3 = iv * (w[0] as Node3D).global_position
+			for x in [-0.36, 0.36]:
+				wh.append({"at": Vector3(x, 0, p.z), "r": p.y, "x": 0.0, "xv": 0.0, "spin": 0.0, "w": 0.0, "slip": 0.0, "on": false, "p": Vector3.ZERO, "n": Vector3.UP, "load": mass * 9.8 / 4.0, "node": w[0], "pivot": w[1], "front": p.z > 0.0, "y": p.y, "last": Vector3.INF, "x0": x})
+		base = absf(float(wh[0]["at"].z) - float(wh[2]["at"].z))
+		track = 0.72
+		stiff = 0.6
+		return
 	for q in [[Vector3(hw * 1.86, top * 0.36, hl * 1.80), Vector3(0, top * 0.44, off)], [Vector3(hw * 1.80, top * 0.20, hl * 1.94), Vector3(0, top * 0.46, off)], [Vector3(hw * 1.45, top * 0.40, hl * 1.05), Vector3(0, top * 0.78, off - 0.25)]]:
 		var cs := CollisionShape3D.new()
 		var cv := ConvexPolygonShape3D.new()
@@ -186,6 +216,10 @@ func _physics_process(dt: float) -> void:
 	side_v = linear_velocity.dot(rt)
 	# تغير السرعة المفاجئ = دعمة
 	var dv: float = (linear_velocity - last_v).length()
+	if dv > 3.0:
+		pre_v = last_v
+	if get_contact_count() > 0 and dv > 2.4 and not two:
+		add_dent((last_v - linear_velocity).normalized(), clampf(dv * 0.016, 0.035, 0.19))
 	last_v = linear_velocity
 	if get_contact_count() > 0 and dv > 0.25:
 		hit = maxf(hit, dv)
@@ -338,7 +372,7 @@ func _marks() -> void:
 		var l: Vector3 = p - Vector3(q["last"])
 		if l.length() < 0.22:
 			continue
-		var x: Vector3 = Vector3(q["n"]).cross(l).normalized() * 0.23
+		var x: Vector3 = Vector3(q["n"]).cross(l).normalized() * (0.23 if not two else 0.12)
 		marks.set_instance_transform(mark_i, Transform3D(Basis(x, q["n"], l * 1.02), (p + Vector3(q["last"])) * 0.5))
 		marks.set_instance_color(mark_i, Color(0.02, 0.02, 0.022, clampf(q["slip"] / 9.0, 0.25, 0.80)))
 		mark_i = (mark_i + 1) % MARKS
@@ -349,7 +383,25 @@ func _process(dt: float) -> void:
 	if model == null:
 		return
 	# التايرات تصعد وتنزل وحدها، والبدي يميل ويه الجسم الحقيقي
+	_show_dents()
+	if two:
+		var su2: float = 0.0
+		for q in wh:
+			su2 += float(q["x"]) / 4.0
+			q["pivot"].rotation.x = q["spin"]
+		hull_n.position.y = lerpf(hull_n.position.y, su2, minf(1.0, dt * 30.0))
+		# الميلان حسب السرعة والاستدارة، والواگف على جنبه يتكي على رجله
+		var a2: float = clampf(atan(v * v * tan(steer) / maxf(base, 0.8) / 9.8), -0.72, 0.72)
+		if not on and absf(v) < 0.5:
+			a2 = -0.13
+		lean = lerpf(lean, a2, minf(1.0, dt * 6.0))
+		model.rotation.z = lean
+		if model.has_meta("fork"):
+			var fk: Array = model.get_meta("fork")
+			fk[0].quaternion = fk[1] * Quaternion(Vector3.UP, -steer * 0.8)
 	for q in wh:
+		if two:
+			break
 		var y: float = q["r"] + q["x"]
 		q["y"] = lerpf(q["y"], y, minf(1.0, dt * 40.0))
 		q["node"].position.y = q["y"]
@@ -360,7 +412,9 @@ func _process(dt: float) -> void:
 		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 5.0)
 	var man: Node3D = model.get_meta("driver")
 	man.visible = on
-	if on:
+	if on and two:
+		man.turn = steer * 0.8
+	elif on:
 		man.turn = steer * 1.6
 		var c: Vector3 = ((man.get_meta("h")[0] + man.get_meta("h")[1]) * 0.5 - man.position) / man.scale.x
 		var a: float = clampf(steer * 3.0, -1.2, 1.2)
@@ -380,9 +434,56 @@ func _process(dt: float) -> void:
 				su += Vector3(q["p"]).y
 				cnt += 1.0
 		gy = su / cnt if cnt > 0.0 else 0.0
-		sh.visible = cnt > 2.0
+		sh.visible = cnt > (2.0 if not two else 1.0)
 		sh.global_transform = Transform3D(Basis(Vector3.UP, atan2(f.x, f.z)).scaled(Vector3(0.88, 1, 0.94)), Vector3(at.x, gy + 0.018, at.z))
 
 
 func kmh() -> int:
 	return int(roundf(absf(v) * 3.6))
+
+
+# الطعجات بمكان السيارة: [x, y, z, العمق]
+var dents: Array = []
+
+
+# d: اتجاه الشي الي ضربها
+func add_dent(d: Vector3, k: float) -> void:
+	var l: Vector3 = global_transform.basis.inverse() * d
+	l.y = 0.0
+	if l.length() < 0.2:
+		return
+	var dt2: Dictionary = Cars.DATA[kind]
+	var hw: float = float(dt2["w"]) * 0.96
+	var hl: float = float(dt2["l"]) * 0.97
+	var t: float = minf(hw / maxf(absf(l.x), 0.001), hl / maxf(absf(l.z), 0.001))
+	var p: Vector3 = l * t
+	if absf(p.z) > hl * 0.9:
+		p.x += randf_range(-0.45, 0.45)
+	else:
+		p.z += randf_range(-0.6, 0.6)
+	p.x = clampf(p.x, -hw, hw)
+	p.y = randf_range(0.5, 0.8) + hull_y
+	# قريبة من وحدة قديمة: تزيد عمقها
+	for q in dents:
+		if Vector3(q[0], q[1], q[2]).distance_to(p) < 0.55:
+			q[3] = minf(0.24, float(q[3]) + k * 0.6)
+			return
+	dents.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(k, 0.001)])
+	if dents.size() > 6:
+		dents.pop_front()
+
+
+func _show_dents() -> void:
+	var m: ShaderMaterial = model.get_meta("mat")
+	m.set_shader_parameter("dent_n", dents.size())
+	if dents.is_empty():
+		return
+	var t: Transform3D = get_global_transform_interpolated()
+	var a: PackedVector4Array = []
+	for q in dents:
+		var p: Vector3 = t * Vector3(q[0], q[1], q[2])
+		a.append(Vector4(p.x, p.y, p.z, q[3]))
+	while a.size() < 6:
+		a.append(Vector4.ZERO)
+	m.set_shader_parameter("dent", a)
+	m.set_shader_parameter("dent_c", t * Vector3(0, 0.55 + hull_y, 0))
