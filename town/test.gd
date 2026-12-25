@@ -112,6 +112,7 @@ func hands() -> void:
 	g.put_me(g.home(), 0.0)
 	await wait(0.5)
 	var p0: Vector3 = g.me.global_position
+	print("HANDS ", g.mode, " ", g.pad.driving, " ", g.car.v if g.car != null else 0.0, " ", g.want_out)
 	var b: Vector2 = g.pad.base()
 	touch(b, true, 0)
 	await drag(b, b + Vector2(0, -90), 0)
