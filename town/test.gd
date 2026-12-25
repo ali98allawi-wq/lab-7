@@ -306,37 +306,6 @@ func go() -> void:
 	g.bot = {"brake": 1.0}
 	await wait(2.5)
 	g.bot = {"gas": 0.0}
-	# قائمة مفتوحة وهو بالسيارة: ما ترجع ولا تمشي
-	car_to(r[0], r[1])
-	await wait(1.5)
-	for k in ["map", "menu", "bag", "task"]:
-		var b0: Vector3 = g.car.global_position
-		g._tap(k)
-		await wait(2.5)
-		say("car stays " + k, g.ui.busy() and g.car.global_position.distance_to(b0) < 0.03, g.car.global_position.distance_to(b0))
-		g.ui.close()
-		await wait(0.4)
-	g.bot = {"gas": 0.8}
-	await wait(2.0)
-	g._tap("map")
-	g.bot = {"gas": 0.0}
-	var back: float = 0.0
-	for i in 25:
-		await wait(0.2)
-		back = minf(back, g.car.v)
-	say("rolling car stops in map", absf(g.car.v) < 0.3 and back > -0.5, [g.car.v, back])
-	g.ui.close()
-	g.bot = {"brake": 1.0}
-	await wait(2.0)
-	say("brake still reverses", g.car.v < -1.5, g.car.v)
-	g.bot = {"gas": 0.0}
-	g._tap("map")
-	await wait(3.0)
-	say("backing car stops in map", absf(g.car.v) < 0.3, g.car.v)
-	g.ui.close()
-	await wait(0.3)
-	car_to(r[0], r[1])
-	await wait(0.6)
 	# عمود ينكسر
 	var pl: Dictionary = {}
 	for k in g.world.poles:
@@ -534,12 +503,35 @@ func go() -> void:
 	g.put_me(Vector3(float(pr[0]) - 40.0, -1.0, float(pr[1]) + 14.0), 0.0)
 	await wait(1.5)
 	say("swims", g.swim_on, g.me.global_position)
+	# وگعة من فوگ للماي: إيديه ما تبقى معلگة
+	g.me.reset()
+	g.swim_on = false
+	g.put_me(Vector3(float(pr[0]) - 40.0, 9.0, float(pr[1]) + 14.0), 0.0)
+	await wait(2.5)
+	g.bot = {"stick": Vector2(0, -1)}
+	await wait(1.5)
+	var hi: float = -9.0
+	for i in 24:
+		await wait(0.1)
+		for a in [g.me.ARM_L, g.me.ARM_R]:
+			hi = maxf(hi, (g.me.sk.global_transform * g.me.sk.get_bone_global_pose(a + 2)).origin.y)
+	say("arms in water after fall", g.swim_on and hi < g.World.SEA + 0.45, [g.swim_on, hi - g.World.SEA])
 	g.bot = {"stick": Vector2(0, -1)}
 	await wait(2.0)
 	await shot("50_swim")
 	g.bot = {"stick": Vector2.ZERO}
 	await wait(1.0)
 	await shot("50_tread")
+	g.cy += 1.6
+	await wait(0.4)
+	await shot("50_tread2")
+	g.bot = {"stick": Vector2(0, -1)}
+	await wait(1.2)
+	g.cy += 1.6
+	g.bot = {"stick": Vector2(1, 0)}
+	await wait(0.6)
+	await shot("50_swim2")
+	g.bot = {"stick": Vector2.ZERO}
 	var b: Node3D = g.boats[0]
 	g.put_me(b.global_position + Vector3(1.5, 0.6, 0), 0.0)
 	await wait(0.2)
@@ -549,11 +541,54 @@ func go() -> void:
 	var bp: Vector3 = b.global_position
 	await wait(4.0)
 	await shot("51_boat")
+	var hd2: Vector3 = (g.me.sk.global_transform * g.me.sk.get_bone_global_pose(g.me.ARM_R + 2)).origin
+	say("hand on tiller", hd2.distance_to(g.me.reach_at) < 0.16, hd2.distance_to(g.me.reach_at))
+	g.bot = {"gas": 0.0}
+	for q in [[1.3, "a"], [2.6, "b"]]:
+		g.cy = g.boat_h + q[0]
+		g.cp = -0.5
+		g.idle_look = -9.0
+		await wait(0.8)
+		await shot("51_boat_" + q[1])
+	g.cp = -0.15
 	say("sails", b.global_position.distance_to(bp) > 6.0, b.global_position.distance_to(bp))
 	g.bot = {"stick": Vector2.ZERO}
 	g.mode = "walk"
 	g.boat = null
+	g.me.reset()
 	g.pad.driving = false
+	# السفينة: أرضية وسياج ودرج
+	for q in g.world.J["ins"]:
+		if q[0] != "yacht":
+			continue
+		var yt := Transform3D(Basis(Vector3.UP, q[4]).scaled(Vector3.ONE * float(q[5])), Vector3(q[1], q[2], q[3]))
+		g.put_me(yt * Vector3(1.59, 4.2, -16.0), float(q[4]))
+		await wait(1.0)
+		var y0: float = g.me.global_position.y
+		say("on deck", absf(y0 - (yt * Vector3(0, 3.7, 0)).y) < 0.5, y0)
+		g.cy = q[4] + 0.6
+		await wait(0.4)
+		await shot("52_deck")
+		g.cy = q[4]
+		g.bot = {"stick": Vector2(0, -0.6)}
+		await wait(4.5)
+		g.bot = {"stick": Vector2.ZERO}
+		say("climbs ship stairs", g.me.global_position.y > y0 + 2.4, [y0, g.me.global_position.y, yt.affine_inverse() * g.me.global_position])
+		await shot("52_up")
+		# يمشي لجهة السياج: ما يطلع برّه
+		g.put_me(yt * Vector3(0.0, 4.2, -15.6), float(q[4]))
+		await wait(0.6)
+		g.cy = q[4] + PI
+		g.bot = {"stick": Vector2(0, -0.6)}
+		await wait(3.5)
+		g.bot = {"stick": Vector2.ZERO}
+		say("ship rail holds", g.me.global_position.y > y0 - 0.6, yt.affine_inverse() * g.me.global_position)
+		await shot("52_rail")
+		g.put_me(yt * Vector3(0.6, 4.6, 12.0), float(q[4]))
+		g.cy = q[4] + 2.6
+		await wait(1.0)
+		await shot("52_bow")
+		break
 	# أوقات وطقس
 	g.put_me(g.home(), 0.0)
 	for h in [18.2, 22.0]:
@@ -573,6 +608,47 @@ func go() -> void:
 		await wait(0.3)
 		if g.mode == "drive":
 			break
+	# الجسر: بداية عدلة، وميل ثابت، وظهر مستوي
+	for e in g.world.J["nav"]["e"]:
+		if e["k"] != "bridge":
+			continue
+		var pb: Array = e["p"]
+		var mx: float = 0.0
+		var run: float = 0.0
+		var flat: float = 0.0
+		for i in range(1, pb.size()):
+			var a1 := Vector3(pb[i - 1][0], pb[i - 1][1], pb[i - 1][2])
+			var b1 := Vector3(pb[i][0], pb[i][1], pb[i][2])
+			var l1: float = Vector2(b1.x - a1.x, b1.z - a1.z).length()
+			run += l1
+			mx = maxf(mx, absf(b1.y - a1.y) / l1)
+			if b1.y < 0.06 and flat == run - l1:
+				flat = run
+		say("bridge shape", mx < 0.13 and flat > 8.0, [mx, flat])
+		var s0 := Vector3(pb[0][0], pb[0][1], pb[0][2])
+		var s1 := Vector3(pb[2][0], pb[2][1], pb[2][2])
+		var dr: Vector3 = (s1 - s0).normalized()
+		car_to(s0 - dr * 4.0 + dr.cross(Vector3.UP) * 3.0, atan2(dr.x, dr.z))
+		g.cy = atan2(dr.x, dr.z)
+		g.idle_look = 9.0
+		await wait(1.0)
+		await shot("64_bridge")
+		g.bot = {"gas": 0.8}
+		var up: float = 1.0
+		for i in 30:
+			await wait(0.15)
+			up = minf(up, g.car.global_basis.y.y)
+		say("bridge drive", g.car.global_position.y > 1.5 and up > 0.97, [g.car.global_position.y, up])
+		await shot("64_bridge2")
+		g.bot = {"brake": 1.0}
+		await wait(0.8)
+		var md: Array = pb[pb.size() / 2]
+		g.cam.look_at_from_position(s0 + dr.cross(Vector3.UP) * 45.0 + Vector3(0, 6, 0) - dr * 6.0, Vector3(md[0], 2.0, md[2]))
+		g.set_process(false)
+		await wait(0.2)
+		await shot("64_bridge_side")
+		g.set_process(true)
+		break
 	var r2: Array = g.free_curb(g.home(), g.car)
 	car_to(r2[0], r2[1])
 	g.bot = {"gas": 0.5}

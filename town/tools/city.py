@@ -31,7 +31,8 @@ for j in range(len(ZS)):
         L=XS[i+1]-XS[i];n=max(6,int(L/6));uv=np.stack([lin(XS[i],XS[i+1],n+1),np.full(n+1,ZS[j])],1);hw=8. if j in AV_R else 5.5
         if i==RIV:
             if j not in(1,4,6):continue
-            t=lin(0,1,n+1);h=6.2 if j!=6 else 5.4;ys=h*np.sin(np.pi*np.clip(t*1.12-.06,0,1))**1.25*1.;edge((i,j),(i+1,j),uv,8.,2.2,'bridge',ys)
+            # الجسر: شارع عدل، بعده طلعة بميل ثابت، وظهر الجسر مستوي
+            n=int(L/2.5);uv=np.stack([lin(XS[i],XS[i+1],n+1),np.full(n+1,ZS[j])],1);W_=warp(uv);s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(W_,axis=0),axis=1))];e_=np.minimum(s_,s_[-1]-s_);A_,B_,C_=20.,64.,9.;g_=np.clip(np.minimum((e_-A_)/C_,(B_-e_)/C_),0,1);fine=np.linspace(0,s_[-1]/2,2000);gf=np.clip(np.minimum((fine-A_)/C_,(B_-fine)/C_),0,1);hf=np.cumsum(gf);hf=hf/hf[-1]*3.8;ys=np.interp(e_,fine,hf);print('bridge',round(s_[-1]),'slope %.3f'%(np.gradient(ys,s_).max()));edge((i,j),(i+1,j),uv,8.,2.2,'bridge',ys)
         else:edge((i,j),(i+1,j),uv,hw)
 for i in range(len(XS)):
     for j in range(len(ZS)-1):

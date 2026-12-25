@@ -11,8 +11,11 @@ P1=lambda q:True
 p('play_a',GL(F+'playground (1).glb'),None,9000,.001,mind=(0,.3),rat=(.35,),far=True);p('play_b',GL(F+'playground.glb'),None,5500,.0012,mind=(0,.3),rat=(.35,),skip=[],far=True)
 p('fount',GL(F+'fountain.glb'),None,7000,1.5,big=True,rat=(.25,),err=(.03,))
 p('tuk',GL(F+'tuk_tuk_rikshaw.glb'),None,7000,1.05,glass=['Glass','glass'],rat=(.3,),big=False)
-p('boat',GL(F+'motor_boat.glb'),None,7000,.2,-90,rat=(.3,));p('yacht',GL(F+'yacht_ii.glb'),None,16000,.34,rat=(.35,),mind=(0,.5),err=(.1,),far=True)
+p('boat',GL(F+'motor_boat.glb'),None,7000,.2,-90,rat=(.3,));p('yacht',GL(F+'yacht_ii.glb'),None,16000,.34,rat=(.35,),mind=(0,.5),err=(.1,),far=True,col=6500)
+# درج السفينة: ميل أملس فوگ الدرجات حتى يصعد عليه
+o_,n_=KIT['yacht']['col'];X_=np.frombuffer(bytes(blob),'<f4',n_*3,o_).reshape(-1,3);r_=np.array([[1.10,3.72,-14.98],[2.08,3.72,-14.98],[2.08,6.86,-11.84],[1.10,6.86,-11.84]]);X_=np.vstack([X_,r_[[0,2,1]],r_[[0,3,2]]]).astype('<f4');KIT['yacht']['col']=[len(blob),len(X_)];blob.extend(X_.tobytes())
 p('bike',GL(F+'classic_bicycle__lowpoly__game_ready.glb'),None,5200,.29,rat=(.3,),mind=(0,.15))
+p('wreck',GL('/mnt/user-data/uploads/73fee1cc-dirty_lada_lowpoly_from_scan.glb'),None,4200,.0188,big=True,rat=(.3,))
 p('crate2',GL(F+'low-poly_fruit_box_assets.glb'),None,900,1.)
 PHG=lambda n:GL(F+f'x_{n}_1k.gltf/{n}_1k.gltf')
 p('coffee',PHG('CoffeeCart_01'),None,5000);p('boulder',PHG('boulder_01'),None,900,1.,rat=(.3,),err=(.06,));p('covered',PHG('covered_car'),None,3500);p('barrc',PHG('concrete_road_barrier'),None,700)

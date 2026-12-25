@@ -96,6 +96,9 @@ var jv: float = 3.5
 var jl: float = 9.0
 var jside: float = 1.0
 var fw: float = 0.0
+# إيد تمسك شي ثابت بالعالم (مسكة ماطور البلم)
+var reach_w: float = 0.0
+var reach_at := Vector3.ZERO
 # الوگعة: الحركة المسجلة ومكان بدايتها، أو وگعة فيزيائية بعد ضربة سيارة
 var fk: float = 0.0
 var fy: float = 0.0
@@ -782,6 +785,16 @@ func reset() -> void:
 	land_t = -1.0
 	vel = 0.0
 	last = Vector3.INF
+	# وضعية السقوط والهبطة ما تبقى معلگة بالسباحة أو البلم
+	vy = 0.0
+	fw = 0.0
+	air = 0.0
+	air_k = 0.0
+	dip = 0.0
+	dip_v = 0.0
+	pel = 0.0
+	fo = [0.0, 0.0]
+	reach_w = 0.0
 	state("walk")
 
 
@@ -1125,6 +1138,11 @@ func _climb_pose() -> void:
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
 		if jk == 0:
 			_fly_pose(fw)
+		return
+	if reach_w > 0.0:
+		var rp: Vector3 = global_transform.affine_inverse() * reach_at
+		_ik(ARM_R, rp, rp + Vector3(-0.8, -0.3, -0.5), reach_w, false)
+		_grip(ARM_R, 0.8 * reach_w, 0.9 * reach_w, 0.4 * reach_w)
 		return
 	_ground_pose(dt)
 	if fw > 0.0 and jk == 0:

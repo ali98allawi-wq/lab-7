@@ -73,6 +73,8 @@ void fragment() {
 	ALBEDO = c;
 }
 "
+# مجسمات وجوهها مقلوبة بالأصل: تنرسم من الجهتين حتى ما تبين أرضيتها وسقوفها مفتوحة
+const TWO := ["boat", "yacht", "gas", "office", "corp"]
 const LEAF := "
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
@@ -184,11 +186,21 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D wave : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deep : filter_linear, repeat_disable;
 uniform vec4 box;
+// مكان البلام واتجاهها: الماي ما ينرسم جواها
+uniform vec4 hull[4];
 global uniform float night;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, 1.0); }
 void fragment() {
 	vec2 p = wp.xz;
+	for (int i = 0; i < 4; i++) {
+		vec2 o = p - hull[i].xy;
+		if (dot(o, o) < 9.0) {
+			float z = dot(o, hull[i].zw);
+			float x = abs(o.x * hull[i].w - o.y * hull[i].z);
+			if (z > -1.9 && z < 1.95 && x < 0.80 - 0.26 * smoothstep(-1.0, -1.9, z) - 0.62 * pow(smoothstep(0.6, 2.2, z), 1.3)) { discard; }
+		}
+	}
 	float far = smoothstep(30.0, 420.0, -VERTEX.z);
 	vec3 a = texture(wave, p * 0.043 + vec2(TIME * 0.013, TIME * 0.007)).rgb;
 	vec3 b = texture(wave, p.yx * 0.111 + vec2(-TIME * 0.021, TIME * 0.016)).rgb;
@@ -294,7 +306,7 @@ func _sh(code: String) -> Shader:
 
 
 func _mats() -> void:
-	for q in [["s", "", "arr_s.jpg", ""], ["l", "", "arr_l.jpg", ""], ["c", ", cull_disabled", "arr_c.png", "	ALPHA = t.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.45;"]]:
+	for q in [["s", "", "arr_s.jpg", ""], ["l", "", "arr_l.jpg", ""], ["s2", ", cull_disabled", "arr_s.jpg", "	if (!FRONT_FACING) { NORMAL = -NORMAL; }"], ["c", ", cull_disabled", "arr_c.png", "	ALPHA = t.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.45;"]]:
 		var m := ShaderMaterial.new()
 		m.shader = _sh(KIT % [q[1], q[3]])
 		m.set_shader_parameter("tex", load("res://data/" + q[2]))
@@ -363,7 +375,7 @@ func mesh(n: String) -> ArrayMesh:
 			if not ix[i].is_empty() and i - 1 < q["e"].size() and ix[i].size() < ix[0].size():
 				lods[float(q["e"][i - 1])] = ix[i]
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, fl)
-		am.surface_set_material(am.get_surface_count() - 1, mat[s["a"]])
+		am.surface_set_material(am.get_surface_count() - 1, mat["s2" if s["a"] == "s" and n in TWO else s["a"]])
 	meshes[n] = am
 	return am
 

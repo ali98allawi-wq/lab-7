@@ -802,7 +802,7 @@ func _swim(dt: float) -> bool:
 	var to: Vector3 = p + me.fwd() * me.vel * dt
 	if me._ray(Vector3(p.x, World.SEA - 0.3, p.z), Vector3(to.x, World.SEA - 0.3, to.z) + me.fwd() * 0.45, 1).is_empty():
 		p = to
-	var deep: float = -0.62 if k == "swim_m" else -1.36
+	var deep: float = -0.84 if k == "swim_m" else -1.36
 	p.y = lerpf(p.y, World.SEA + deep + sin(t * 1.7) * 0.04, minf(1.0, dt * 4.0))
 	me.global_position = p
 	me.state("walk")
@@ -834,17 +834,38 @@ func _swim_out() -> void:
 
 # ============ البلم ============
 
+const BOAT_Y := -0.20
+# گعدته بالمصطبة الورا ومسكة الماطور، بإحداثيات البلم
+const SEAT := Vector3(0.40, 0.06, -0.97)
+const TILLER := Vector3(0.18, 1.03 + BOAT_Y, -1.74)
+
+
 func _boats_up() -> void:
 	for q in world.J["boats"]:
 		var n := Node3D.new()
 		var m := MeshInstance3D.new()
 		m.mesh = world.mesh("boat")
 		n.add_child(m)
-		m.position.y = -0.28
+		m.position.y = BOAT_Y
 		add_child(n)
 		n.global_position = Vector3(q[0], World.SEA, q[1])
 		n.rotation.y = float(q[2])
 		boats.append(n)
+	_hulls()
+
+
+# الماي ينقص من جوه البلام
+func _hulls() -> void:
+	var h := PackedVector4Array()
+	for i in 4:
+		if i < boats.size():
+			var b: Node3D = boats[i]
+			var f: Vector3 = b.global_basis.z
+			var n: float = maxf(0.001, Vector2(f.x, f.z).length())
+			h.append(Vector4(b.global_position.x, b.global_position.z, f.x / n, f.z / n))
+		else:
+			h.append(Vector4(99999, 99999, 0, 1))
+	world.waterm.set_shader_parameter("hull", h)
 
 
 func near_boat() -> Node3D:
@@ -910,7 +931,10 @@ func _sail(dt: float) -> void:
 	p.y = World.SEA + sin(t * 1.4) * 0.05
 	boat.global_position = p
 	boat.basis = Basis(Vector3.UP, boat_h) * Basis(Vector3.RIGHT, -clampf(boat_v * 0.016, -0.05, 0.13) + sin(t * 1.1) * 0.014) * Basis(Vector3.BACK, -st * clampf(boat_v * 0.02, -0.1, 0.16) + sin(t * 0.9) * 0.018)
-	me.global_transform = boat.global_transform * Transform3D(Basis(), Vector3(0, -0.06, -0.62))
+	me.global_transform = boat.global_transform * Transform3D(Basis(), SEAT)
+	_hulls()
+	me.reach_at = boat.global_transform * TILLER
+	me.reach_w = move_toward(me.reach_w, 1.0, dt * 2.0)
 	me.yaw = boat_h
 	pad.speed = int(absf(boat_v) * 3.6)
 	pad.queue_redraw()
@@ -1557,13 +1581,7 @@ func _drive(dt: float, ok: bool) -> void:
 	var h: Dictionary = pad.held if ok else {}
 	var q: Dictionary = card()
 	car.gas = bot.get("gas", 1.0 if h.has("gas") else 0.0)
-	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0)
-	# قائمة مفتوحة: توگف السيارة وتبقى واگفة. البريك والسيارة واگفة معناه رجوع، فبعدها هاند بريك بس
-	if not ok:
-		car.gas = 1.0 if car.v < -1.0 else 0.0
-		car.brake = 1.0 if car.v > 1.0 else 0.0
-		if car.linear_velocity.length() < 0.25:
-			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
+	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0) if ok else 1.0
 	if want_out > 0.0:
 		want_out -= dt
 		car.gas = 0.0
@@ -1573,7 +1591,7 @@ func _drive(dt: float, ok: bool) -> void:
 		elif absf(car.v) <= 2.4:
 			leave()
 			return
-	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
+	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0)
 	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
