@@ -967,9 +967,17 @@ func enter() -> void:
 	pad.clear()
 
 
+var want_out: float = 0.0
+
+
 func leave() -> void:
-	if mode != "drive" or absf(car.v) > 2.5:
+	if mode != "drive":
 		return
+	# بعدها تمشي: يدوس بريك أول وينزل من توگف
+	if absf(car.v) > 2.5:
+		want_out = 4.0
+		return
+	want_out = 0.0
 	mode = "leave"
 	far_side = false
 	car.on = false
@@ -1510,7 +1518,16 @@ func _drive(dt: float, ok: bool) -> void:
 	var q: Dictionary = card()
 	car.gas = bot.get("gas", 1.0 if h.has("gas") else 0.0)
 	car.brake = bot.get("brake", 1.0 if h.has("brake") else 0.0) if ok else 1.0
-	car.hand = bot.get("hand", h.has("hand"))
+	if want_out > 0.0:
+		want_out -= dt
+		car.gas = 0.0
+		car.brake = 1.0 if car.v > 0.0 else 0.0
+		if h.has("gas"):
+			want_out = 0.0
+		elif absf(car.v) <= 2.4:
+			leave()
+			return
+	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0)
 	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	car.lamp = 1.0 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)

@@ -55,7 +55,8 @@ jobs:
           cd /tmp/s; rm -rf shots; mkdir -p out android/build; touch out/.gdignore android/build/.gdignore
           unzip -q $T/android_source.zip -d android/build; cp $T/version.txt android/.build_version; cat android/.build_version
           find android/build -name AndroidManifest.xml | head; bash $GITHUB_WORKSPACE/town/droid/apply.sh android/build $GITHUB_WORKSPACE/town/droid
-          ~/gd/godot --headless --path . --export-debug Android out/town.apk > apk.log 2>&1 || true
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
+          ~/gd/godot --headless --path . --export-release Android out/town.apk > apk.log 2>&1 || true
           tail -60 apk.log; ls -la out; test -s out/town.apk && mv out/town.apk $GITHUB_WORKSPACE/; zip -q $GITHUB_WORKSPACE/town.zip apk.log
       - name: Upload
         if: steps.w.outputs.go == '1'
