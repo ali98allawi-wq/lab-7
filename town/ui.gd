@@ -1485,6 +1485,8 @@ func account(note: String) -> void:
 			lab(s, "سجّل حتى يبقى تقدمك محفوظ", 27, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 			lab(s, "سياراتك وفلوسك ترجعلك على أي جهاز", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 			btn(s, "ادخل بـ Google", func() -> void: A.login("google"), white, INK, "google", 62.0, 23).name = "google"
+			if A.last_err != "":
+				btn(s, "ادخل بـ Google من المتصفح", func() -> void: A._web(), BOX2, TXT, "google", 54.0, 20)
 			btn(s, "ادخل بـ Discord", func() -> void: A.login("discord"), Color("5865f2"), Color.WHITE, "discord", 62.0, 23).name = "discord"
 			btn(s, "العب كضيف", func() -> void:
 				A.asked = true

@@ -324,7 +324,7 @@ func free_curb(p: Vector3, skip: Node3D = null) -> Array:
 	sh.size = Vector3(2.0, 1.0, 5.0)
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = sh
-	var ex: Array[RID] = [me.get_rid()] if me is CollisionObject3D else []
+	var ex: Array[RID] = []
 	if skip is CollisionObject3D:
 		ex.append(skip.get_rid())
 	q.exclude = ex

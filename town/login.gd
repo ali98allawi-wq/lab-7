@@ -1,7 +1,6 @@
 extends "res://account.gd"
 # الحساب بالمدينة الجديدة: نافذته مرسومة بـ ui.gd، وحفظه منفصل عن النسخة 4.0
 
-const GOOGLE_ID := ""
 var got: float = 0.0
 var last_err: String = ""
 
@@ -98,16 +97,44 @@ func with_id(token: String, nonce: String) -> void:
 	_enter()
 
 
+# رقم التطبيق عند Google (مو سر): نقراه من رابط الدخول نفسه الي يستعمله المتصفح
+func _google_id() -> String:
+	if has_meta("gid"):
+		return str(get_meta("gid"))
+	var h := HTTPRequest.new()
+	h.max_redirects = 0
+	h.timeout = 8.0
+	add_child(h)
+	if h.request(URL + "/auth/v1/authorize?provider=google") != OK:
+		h.queue_free()
+		return ""
+	var r: Array = await h.request_completed
+	h.queue_free()
+	for l in r[2]:
+		if str(l).to_lower().begins_with("location:"):
+			var id: String = str(l).get_slice("client_id=", 1).get_slice("&", 0).uri_decode()
+			if id.ends_with(".apps.googleusercontent.com"):
+				set_meta("gid", id)
+				return id
+	return ""
+
+
 func login(p: String) -> void:
-	if p == "google" and Engine.has_singleton("MazadSign"):
+	if p == "google" and Engine.has_singleton("MazadSign") and not busy:
 		prov = p
+		busy = true
+		var gid: String = await _google_id()
+		busy = false
+		if gid == "":
+			_web()
+			return
 		var raw: String = _hex(24)
 		var g: Object = Engine.get_singleton("MazadSign")
 		if not g.is_connected("signed", _signed):
 			g.connect("signed", _signed)
 			g.connect("failed", _failed)
 		set_meta("raw", raw)
-		g.call("sign", raw.sha256_text())
+		g.call("sign", gid, raw.sha256_text())
 		return
 	super.login(p)
 
@@ -120,6 +147,7 @@ func _signed(token: String) -> void:
 func _failed(why: String) -> void:
 	last_err = why
 	if why.contains("cancel"):
+		show.call_deferred("ما اخترت حساب. جرّب مرة ثانية أو ادخل من المتصفح")
 		return
 	_web.call_deferred()
 

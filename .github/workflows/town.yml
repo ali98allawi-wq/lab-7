@@ -27,7 +27,7 @@ jobs:
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
-          (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ]; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
+          (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ] || grep -qE 'at: go \(|Failed to load script' street.log 2>/dev/null; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
           timeout 700 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi
           if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then
@@ -39,17 +39,24 @@ jobs:
       - uses: actions/cache@v4
         if: contains(steps.w.outputs.w, 'apk')
         with: { path: ~/ks, key: street-key-1 }
+      - uses: actions/cache@v4
+        if: contains(steps.w.outputs.w, 'apk')
+        id: src
+        with: { path: ~/gdsrc, key: godot-4.8-android-source }
       - name: Apk
         if: contains(steps.w.outputs.w, 'apk')
         run: |
           test -f ~/ks/k.p12 || { mkdir -p ~/ks; keytool -genkeypair -keystore ~/ks/k.p12 -storetype PKCS12 -storepass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 9000 -dname CN=street; }
-          D=4.8.stable; mkdir -p ~/.local/share/godot/export_templates/$D ~/.config/godot; cp ~/gd/t/* ~/.local/share/godot/export_templates/$D/
+          if [ ! -f ~/gdsrc/android_source.zip ]; then mkdir -p ~/gdsrc; curl -fsSL -o /tmp/t.tpz https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz; unzip -qj /tmp/t.tpz 'templates/android_source.zip' -d ~/gdsrc; rm /tmp/t.tpz; fi
+          D=4.8.stable; T=~/.local/share/godot/export_templates/$D; mkdir -p $T ~/.config/godot; cp ~/gd/t/* ~/gdsrc/android_source.zip $T/
           for f in editor_settings-4.tres editor_settings-4.8.tres; do
             printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/ks/k.p12" > ~/.config/godot/$f
           done
-          cd /tmp/s; mkdir -p out; touch out/.gdignore
+          cd /tmp/s; rm -rf shots; mkdir -p out android/build; touch out/.gdignore android/build/.gdignore
+          unzip -q $T/android_source.zip -d android/build; cp $T/version.txt android/.build_version; cat android/.build_version
+          find android/build -name AndroidManifest.xml | head; bash $GITHUB_WORKSPACE/town/droid/apply.sh android/build $GITHUB_WORKSPACE/town/droid
           ~/gd/godot --headless --path . --export-debug Android out/town.apk > apk.log 2>&1 || true
-          tail -15 apk.log; ls -la out; test -s out/town.apk && mv out/town.apk $GITHUB_WORKSPACE/; zip -q $GITHUB_WORKSPACE/town.zip apk.log
+          tail -60 apk.log; ls -la out; test -s out/town.apk && mv out/town.apk $GITHUB_WORKSPACE/; zip -q $GITHUB_WORKSPACE/town.zip apk.log
       - name: Upload
         if: steps.w.outputs.go == '1'
         env: { GH_TOKEN: "${{ github.token }}" }
