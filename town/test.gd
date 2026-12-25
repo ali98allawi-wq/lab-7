@@ -314,6 +314,11 @@ func go() -> void:
 	await wait(2.5)
 	g.bot = {"gas": 0.0}
 	# قائمة مفتوحة وهو بالسيارة: ما ترجع ولا تمشي
+	# بدون زحمة، حتى ما تدفعه سيارة ويغشنا القياس
+	for q9 in g.life.tr:
+		q9["n"].queue_free()
+	g.life.tr.clear()
+	g.life.add_t = 60.0
 	car_to(r[0], r[1])
 	await wait(1.5)
 	for k in ["map", "menu", "bag", "task"]:
@@ -344,6 +349,7 @@ func go() -> void:
 	await wait(0.3)
 	car_to(r[0], r[1])
 	await wait(0.6)
+	g.life.add_t = 0.0
 	# عمود ينكسر
 	var pl: Dictionary = {}
 	for k in g.world.poles:
