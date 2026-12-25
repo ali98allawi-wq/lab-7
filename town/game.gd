@@ -1531,7 +1531,7 @@ func _drive(dt: float, ok: bool) -> void:
 			return
 	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0)
 	car.steer_in = bot.get("steer", (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
-	car.lamp = 1.0 if lamp_on and world.night > 0.25 else 0.0
+	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
 	if not q.is_empty():
 		var km: float = absf(car.v) * dt / 1000.0
@@ -1585,10 +1585,10 @@ func _beams(on: bool) -> void:
 		for i in 2:
 			var l := SpotLight3D.new()
 			l.light_color = Color("fff0d8")
-			l.spot_range = 34.0
+			l.spot_range = 42.0
 			l.spot_angle = 30.0
 			l.spot_attenuation = 0.9
-			l.light_energy = 5.0
+			l.light_energy = 9.0
 			l.shadow_enabled = false
 			l.visible = false
 			add_child(l)
