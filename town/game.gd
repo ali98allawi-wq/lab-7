@@ -218,6 +218,7 @@ func _ready() -> void:
 	ui.loading(1.0)
 	await _tick()
 	ready_ok = true
+	print("INFO ready ms ", Time.get_ticks_msec())
 	ui.title()
 
 
