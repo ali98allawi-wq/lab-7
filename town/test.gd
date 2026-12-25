@@ -513,8 +513,8 @@ func go() -> void:
 	var hi: float = -9.0
 	for i in 24:
 		await wait(0.1)
-		for a in [g.me.ARM_L, g.me.ARM_R]:
-			hi = maxf(hi, (g.me.sk.global_transform * g.me.sk.get_bone_global_pose(a + 2)).origin.y)
+		for aj in [g.me.ARM_L, g.me.ARM_R]:
+			hi = maxf(hi, (g.me.sk.global_transform * g.me.sk.get_bone_global_pose(aj + 2)).origin.y)
 	say("arms in water after fall", g.swim_on and hi < g.World.SEA + 0.45, [g.swim_on, hi - g.World.SEA])
 	g.bot = {"stick": Vector2(0, -1)}
 	await wait(2.0)
