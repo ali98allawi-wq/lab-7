@@ -217,6 +217,7 @@ func go() -> void:
 	await shot("02_settings_ctl")
 	press("more")
 	await shot("02_settings_about")
+	g.ui.title()
 	g.ui.account("")
 	await wait(0.2)
 	await shot("03_account")
@@ -1568,7 +1569,18 @@ func p_gate() -> void:
 		g.S["set"]["steer"] = "btn"
 		g.apply_settings()
 		g.leave()
-		await wait(2.5)
+		await wait(5.0)
+		for q in 3:
+			g.S["set"].merge({"q": q, "res": q, "sh": q, "far": [0.7, 1.0, 1.2][q], "aa": q > 0, "glow": q == 2}, true)
+			g.apply_settings()
+			g.put_me(b.global_transform * Vector3(-1.9, 0.1, 2.0), b.global_rotation.y + 0.9)
+			g.cy = b.global_rotation.y + 2.5
+			g.pad.visible = false
+			await wait(0.9)
+			await shot("q%d" % q)
+		g.pad.visible = true
+		g.S["set"].merge({"q": 1, "res": 1, "sh": 1, "far": 1.0, "aa": true, "glow": false}, true)
+		g.apply_settings()
 
 
 func p_tale() -> void:
@@ -1617,7 +1629,10 @@ func p_tale() -> void:
 	say("turns ok", g.tale.ls == 3, g.tale.ls)
 	await shot("94_hand")
 	g.bot = {"hand": true}
-	await wait(2.2)
+	for i in 60:
+		await wait(0.1)
+		if g.tale.ls > 3:
+			break
 	say("hand ok", g.tale.ls == 4, g.tale.ls)
 	g.bot = {"brake": 1.0}
 	await wait(2.0)
@@ -1632,13 +1647,12 @@ func p_tale() -> void:
 	say("tour starts", g.tale.on == "" and not g.nav.goal.is_empty(), [g.tale.on, g.nav.goal])
 	await shot("95_tour")
 	g.leave()
-	await wait(3.0)
+	await wait(6.0)
 	var s: Dictionary = g.nearest_spot("clothes", g.here())
 	g.put_me(Vector3(s["p"][0], 0.2, s["p"][1]), 0.0)
 	await wait(1.0)
 	g.ui.pg.choose("j2")
 	press("add")
-	g.ui.pg.choose("iq1") if false else null
 	await wait(0.4)
 	await shot("95_free")
 	say("free outfit", g.ui.pg._sum()[0] == 380 or g.ui.pg._sum()[0] == 0, g.ui.pg._sum())
@@ -1732,6 +1746,8 @@ func p_pals() -> void:
 func p_toss() -> void:
 	g.ui.close()
 	var c: Array = g.free_curb(g.home())
+	var o := Vector3(-cos(c[1]), 0, sin(c[1]))
+	c[0] += o * 9.0
 	g.put_me(c[0] + Vector3(0, 0.1, 0), c[1])
 	g.cy = c[1]
 	g.cp = -0.05
@@ -1761,6 +1777,7 @@ func p_toss() -> void:
 	g.cy = atan2(d.x, d.z)
 	g.cp = atan2(d.y, Vector2(d.x, d.z).length())
 	await wait(0.2)
+	print("FOLK ", q["n"].global_position, " me ", g.me.global_position, " aim ", g.stones.aim(), " vis ", q["n"].visible)
 	g._tap("hit")
 	await wait(0.32)
 	await shot("98_throw")

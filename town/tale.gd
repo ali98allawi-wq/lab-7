@@ -56,7 +56,7 @@ func busy() -> bool:
 
 func abu_look() -> Dictionary:
 	var l: Dictionary = game.look()
-	l["mh"] = {"b": "m3", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow002", "eye": "brown", "beard": "", "must": false, "face": {}, "top": "male_casualsuit05_top", "topc": "1a1b1f", "bot": "male_casualsuit04_bot", "botc": "1d1f23", "shoes": "shoes04", "glass": "gl_black", "mask": "17191d"}
+	l["mh"] = {"b": "m3", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow002", "eye": "brown", "beard": "", "must": false, "face": {}, "top": "male_casualsuit05_top", "topc": "2e3037", "bot": "male_casualsuit04_bot", "botc": "1d1f23", "shoes": "shoes04", "glass": "gl_black", "mask": "17191d"}
 	l["g"] = "m"
 	return l
 
@@ -239,8 +239,8 @@ func camera(dt: float) -> void:
 	var up := Vector3.UP
 	match str(l[2]):
 		"sky":
-			var a: Vector3 = _w(26.0, -70.0) + up * 62.0
-			var b: Vector3 = _w(9.0, -26.0) + up * 13.0
+			var a: Vector3 = _w(-16.0, -78.0) + up * 58.0
+			var b: Vector3 = _w(-4.0, -30.0) + up * 9.0
 			cam.fov = 50.0
 			act.visible = true
 			_walk(-10.0 + u * 0.3)
@@ -264,7 +264,7 @@ func camera(dt: float) -> void:
 			game.cars.roll(auto, spin, 0.0, v, true)
 			game.cars.lights(auto, 2.0, 1.0 if q > 0.55 and q < 1.0 else 0.0)
 			cam.fov = 44.0
-			cam.look_at_from_position(_w(3.6, 5.6) + up * 0.75, _w(0.6, -3.0 - 6.0 * (1.0 - q)) + up * 0.8)
+			cam.look_at_from_position(_w(-1.7, 6.4) + up * 0.75, _w(0.6, -3.0 - 6.0 * (1.0 - q)) + up * 0.8)
 		"abu":
 			var h: Vector3 = abu.global_position + up * 1.56
 			var d: Vector3 = (act.global_position - abu.global_position).normalized()
@@ -394,7 +394,7 @@ func _lesson_end() -> void:
 	game.S["money"] = int(game.S["money"]) + 10
 	game.S["tale"] = 2
 	game.snd.hit("cash", 1.0)
-	game.ui.big("+10 000", "من أبو الليل")
+	game.ui.big(game.Data.full(10) + " دينار", "من أبو الليل")
 	_say("أبو الليل", "تسوق زين. هاي 10 آلاف، وسيارتي وياك مؤقتاً لحد ما تشتري سيارتك.", "", Callable())
 	game.save()
 	await get_tree().create_timer(5.0).timeout
@@ -408,6 +408,8 @@ func _lesson_end() -> void:
 # ============ الجولة ============
 
 func step(dt: float) -> void:
+	if game.ui.cbox != null:
+		game.ui.cbox.visible = on == "" and not bool(game.S["set"].get("hush", false))
 	if on == "lesson":
 		_teach(dt)
 		return
@@ -554,7 +556,7 @@ func _thanks() -> void:
 	_say("أبو الليل", "وفيت بكلمتك، وصار عندك سيارتك. من أحتاجك أعرف وين ألگاك.", "", Callable())
 	game.S["money"] = int(game.S["money"]) + 100
 	game.snd.hit("cash", 1.0)
-	game.ui.big("+100 000", "من أبو الليل")
+	game.ui.big(game.Data.full(100) + " دينار", "من أبو الليل")
 	game.save()
 	await get_tree().create_timer(6.0).timeout
 	game.ui.dark("", func() -> void:

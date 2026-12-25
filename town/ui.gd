@@ -813,9 +813,11 @@ func fix() -> void:
 		if game.pay(p):
 			q["e"] = 1.0
 			q["b"] = 1.0
+			q["dn"] = []
+			game.car.dents.clear()
 			game.snd.hit("weld", 1.0)
 			fix()
-			toast("سيارتك صارت مثل الجديدة"), Color("ffb020"), need > 0.01).name = "fix"
+			toast("سيارتك صارت مثل الجديدة"), Color("ffb020"), need > 0.01 or not game.car.dents.is_empty()).name = "fix"
 
 
 func wash() -> void:
@@ -1404,7 +1406,7 @@ func account(note: String) -> void:
 				A.asked = true
 				A._keep()
 				if game.mode == "menu":
-					cities()
+					gate.enter()
 				else:
 					close(), BOX2, TXT, "user", 58.0, 21).name = "guest"
 	if A.st in ["in", "guest"] and game.S["made"]:

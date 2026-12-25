@@ -527,6 +527,7 @@ func _draw() -> void:
 			nm = "stone" if game.held_k == "stone" else "fist"
 		elif k == "pick":
 			nm = "swap"
+			word(self, c + Vector2(0, r + 13), "الرمي", 15)
 		elif k == "h_" or k == "h_stone":
 			nm = "fist" if k == "h_" else "stone"
 			word(self, c + Vector2(0, r + 15), "إيد فارغة" if k == "h_" else "حجارة", 17)

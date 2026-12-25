@@ -13,7 +13,6 @@ const LITE := Color("c3cdea")
 const DARKT := Color("2b3340")
 const STEEL := Color("3b4652")
 # مكان المشهد: [النقطة، اتجاه الكاميرا منها]
-const PLACE := [Vector3(37, 0, 418), 0.0]
 var ui: Control = null
 var game: Node = null
 var root: Node3D = null
@@ -57,8 +56,10 @@ func scene(v: String) -> void:
 	if root == null:
 		root = Node3D.new()
 		game.add_child(root)
-		at = PLACE[0]
-		ang = PLACE[1]
+		var c: Array = game.free_curb(game.home())
+		ang = c[1]
+		# على الساحة يم الرصيف، والشارع والعمارات وراهم
+		at = c[0] + Vector3(-cos(ang), 0, sin(ang)) * 5.4
 		game.world.stream(at, true)
 		at = _spot(0, 0)
 		var F: GDScript = load("res://folk.gd")
@@ -709,8 +710,8 @@ func settings(t: String) -> void:
 	# الرأس
 	var h := HBoxContainer.new()
 	h.anchor_right = 1.0
-	h.offset_left = 36
-	h.offset_right = -180
+	h.offset_left = 180
+	h.offset_right = -36
 	h.offset_bottom = 76
 	h.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	w.add_child(h)

@@ -175,10 +175,6 @@ func save() -> void:
 
 # مكان السيارة وحالتها تنكتب ببطاقتها
 func _keep_cars() -> void:
-	# مصلّحة كاملة: الطعجات تروح
-	for c in fleet:
-		if c.has_meta("card") and float(c.get_meta("card")["e"]) > 0.985 and c.dents.size() > 0:
-			c.dents.clear()
 	for c in fleet:
 		if c.has_meta("card"):
 			var q: Dictionary = c.get_meta("card")
