@@ -117,6 +117,7 @@ func hands() -> void:
 	touch(b, true, 0)
 	await drag(b, b + Vector2(0, -90), 0)
 	await wait(1.0)
+	print("HANDS2 ", g.pad.stick, " ", g.pad.fingers, " ", g.me.mode, " ", g.me.act_on, " ", g.me.vel, " ", g.cy, " ", g.me.lock, " ", g.me.global_position, " vis ", g.pad.visible, " ", g.ui.kind, " busy ", g.ui.busy(), " swim ", g.swim_on)
 	say("touch stick", g.me.global_position.distance_to(p0) > 1.5, g.me.global_position.distance_to(p0))
 	var c0: float = g.cy
 	touch(Vector2(800, 300), true, 1)
@@ -185,6 +186,10 @@ func go() -> void:
 	say("play", g.mode == "walk", g.mode)
 	await shot("04_welcome")
 	g.ui.close()
+	if FileAccess.file_exists("res://prof.txt"):
+		await hands()
+		quit()
+		return
 	await wait(2.0)
 	await shot("05_start")
 	say("on ground", absf(g.me.global_position.y - 0.15) < 0.2, g.me.global_position)
