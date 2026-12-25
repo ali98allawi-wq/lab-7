@@ -1298,6 +1298,7 @@ func _physics_process(dt: float) -> void:
 	if not ready_ok:
 		return
 	life.physics(dt)
+	net.physics(dt)
 	if car == null or not car.on:
 		return
 	# عمود أو حنفية بطريق السيارة: ينكسر قبل ما يوگفها

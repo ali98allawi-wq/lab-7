@@ -4,6 +4,7 @@ extends Node3D
 const Cars = preload("res://cars.gd")
 const Man = preload("res://man.gd")
 const NEAR := 165.0
+const Crash = preload("res://crash.gd")
 var game: Node = null
 var tr: Array = []
 var folk: Array = []
@@ -223,11 +224,34 @@ func _spawn_car() -> void:
 	cs.shape = bs
 	cs.position.y = z.y * 0.55
 	n.add_child(cs)
+	# تايرات كروية: توگف عليها من تنضرب، والوزن جوّه
+	var wr: float = 0.46 if big else 0.34
+	var wz: float = z.z * 0.32
+	for x in [-1.0, 1.0]:
+		for k2 in [-1.0, 1.0]:
+			var ws := CollisionShape3D.new()
+			var sp := SphereShape3D.new()
+			sp.radius = wr
+			ws.shape = sp
+			ws.position = Vector3(x * (z.x / 2.0 - wr * 0.7), wr, k2 * wz)
+			n.add_child(ws)
+	n.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	n.center_of_mass = Vector3(0, z.y * (0.36 if big else 0.38), 0)
+	n.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	n.angular_damp = 0.35
+	n.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
+	n.linear_damp = 0.02
+	n.contact_monitor = true
+	n.max_contacts_reported = 4
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.06
+	pm.bounce = 0.10
+	n.physics_material_override = pm
 	add_child(n)
 	var d2: Vector3 = (p[k + 1] - p[k]).normalized()
 	n.global_transform = Transform3D(Basis.looking_at(-d2, Vector3.UP), p[k])
 	n.reset_physics_interpolation()
-	tr.append({"n": n, "e": ei, "f": f, "p": p, "i": k, "v": 6.0, "top": (9.5 if big else randf_range(10.5, 14.5)) * (1.0 if e["hw"] > 7.0 else 0.8), "l": z.z / 2.0, "w": z.x / 2.0, "slow": slow, "big": big, "turn": 0, "bend": 0.0, "stuck": 0.0, "loose": 0.0, "hold": 0.0})
+	tr.append({"n": n, "e": ei, "f": f, "p": p, "i": k, "v": 6.0, "top": (9.5 if big else randf_range(10.5, 14.5)) * (1.0 if e["hw"] > 7.0 else 0.8), "l": z.z / 2.0, "w": z.x / 2.0, "slow": slow, "big": big, "turn": 0, "bend": 0.0, "stuck": 0.0, "loose": 0.0, "hold": 0.0, "calm": 0.0})
 
 
 func physics(dt: float) -> void:
@@ -244,12 +268,9 @@ func physics(dt: float) -> void:
 			n.queue_free()
 			continue
 		if q["loose"] > 0.0:
-			q["loose"] -= dt
-			if q["loose"] <= 0.0 and at.distance_to(me) < 60.0:
-				q["loose"] = 3.0
-			elif q["loose"] <= 0.0:
-				tr.erase(q)
-				n.queue_free()
+			_wreck(q, dt, me)
+			continue
+		if _crash(q, dt):
 			continue
 		var p: PackedVector3Array = q["p"]
 		var i: int = q["i"]
@@ -329,16 +350,6 @@ func physics(dt: float) -> void:
 		if dir.length() > 0.2:
 			f = f.slerp(dir.normalized(), minf(1.0, dt * 5.5)).normalized()
 		n.global_transform = Transform3D(Basis.looking_at(-f, Vector3.UP), pos)
-		# ضربها اللاعب: تصير جسم حر وتندفع
-		if pc != null and game.mode == "drive":
-			var cv: Vector3 = pc.linear_velocity
-			var d: Vector3 = pos - pc.global_position
-			if d.length() < q["l"] + 3.6 and (cv - f * q["v"]).dot(d.normalized()) > 4.5 and pc.get_contact_count() > 0 and pc.get_colliding_bodies().has(n):
-				n.freeze = false
-				n.linear_velocity = f * q["v"] + cv * clampf(1500.0 / n.mass, 0.2, 0.75) * 0.6
-				n.angular_velocity = Vector3(0, randf_range(-1.0, 1.0), 0)
-				q["loose"] = 9.0
-				game.snd.hit("crash", randf_range(0.9, 1.1))
 		# تصدم الي يمشي بنص الشارع
 		if walk and q["v"] > 4.8 and game.mode == "walk" and game.me.mode == "walk" and not game.swim_on:
 			var l3: Vector3 = n.global_transform.affine_inverse() * me
@@ -347,6 +358,93 @@ func physics(dt: float) -> void:
 				game.hurt(q["v"] * 1.7)
 				q["hold"] = 4.0
 				game.snd.hit("bump", 0.9)
+
+
+# قبل ما يتلامسون بلحظة تصير السيارة جسم حر، فالفيزياء تحسب الضربة بالوزنين الحقيقيين
+func _crash(q: Dictionary, dt: float) -> bool:
+	var n: RigidBody3D = q["n"]
+	var at: Vector3 = n.global_position
+	var v: Vector3 = n.global_basis.z * float(q["v"])
+	var h := Vector2(q["w"], q["l"])
+	for c in game.fleet:
+		if not is_instance_valid(c) or c.global_position.distance_to(at) > float(q["l"]) + 7.0 or absf(c.global_position.y - at.y) > 2.2:
+			continue
+		var g: Array = Crash.gap(n.global_transform, h, c.global_transform, Crash.half(c.kind))
+		var cl: float = (v - c.linear_velocity).dot(g[1])
+		if cl > 1.0 and float(g[0]) < cl * dt * 2.5 + 0.05:
+			c.wake()
+			_free(q, v)
+			return true
+	for o in tr:
+		if o == q or o["loose"] <= 0.0 or o["n"].global_position.distance_to(at) > float(q["l"]) + float(o["l"]) + 2.0:
+			continue
+		var g: Array = Crash.gap(n.global_transform, h, o["n"].global_transform, Vector2(o["w"], o["l"]))
+		var cl: float = (v - o["n"].linear_velocity).dot(g[1])
+		if cl > 1.0 and float(g[0]) < cl * dt * 2.5 + 0.05:
+			_free(q, v)
+			return true
+	return false
+
+
+func _free(q: Dictionary, v: Vector3) -> void:
+	var n: RigidBody3D = q["n"]
+	n.freeze = false
+	n.linear_velocity = v
+	n.angular_velocity = Vector3.ZERO
+	q["loose"] = 9.0
+	q["calm"] = 0.0
+
+
+func _wreck(q: Dictionary, dt: float, me: Vector3) -> void:
+	var n: RigidBody3D = q["n"]
+	Crash.slide(n, q["l"], dt)
+	var v: Vector3 = n.linear_velocity
+	q["calm"] = float(q["calm"]) + dt if v.length() < 0.35 else 0.0
+	# تدعم الي يمشي
+	if v.length() > 4.5 and game.mode == "walk" and game.me.mode == "walk" and not game.swim_on:
+		var l: Vector3 = n.global_transform.affine_inverse() * me
+		if absf(l.x) < float(q["w"]) + 0.3 and absf(l.z) < float(q["l"]) + 0.35 and absf(l.y) < 1.2:
+			game.me.knock(v * 0.85)
+			game.hurt(v.length() * 1.7)
+			game.snd.hit("bump", 0.9)
+	# هدأت وهي واگفة عدل: السايق يكمل طريقه
+	if float(q["calm"]) > 2.5 and n.global_basis.y.y > 0.95 and _resume(q):
+		return
+	q["loose"] = float(q["loose"]) - dt
+	if q["loose"] <= 0.0:
+		if n.global_position.distance_to(me) < 60.0:
+			q["loose"] = 3.0
+		else:
+			tr.erase(q)
+			n.queue_free()
+
+
+func _resume(q: Dictionary) -> bool:
+	var n: RigidBody3D = q["n"]
+	var at: Vector3 = n.global_position
+	var f: Vector3 = (n.global_basis.z * Vector3(1, 0, 1)).normalized()
+	var p: PackedVector3Array = q["p"]
+	var k: int = -1
+	var bd: float = 9.0
+	for i in range(maxi(0, int(q["i"]) - 1), p.size()):
+		var d: Vector3 = p[i] - at
+		if d.dot(f) > 2.5 and d.length() < bd and d.normalized().dot(f) > 0.5:
+			bd = d.length()
+			k = i
+	if k < 0 or k >= p.size() - 1:
+		return false
+	var o := PackedVector3Array([Vector3(at.x, p[k].y, at.z)])
+	o.append_array(p.slice(k))
+	q["p"] = o
+	q["i"] = 0
+	q["turn"] = 0
+	q["v"] = 0.0
+	q["stuck"] = 0.0
+	q["loose"] = 0.0
+	n.linear_velocity = Vector3.ZERO
+	n.angular_velocity = Vector3.ZERO
+	n.freeze = true
+	return true
 
 
 func honk() -> void:
@@ -403,6 +501,18 @@ func _folk(dt: float) -> void:
 			continue
 		# دعمته سيارة
 		var hit: bool = false
+		for w in tr:
+			if w["loose"] <= 0.0 or w["n"].linear_velocity.length() < 4.5:
+				continue
+			var l: Vector3 = w["n"].global_transform.affine_inverse() * at
+			if absf(l.y) < 1.0 and absf(l.x) < float(w["w"]) + 0.28 and absf(l.z) < float(w["l"]) + 0.35:
+				m.lite = false
+				m.knock(w["n"].linear_velocity * 0.85)
+				hit = true
+				game.snd.hit("bump", 0.95)
+				break
+		if hit:
+			continue
 		for c in game.fleet:
 			var v: Vector3 = c.linear_velocity
 			if v.length() < 4.5:

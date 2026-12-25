@@ -8,6 +8,7 @@ const Data = preload("res://goods.gd")
 const Account = preload("res://account.gd")
 const MAX := 14
 const LATE := 0.28
+const Crash = preload("res://crash.gd")
 var game: Node = null
 var ws: WebSocketPeer = null
 var room_n: String = "city1"
@@ -150,6 +151,8 @@ func _rx(t: String) -> void:
 		"broadcast":
 			if p.get("payload") is Dictionary:
 				got += 1
+				if game.dry and got < 12:
+					print("NETIN ", Time.get_ticks_msec(), " ", str(p.get("event", "")), " others ", others.size(), " clock ", snappedf(clock, 0.01))
 				_hear(str(p.get("event", "")), p["payload"])
 
 
@@ -332,6 +335,8 @@ func _log(n: String, t: String, mine: bool) -> void:
 func _gone(i: String) -> void:
 	if not others.has(i):
 		return
+	if game.dry:
+		print("NETGONE ", Time.get_ticks_msec(), " seen ", others[i]["seen"], " clock ", clock)
 	var o: Dictionary = others[i]
 	for k in ["man", "car", "tag"]:
 		if o[k] != null and is_instance_valid(o[k]):
@@ -350,6 +355,7 @@ func _body(o: Dictionary, m: int) -> void:
 	if key == o["key"]:
 		return
 	o["key"] = key
+	o["ex"] = []
 	for k in ["man", "car"]:
 		if o[k] != null:
 			o[k].queue_free()
@@ -437,6 +443,7 @@ func _move(dt: float) -> void:
 		if o["car"] != null:
 			var c: Node3D = o["car"]
 			c.visible = true
+			o["v"] = v
 			c.global_transform = Transform3D(Basis((a["q"] as Quaternion).slerp(b["q"], minf(k, 1.0))), p)
 			o["spin"] = fposmod(float(o["spin"]) + v * dt / 0.36, TAU)
 			Cars.roll(c.get_meta("mo"), o["spin"], clampf(lerpf(a["s"], b["s"], minf(k, 1.0)) * 1.6, -1.0, 1.0), v, true)
@@ -477,6 +484,44 @@ func _move(dt: float) -> void:
 			x = str(o["bub"]) + "\n" + x
 		if g.text != x:
 			g.text = x
+
+
+# دعمة ويه سيارة لاعب ثاني: كل جهاز يحسب سيارته هو، بنفس الوزنين، فالاثنين يتأثرون
+func physics(_dt: float) -> void:
+	for o in others.values():
+		var r: Node3D = o["car"]
+		if r == null or not r.visible or o["c"].is_empty():
+			continue
+		var k: String = o["c"]["k"]
+		var h: Vector2 = Crash.half(k)
+		var v: Vector3 = r.global_basis.z * float(o.get("v", 0.0))
+		for c in game.fleet:
+			if c.global_position.distance_to(r.global_position) > 9.0 or absf(c.global_position.y - r.global_position.y) > 1.6:
+				continue
+			if not c in o.get("ex", []):
+				o["ex"] = o.get("ex", []).filter(func(z: Variant) -> bool: return is_instance_valid(z)) + [c]
+				c.add_collision_exception_with(r)
+			var hc: Vector2 = Crash.half(c.kind)
+			var g: Array = Crash.gap(r.global_transform, h, c.global_transform, hc)
+			if float(g[0]) > 0.02:
+				continue
+			c.wake()
+			var at: Vector3 = Crash.touch(c.global_transform, hc, r.global_transform, h, 0.5)
+			var hit: float = Crash.push(c, at, g[1], v, 1650.0 if k == "suv" else 1430.0)
+			# ما يبقون داخلين ببعض
+			var out: float = clampf(-float(g[0]) * 5.0, 0.0, 2.0)
+			var vn: float = (c.linear_velocity - v).dot(g[1])
+			if vn < out:
+				c.linear_velocity += g[1] * (out - vn) * 0.5
+			if hit > 1.0:
+				c.hit = maxf(c.hit, hit * 0.55)
+		var me: Man = game.me
+		if absf(float(o.get("v", 0.0))) > 5.5 and game.mode == "walk" and me.mode == "walk" and not game.swim_on:
+			var l: Vector3 = r.global_transform.affine_inverse() * me.global_position
+			if absf(l.y) < 0.8 and absf(l.x) < h.x + 0.3 and absf(l.z) < h.y + 0.35:
+				me.knock(v * 0.85)
+				game.hurt(v.length() * 1.6)
+				game.snd.hit("bump", 0.9)
 
 
 # نقاط الخريطة: اللاعبين الباقين

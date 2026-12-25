@@ -246,7 +246,8 @@ func go() -> void:
 	if FileAccess.file_exists("res://prof.txt"):
 		await night()
 		await hands()
-		for z in 3:
+		await crash()
+		for z in 2:
 			await online()
 		quit()
 		return
@@ -580,6 +581,7 @@ func go() -> void:
 					gold += 1
 	say("minimap arrow and line", white > 20 and gold > 40 and g.pad.mkn > 0 and g.pad.sgn > 0, [white, gold, g.pad.mkn, g.pad.sgn])
 	await online()
+	await crash()
 	# شغل كامل
 	g.jobs.start("food")
 	await wait(0.5)
@@ -852,6 +854,7 @@ func online() -> void:
 		N.on = false
 		return
 	var at: Vector3 = g.me.global_position + Vector3(sin(g.cy), 0, cos(g.cy)) * 4.0
+	print("NET first ", Time.get_ticks_msec())
 	tx.call("w", {"n": "صديقك", "l": 7, "w": {"hd": "x10", "fit": "x6c", "hat": "cap_white", "glass": "", "mask": "", "bag": "bag_blue"}, "c": {"k": "roadster", "c": "a5121c", "m": {"h": 0, "r": 2, "t": 1, "s": 0, "n": 0}}})
 	# بيانات خربانة: لازم ما توگع اللعبة
 	tx.call("p", {"s": "hack", "t": {}})
@@ -883,6 +886,7 @@ func online() -> void:
 				pump.call()
 				await process_frame
 		var o: Dictionary = N.others.get("abcdef0123", {})
+		print("NET phase ", ph, " ", Time.get_ticks_msec(), " mode ", g.mode, " at ", o.get("at"), " want ", at, " q ", o.get("q", []).size())
 		say("friend " + ("walks" if ph == 0 else "drives"), not o.is_empty() and o["man" if ph == 0 else "car"] != null and o["at"].distance_to(at) < 9.0, N.others.size())
 		await shot("71_online%d" % ph)
 	say("chat arrives", N.log_l.size() == 1 and N.log_l[0][1] == "هلو علي، تعال يمي", N.log_l)
@@ -918,3 +922,122 @@ func online() -> void:
 	w.close()
 	N.on = false
 	await wait(0.2)
+
+
+# الدعمات: كل حالة نسجل شگد تحركت السيارتين وشگد فترت
+func crash() -> void:
+	var e: Dictionary = {}
+	for q in g.nav.edges:
+		if q["hw"] > 7.0 and q["p"].size() > 8 and (e.is_empty() or q["p"].size() > e["p"].size()):
+			e = q
+	var k: int = e["p"].size() / 2
+	var o: Vector3 = e["p"][k]
+	var f: Vector3 = (e["p"][k + 1] - o).normalized()
+	var s: Vector3 = f.cross(Vector3.UP)
+	g.life.add_t = 1e9
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	for q in g.life.folk:
+		q["n"].queue_free()
+	g.life.folk.clear()
+	if g.mode != "drive":
+		if g.ui.win != null:
+			g.ui.close()
+		g.put_me(g.fleet[0].global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+		await wait(0.4)
+		g._tap("ride")
+		for i in 20:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+	# الاسم، مكان سيارتي، سرعتي، مكانها، اتجاهها، سرعتها، كبيرة
+	var L: Array = [
+		["rear", o - f * 14.0 + s * 0.6, f, 14.0, o, f, 0.0, false],
+		["side", o - f * 14.0, f, 20.0, o + s * 0.9, s, 0.0, false],
+		["light", o - f * 8.0, f, 3.5, o, f, 0.0, false],
+		["bus", o - f * 14.0, f, 14.0, o, s, 0.0, true],
+		["them", o, f, 0.0, o - s * 11.0 + f * 1.3, s, 13.0, false],
+		["fast", o - f * 20.0, f, 32.0, o + s * 1.2, s, 0.0, false]]
+	var R: Dictionary = {}
+	for c in L:
+		g.life.add_t = 1e9
+		for q in g.life.tr:
+			q["n"].queue_free()
+		g.life.tr.clear()
+		var guard: int = 0
+		while guard < 4000 and (g.life.tr.is_empty() or bool(g.life.tr[0]["big"]) != c[7]):
+			guard += 1
+			for q in g.life.tr:
+				q["n"].queue_free()
+			g.life.tr.clear()
+			g.life._spawn_car()
+		if g.life.tr.is_empty():
+			say("crash spawn " + c[0], false)
+			continue
+		var q: Dictionary = g.life.tr[0]
+		var n: RigidBody3D = q["n"]
+		var p := PackedVector3Array()
+		for i in 12:
+			p.append(c[4] + c[5] * (i * 5.0))
+		q["p"] = p
+		q["i"] = 0
+		q["turn"] = 0
+		q["v"] = c[6]
+		q["top"] = maxf(0.01, c[6])
+		n.global_transform = Transform3D(Basis.looking_at(-c[5], Vector3.UP), c[4])
+		n.reset_physics_interpolation()
+		car_to(c[1], atan2(c[2].x, c[2].z))
+		await physics_frame
+		g.car.linear_velocity = c[2] * c[3]
+		g.bot = {"gas": 0.0, "hand": false}
+		var a0: Vector3 = n.global_position
+		var m0: Vector3 = g.car.global_position
+		var y0: float = n.global_rotation.y
+		var top: float = 0.0
+		var tilt: float = 1.0
+		var mt: float = 1.0
+		var hit_v: float = -1.0
+		var cv: float = 0.0
+		for i in 150:
+			await physics_frame
+			if q["loose"] > 0.0 and hit_v < 0.0:
+				hit_v = g.car.linear_velocity.length()
+				m0 = g.car.global_position
+				a0 = n.global_position
+			if hit_v >= 0.0:
+				cv = maxf(cv, 0.0)
+				top = maxf(top, n.linear_velocity.length())
+			tilt = minf(tilt, n.global_basis.y.y)
+			mt = minf(mt, g.car.global_basis.y.y)
+			if i == 40:
+				await shot("74_%s" % c[0])
+		var w: Dictionary = {"their_move": snappedf(n.global_position.distance_to(a0), 0.01), "their_spin": snappedf(rad_to_deg(absf(angle_difference(y0, n.global_rotation.y))), 0.1), "their_top": snappedf(top, 0.1), "tilt": snappedf(tilt, 0.01), "my_hit": snappedf(hit_v, 0.1), "my_move": snappedf(g.car.global_position.distance_to(m0), 0.01), "my_tilt": snappedf(mt, 0.01), "y": snappedf(n.global_position.y, 0.01)}
+		R[c[0]] = w
+		print("CRASH ", c[0], " ", w)
+		if c[0] == "light":
+			g.car.global_position += Vector3(0, 0, 0) - f * 12.0
+			for i in 60:
+				await wait(0.1)
+				if q["loose"] <= 0.0:
+					break
+			say("driver goes on after light hit", q["loose"] <= 0.0, q["loose"])
+	say("rear hit pushes", R["rear"]["their_move"] > 1.5 and R["rear"]["their_top"] < 14.0, R["rear"])
+	say("side hit throws and spins", R["side"]["their_move"] > 2.0 and R["side"]["their_spin"] > 8.0 and R["side"]["their_top"] < 18.0, R["side"])
+	say("light hit is small", R["light"]["their_move"] < 1.6 and R["light"]["tilt"] > 0.97, R["light"])
+	say("bus is heavy", R["bus"]["their_top"] < R["rear"]["their_top"], R["bus"])
+	say("they hit me", R["them"]["my_move"] > 0.8, R["them"])
+	say("fast hit harder", R["fast"]["their_move"] > R["side"]["their_move"] and R["fast"]["their_top"] < 30.0, R["fast"])
+	g.life.add_t = 0.0
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	car_to(o - f * 8.0, atan2(f.x, f.z))
+	g.bot = {"brake": 0.0}
+	await wait(0.5)
+	g.leave()
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "walk":
+			break
+	g.bot = {}
