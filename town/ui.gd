@@ -1104,9 +1104,9 @@ func hotel() -> void:
 		var g := grid(v, 3, 10)
 		for r in mine:
 			var t: String = "ملكك" if r["how"] == "own" else "لحد يوم %d" % int(r["till"])
-			_tile(g, "غرفة %d   %s" % [int(r["n"]), t], "key", func() -> void:
+			_tile(g, "غرفة %d\n%s" % [int(r["n"]), t], "key", func() -> void:
 				close()
-				game.room.enter(spot, int(r["n"])), Color("e8b04a"), 118.0).name = "in%d" % int(r["n"])
+				game.room.enter(spot, int(r["n"])), Color("e8b04a"), 134.0).name = "in%d" % int(r["n"])
 		lab(v, "غرف ثانية", 20, SUB)
 	else:
 		lab(v, "أجّر غرفة لليلة، أو اشتريها وتبقى إلك", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)

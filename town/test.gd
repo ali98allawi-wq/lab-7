@@ -245,14 +245,15 @@ func go() -> void:
 			await wait(1.0)
 			await shot("30_cars3")
 		if k == "hotel":
-			say("rent", press("rent101"))
+			say("rent", press("rent301"))
 			await wait(0.2)
 			await shot("30_hotel2")
-			say("enter room", press("in101"))
+			say("enter room", press("in301"))
 			await wait(2.2)
 			say("in room", g.mode == "room" and g.me.global_position.y < -290.0 and g.me.global_position.y > -302.0, g.me.global_position)
 			await shot("31_room1")
 			g.cy += 1.6
+			print("ROOM ", g.me.global_position, g.cam.global_position)
 			g.bot = {"stick": Vector2(0, -0.6)}
 			await wait(1.2)
 			g.bot = {"stick": Vector2.ZERO}
@@ -263,6 +264,10 @@ func go() -> void:
 		if g.ui.win != null:
 			g.ui.close()
 		await wait(0.2)
+	g.put_me(g.fount.position + Vector3(9, 0.2, 9), 0.0)
+	g.cy = PI * 1.25
+	await wait(1.5)
+	await shot("32_fountain")
 	# القوائم
 	g.ui.menu()
 	await wait(0.2)

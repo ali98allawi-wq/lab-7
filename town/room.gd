@@ -173,6 +173,9 @@ func enter(s: Dictionary, no: int) -> void:
 		game.cy = face
 		game.piv = game.me.global_position + Vector3(0, 1.5, 0)
 		game.pad.room = true
+		game.dist = 2.0
+		game.cp = -0.12
+		game.lift = 0.0
 		game.pad.clear())
 
 

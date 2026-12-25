@@ -1181,6 +1181,64 @@ func _keys_pc() -> void:
 				pad.held.erase(q[0])
 
 
+# أصوات الأماكن: البحر والنافورة وماطور البلم، وماي النافورة
+var fount: Node3D = null
+
+
+func _places() -> void:
+	if fount == null:
+		for k in ["sea", "fount", "motor"]:
+			var o: AudioStreamOggVorbis = load("res://snd5/%s.ogg" % k)
+			o.loop = true
+			var p := AudioStreamPlayer.new()
+			p.stream = o
+			p.bus = "eng" if k == "motor" else "people"
+			p.volume_db = -60.0
+			add_child(p)
+			snd.loops[k] = p
+		fount = Node3D.new()
+		add_child(fount)
+		for q in world.J["ins"]:
+			if q[0] == "fount":
+				fount.position = Vector3(q[1], q[2], q[3])
+		for r in [[7.2, 1.5, 3.2, 70], [3.4, 2.6, 1.6, 60]]:
+			var c := CPUParticles3D.new()
+			c.amount = r[3]
+			c.lifetime = 1.15
+			c.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+			c.emission_ring_axis = Vector3.UP
+			c.emission_ring_radius = 0.25 if r[0] > 5.0 else 1.5
+			c.emission_ring_inner_radius = 0.0 if r[0] > 5.0 else 1.3
+			c.emission_ring_height = 0.05
+			c.direction = Vector3.UP
+			c.spread = 24.0
+			c.initial_velocity_min = r[2] * 0.8
+			c.initial_velocity_max = r[2] * 1.2
+			c.gravity = Vector3(0, -9.0, 0)
+			c.scale_amount_min = 0.5
+			c.scale_amount_max = 1.1
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.16, 0.42)
+			var m := ShaderMaterial.new()
+			var sh := Shader.new()
+			sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, shadows_disabled, cull_disabled;\nglobal uniform float night;\nvoid vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(normalize(cross(vec3(0.0,1.0,0.0), INV_VIEW_MATRIX[2].xyz)), 0.0), vec4(0.0,1.0,0.0,0.0), INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }\nvoid fragment() { float d = length((UV - 0.5) * 2.0); ALBEDO = vec3(0.86, 0.94, 1.0) * mix(1.0, 0.3, night); ALPHA = (1.0 - smoothstep(0.2, 1.0, d)) * 0.42; }"
+			m.shader = sh
+			qm.material = m
+			c.mesh = qm
+			c.position.y = r[0]
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c.visibility_range_end = 110.0
+			fount.add_child(c)
+	var h: Vector3 = here()
+	var on: bool = mode != "room"
+	snd.level("sea", smoothstep(300.0, 440.0, h.z) * 0.6 if on else 0.0)
+	var fd: float = h.distance_to(fount.position)
+	snd.level("fount", pow(clampf(1.0 - (fd - 4.0) / 42.0, 0.0, 1.0), 2.0) * 0.6 if on else 0.0)
+	for c in fount.get_children():
+		c.emitting = fd < 130.0
+	snd.level("motor", 0.22 + 0.4 * minf(1.0, absf(boat_v) / 9.0) if mode == "boat" else 0.0, 0.75 + 0.5 * minf(1.0, absf(boat_v) / 9.0))
+
+
 func _audio() -> void:
 	var run: bool = mode == "drive"
 	var rpm: float = 0.0
@@ -1194,6 +1252,7 @@ func _audio() -> void:
 		rpm = lerpf(0.45, 1.0, (sp - lo) / (gear - lo))
 		if car.wheelspin > 1.0:
 			rpm = 1.05
+	_places()
 	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
 	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
 	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
@@ -1246,6 +1305,10 @@ func _camera(dt: float) -> void:
 			want_d = 4.0
 		want_f = 52.0 + 7.0 * r
 		want_side = 0.42
+		if mode == "room":
+			want_d = 2.0
+			want_f = 64.0
+			want_side = 0.25
 		# ورا الشخص شوية شوية وهو يمشي
 		if idle_look > 1.0 and me.vel > 0.6 and me.mode == "walk":
 			var da: float = angle_difference(cy, me.yaw)
@@ -1316,7 +1379,8 @@ func _camera(dt: float) -> void:
 					break
 		e = piv.lerp(e, clampf((hd - 0.22) / piv.distance_to(e), 0.10, 1.0))
 	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
-	e.y = maxf(e.y, World.SEA + 0.35)
+	if mode != "room":
+		e.y = maxf(e.y, World.SEA + 0.35)
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
 	if mode == "drive":
