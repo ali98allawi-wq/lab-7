@@ -813,7 +813,12 @@ func online() -> void:
 		d["i"] = "abcdef0123"
 		w.send_text(JSON.stringify({"topic": "realtime:" + N.room_n, "event": "broadcast", "payload": {"type": "broadcast", "event": ev, "payload": d}, "ref": "5"}))
 	var pump := func() -> bool:
+		# بسرعة حقيقية: الخادم يقطع الي يرسل دفعات
+		OS.delay_msec(12)
 		w.poll()
+		if w.get_ready_state() == WebSocketPeer.STATE_CLOSED and not hear.has("cut"):
+			hear["cut"] = true
+			print("NET cut ", w.get_close_code(), " ", w.get_close_reason())
 		var r: bool = false
 		while w.get_available_packet_count() > 0:
 			var x: String = w.get_packet().get_string_from_utf8()
@@ -879,7 +884,7 @@ func online() -> void:
 		pump.call()
 		await process_frame
 	await shot("72_chat")
-	say("friend hears me", hear.size() == 3, hear)
+	say("friend hears me", hear.size() == 3 and not hear.has("cut"), hear)
 	g.ui.close()
 	# عداد المشاهدين بالفندق
 	g.ui.spot = g.world.J["spot"][spot_i("hotel")]
@@ -894,6 +899,7 @@ func online() -> void:
 	await shot("73_eyes")
 	g.ui.close()
 	tx.call("x", {})
+	print("NET left")
 	t0 = Time.get_ticks_msec()
 	while Time.get_ticks_msec() - t0 < 4000 and not N.others.is_empty():
 		pump.call()
