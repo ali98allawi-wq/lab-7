@@ -147,7 +147,7 @@ for f in CITY:
 for u0,s in((BL,1),(BR,-1)):
     v=np.arange(-160,412,4.);P=warp(np.stack([np.full(len(v),u0),v],1));D=tang(P);n_=np.stack([-D[:,1],D[:,0]],1);n_*=np.sign((n_@np.array([s,0]))[:,None]);strip('conc',v3(P,KB),v3(P,-4.),False,np.stack([n_[:,0],0*v,n_[:,1]],1));strip('conc',v3(P,KB+.02),v3(P-n_*.6,KB+.02));RAIL.append((v3(P-n_*.3,KB),'r'))
     for vb in(-150,180,400):
-        a,b=(134,u0) if s>0 else (u0,257);quadm('conc',warp(np.array([[a,vb-13],[b,vb-13],[b,vb+13],[a,vb+13]])),.0)
+        a,b=(134,u0) if s>0 else (u0,257);quadm('conc',warp(np.array([[a,vb-13],[b,vb-13],[b,vb+13],[a,vb+13]])),-.10)
     for v_ in np.arange(-130,385,16.):
         if min(abs(v_-q) for q in(-150,180,400))<14:continue
         q=warp((u0-s*3.2,v_));TREES.append(['dpalm',float(q[0]),float(q[1]),rng.uniform(.9,1.1)]);
@@ -187,7 +187,7 @@ for ei,e in enumerate(E):
         if far_ok(p,3.) :LAMPS.append([float(p[0]),float(p[1]),0 if hw>7 else 2,float(np.arctan2(-n[0]*sd,-n[1]*sd)),y])
     if br:continue
     for sd in(-1,1):
-        kind=['oak','jaca','isl','oak'][(ei*2+sd)%4] if hw<7 else 'dpalm'
+        kind=['oak','isl','oak','dpalm','oak','jaca','isl','oak'][(ei*3+(sd>0))%8] if hw<7 else 'dpalm'
         for s in np.arange(14 if sd>0 else 19,L-8,13. if hw>7 else 15.):
             p,y,n=at(s,sd*(hw+1.0))
             if far_ok(p,4.5) and rng.random()<.86:TREES.append([kind,float(p[0]),float(p[1]),rng.uniform(.85,1.05) if kind=='dpalm' else rng.uniform(.7,.9)])
@@ -203,6 +203,15 @@ for ei,e in enumerate(E):
             for s in np.arange(16,L-16,9.):
                 if rng.random()<.16:p,y,n=at(s,sd*(hw-1.15));put(['covered','v_van','v_taxi','covered'][rng.integers(4)],p,float(np.arctan2(D[len(D)//2][0]*-sd,D[len(D)//2][1]*-sd)),y)
     p,y,n=at(3.,-(hw+.7));put('s_stop' if hw<7 else 's_nop',p,float(np.arctan2(-D[0][0],-D[0][1])) if 0 else float(np.arctan2(D[0][0],D[0][1])),y+KB)
+# ---- السيارة القديمة الوصخة: للشوف بس
+nw=0
+for f in CITY:
+    if (f['i'],f['j']) not in((7,1),(9,2),(1,1),(8,3),(2,4)):continue
+    c=f['P'].mean(0)
+    for _ in range(300):
+        q=c+(f['P'][rng.integers(len(f['P']))]-c)*rng.uniform(.2,.85);yw=rng.uniform(0,6.28);H=hull(q,2.6,5.2,yw)
+        if all(inside(f['P'],h,1.) for h in H) and not any(sat(H,B) for B in f['foot']) and far_ok0(q,8) and min(np.hypot(t[1]-q[0],t[2]-q[1]) for t in TREES)>3.2:put('wreck',q,yw,KB+.01);nw+=1;break
+print('wreck',nw)
 # ---- مواقف P
 for f in CITY:
     if f['z'] in('river',) or (f['i']+f['j'])%2:continue

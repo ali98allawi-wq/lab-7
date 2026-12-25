@@ -499,6 +499,9 @@ func go() -> void:
 	await shot("44_taxi")
 	g.jobs.cancel("")
 	# سباحة وبلم
+	if g.ui.busy():
+		g.ui.close()
+	await wait(0.3)
 	var pr: Array = g.world.J["pier"]
 	g.put_me(Vector3(float(pr[0]) - 40.0, -1.0, float(pr[1]) + 14.0), 0.0)
 	await wait(1.5)
