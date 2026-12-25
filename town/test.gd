@@ -7,6 +7,9 @@ var bad: int = 0
 
 
 func _initialize() -> void:
+	if FileAccess.file_exists("res://only.txt"):
+		quit()
+		return
 	go()
 
 
