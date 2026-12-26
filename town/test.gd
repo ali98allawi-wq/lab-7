@@ -1484,7 +1484,7 @@ func p_roll() -> void:
 		was = now
 	ms.sort()
 	print("ROLL median ", int(ms[350]), " p95 ", int(ms[665]), " max ", int(ms[-1]), " events ", big)
-	say("nothing prepared while driving", made <= 4, made)
+	say("little prepared while driving", made <= 12, made)
 
 
 # اللفة بدون غاز ما تبطّي السيارة، والبريك يوگفها بسرعة

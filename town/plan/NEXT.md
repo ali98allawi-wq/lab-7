@@ -85,3 +85,8 @@ Local test works in the cloud workspace: make.sh, import, xvfb + gl_compatibilit
 Speeds per type set (push/power in game.gd _tuned; pickup mx 180). Update n9/v6 = driving. OPEN, bikes item: race bike does not move in p:bike, scooter fails upright (both also before this fix).
 Ali 26 Dec 16:25: per type also different: vehicle height, and player's get-in / get-out motion -> item 3. His additions accepted: safe zones, only some ammo lost on death, trade ads end after 3 days.
 Publishing: keys come from data/link.bin inside his city APK (never commit them); take the last cN.bin, swap changed files, raise n, keep v.
+
+## Driving correction (city n10, still v6)
+- No dents at all (his wish: cars never deform). Condition `e`: under 0.5 white hood smoke, 0 = black smoke and crawl ~10 km/h (`car.crawl`).
+- Steering: `side` = grip * 1.62, angle from speed (`lim`), full steer cuts gas. 50 km/h about 60 deg/s, 80 about 45. No rollover in bench.
+- Freeze at night (his video, dark crossing -> lamp street): each count of lamps/headlights on an object needs its own GPU pipeline (0, 1, more). `_warm_city` + `_warm_lights` draw all of them behind the loading bar. `p:roll` test: 88 new pipelines while driving -> 8. Not proven on the tablet yet; `rec.gd` now logs "freeze" with the real length and pipeline counts.

@@ -443,6 +443,7 @@ func _warm_lights(show: Node3D, spots: Array) -> void:
 				_puff(at + dir * 7.0, Vector3.ZERO, 9.0)
 				_smoke(0.016)
 				await get_tree().process_frame
+				ui.loading(0.98 + 0.02 * (m * 3 + n) / 9.0)
 		var got: int = _specs() - a0
 		print("INFO lights ", m, " new ", got)
 	for k in world.bulbs.size():
