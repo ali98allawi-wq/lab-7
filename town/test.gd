@@ -1179,6 +1179,8 @@ func part(k: String) -> void:
 	match k:
 		"drive":
 			await p_drive()
+		"roll":
+			await p_roll()
 		"box":
 			await p_box()
 		"hurt":
@@ -1377,6 +1379,98 @@ func p_ship() -> void:
 					break
 			say("jump from ship swims", g.swim_on, [g.me.global_position, g.me.fly])
 			break
+
+
+# جولة بالمدينة بالليل: يصيد كل فريم بطيء وكل تجهيز رسم جديد
+func pipes() -> Array:
+	var o: Array = []
+	for m in [Performance.PIPELINE_COMPILATIONS_CANVAS, Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		o.append(int(Performance.get_monitor(m)))
+	return o
+
+
+func p_roll() -> void:
+	g.ui.close()
+	g.world.hour = 21.0
+	var c: Node3D = g.fleet[0]
+	g.put_me(c.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.4)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	var ways: Array = []
+	var n: int = g.nav.snap(g.home())[0]
+	var e: Dictionary = g.nav.edges[n]
+	var node: int = e["b"]
+	var used: Dictionary = {}
+	for i in 60:
+		var pick: int = -1
+		for k in g.nav.adj[node]:
+			if not used.has(k) and (pick < 0 or g.nav.edges[k]["k"] != "hill"):
+				pick = k
+		if pick < 0:
+			pick = g.nav.adj[node][i % g.nav.adj[node].size()]
+		used[pick] = true
+		var q: Dictionary = g.nav.edges[pick]
+		var l: Array = Array(q["p"])
+		if q["a"] != node:
+			l.reverse()
+		node = q["b"] if q["a"] == node else q["a"]
+		ways.append_array(l)
+	car_to(ways[0], 0.0)
+	for i in 30:
+		await process_frame
+	var base: Array = pipes()
+	print("ROLL start ", base, " known ", g.world.meshes.size())
+	var at: Vector3 = ways[0]
+	var wi: int = 1
+	var seen: Dictionary = {}
+	var ms: Array = []
+	var big: int = 0
+	var made: int = 0
+	var was: Array = base
+	for f in 700:
+		var left: float = 2.4
+		while left > 0.0 and wi < ways.size():
+			var d: float = at.distance_to(ways[wi])
+			if d <= left:
+				left -= d
+				at = ways[wi]
+				wi += 1
+			else:
+				var dir: Vector3 = (ways[wi] - at) / d
+				at += dir * left
+				left = 0.0
+				g.car.global_transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), at + Vector3(0, 0.05, 0))
+				g.car.linear_velocity = Vector3.ZERO
+				g.piv = at
+				g.cy = atan2(dir.x, dir.z)
+		if f % 200 == 100 and g.car.puffs.is_valid():
+			g.car.puffs.call(at, Vector3.ZERO, 9.0)
+		var t0: int = Time.get_ticks_usec()
+		await process_frame
+		var dt: float = (Time.get_ticks_usec() - t0) / 1000.0
+		var now: Array = pipes()
+		ms.append(dt)
+		var fresh: Array = []
+		for q in g.life.tr:
+			var nm: String = "%s" % q["l"]
+			if not seen.has(nm):
+				seen[nm] = true
+				fresh.append(nm)
+		if now != was or dt > 400.0:
+			var dd: Array = []
+			for i in 5:
+				dd.append(now[i] - was[i])
+			made += dd[1] + dd[2] + dd[3]
+			big += 1
+			print("SLOW f%d %d ms pipes %s new cars %s folk %d at %s" % [f, int(dt), dd, fresh, g.life.folk.size(), Vector3i(at)])
+		was = now
+	ms.sort()
+	print("ROLL median ", int(ms[350]), " p95 ", int(ms[665]), " max ", int(ms[-1]), " events ", big)
+	say("nothing prepared while driving", made <= 4, made)
 
 
 # اللفة بدون غاز ما تبطّي السيارة، والبريك يوگفها بسرعة
