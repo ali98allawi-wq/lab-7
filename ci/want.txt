@@ -1,1 +1,1 @@
-bld5 p:box p:tale p:online p:gate
+bld5 p:gate p:tale
