@@ -1563,6 +1563,22 @@ func p_box() -> void:
 		var m: Node = g.stage.get_child(0)
 		say("shows " + k, str(m.look["mh"]["top"]) == str(g.Data.piece(k)[6]), m.look["mh"]["top"])
 		await shot("86_try_" + k)
+	# شريط الوجه: يتغير وهو يسحب، بدون ما يرفع إصبعه
+	g.ui.pg.f_tab = "face"
+	g.ui.pg.face()
+	await wait(0.5)
+	var sl: HSlider = g.ui.win.find_child("s_noseLength", true, false)
+	say("face slider", sl != null)
+	if sl != null:
+		var seen := {}
+		for i in 30:
+			sl.value = -1.0 + i * 0.066
+			await wait(0.05)
+			seen[str(g.stage.get_child(0).look["mh"]["face"].get("noseLength", 0.0))] = true
+		say("face moves while dragging", seen.size() >= 3, seen.keys())
+		await wait(1.2)
+		say("face ends right", absf(float(g.stage.get_child(0).look["mh"]["face"].get("noseLength", 0.0)) - sl.value) < 0.06, sl.value)
+		await shot("88_nose")
 	# شكلي: الشعر واللحية تبين قبل الحفظ
 	g.ui.pg.face()
 	await wait(0.4)

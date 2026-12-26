@@ -700,12 +700,29 @@ func _bar(p: Node, k: String, t: String) -> void:
 	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.focus_mode = Control.FOCUS_NONE
 	r.add_child(s)
-	s.drag_ended.connect(func(_c: bool) -> void:
+	# الوجه يتغير وإصبعه بعده على الشريط
+	s.value_changed.connect(func(_x: float) -> void:
 		if absf(s.value) < 0.03:
 			wr["face"].erase(k)
 		else:
 			wr["face"][k] = snappedf(s.value, 0.05)
-		_model())
+		_live())
+
+
+var live_on: bool = false
+var live_more: bool = false
+
+
+# شكل ورا شكل بدون تراكم: يخلص الحالي وبعده ياخذ آخر قيمة
+func _live() -> void:
+	live_more = true
+	if live_on:
+		return
+	live_on = true
+	while live_more:
+		live_more = false
+		await _model()
+	live_on = false
 
 
 func _dice() -> void:

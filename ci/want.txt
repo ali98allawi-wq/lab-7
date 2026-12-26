@@ -1,1 +1,1 @@
-bld5 p:box p:walk p:online p:cloth p:gate p:room p:folk
+bld5 p:box p:cloth p:tale
