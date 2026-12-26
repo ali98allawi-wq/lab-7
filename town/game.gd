@@ -913,7 +913,10 @@ func open_spot() -> void:
 
 func stage_show(kind: String, what: Dictionary, _s: Dictionary = {}) -> void:
 	var fresh_in: bool = stage == null
+	var pos: float = 0.0
 	if stage != null:
+		if kind == "man" and stage_k == "man" and stage.get_child_count() > 0 and stage.get_child(0) is Man:
+			pos = stage.get_child(0).ap.current_animation_position
 		stage.queue_free()
 		stage = null
 	if studio == null:
@@ -936,6 +939,9 @@ func stage_show(kind: String, what: Dictionary, _s: Dictionary = {}) -> void:
 		m.setup(what["look"], 0)
 		m.ready_up()
 		m.state("stop")
+		# واگف وباوع عليك: بدون التفات، والحركة تكمل من مكانها من يتغير الشكل
+		m.idle_t = 1e9
+		m.ap.seek(pos, true)
 	stage.global_position = Studio.DEEP + Vector3(0, 0.06 if kind == "car" else 0.10, 0)
 	if fresh_in:
 		st_yaw = 0.75 if kind == "car" else 0.25
