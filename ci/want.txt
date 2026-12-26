@@ -1,1 +1,1 @@
-bld5 lan p:worn
+bld5 p:mock

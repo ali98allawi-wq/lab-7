@@ -1179,6 +1179,8 @@ func part(k: String) -> void:
 	match k:
 		"drive":
 			await p_drive()
+		"mock":
+			await p_mock()
 		"worn":
 			g.ui.close()
 			var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
@@ -1649,6 +1651,84 @@ func p_others(c0: Vector3, d: Vector3) -> void:
 	await shot("others")
 	for i in ids:
 		N._gone(i)
+
+
+# خلفيات للصور التوضيحية: بدون أزرار السلام والرقص
+func p_mock() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
+	var a0: Vector3 = e0["p"][0]
+	var b0: Vector3 = e0["p"][e0["p"].size() - 1]
+	var d: Vector3 = (b0 - a0).normalized()
+	var c0: Vector3 = a0.lerp(b0, 0.35)
+	var side: Vector3 = d.cross(Vector3.UP)
+	var yw: float = atan2(d.x, d.z)
+	g.S["tale"] = -1
+	g.life.add_t = 9999.0
+	g.S["wear"]["bag"] = "bag_army"
+	g.S["wear"]["top"] = "t2"
+	g.world.stream(c0, true)
+	var N: Node = g.net
+	var id: String = "aabbccdd01"
+	var tt: Array = [0.0]
+	var say_p := func(at: Vector3, y: float, act: String, n: int) -> void:
+		for f in n:
+			N._hear("p", {"i": id, "s": [0, at.x, at.y, at.z, y, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, act], "t": N.clock})
+			N._move(0.1)
+			await wait(0.1)
+	N._hear("w", {"i": id, "pid": "aabbccddee01", "u": 1, "n": "علاوي", "l": 3, "w": {"g": "m", "b": "m1", "skin": 2, "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "top": "t1", "bot": "b1", "shoes": "h1"}, "c": {}})
+	g.pad.only = ["menu", "map", "bag", "task", "bug", "update", "chat", "jump", "hit"]
+	for q in [["m_wheel", 5.0, 0.8, ""], ["m_dance", 3.0, 0.9, "dn_hip"], ["m_shake", 2.6, 0.7, "shake1"]]:
+		g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+		g.cy = yw
+		await say_p.call(c0 + d * q[1] + side * -q[2], yw + PI, "", 14)
+		await say_p.call(c0 + d * q[1] + side * -q[2], yw + PI, q[3], 9 if q[3] != "shake1" else 6)
+		g._near_step() if g.has_method("_near_step") else null
+		g.pad.near = []
+		await shot(q[0])
+	N._gone(id)
+	# الجنطة من ورا: هسه، وبدون حمالات
+	var Fk: GDScript = load("res://folk.gd")
+	var Ft: GDScript = load("res://fit.gd")
+	for z in ["m_bag_now", "m_bag_new"]:
+		if z == "m_bag_new":
+			for k in Ft.H["a"].keys():
+				if str(k).begins_with("strap"):
+					Ft.H["a"].erase(k)
+			Fk.meshes.clear()
+			g.S["wear"]["shoes"] = "h7"
+		g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+		await wait(1.2)
+		var ca := Camera3D.new()
+		ca.fov = 40.0
+		root.add_child(ca)
+		for w in [["b", PI + 0.5], ["f", 0.55]]:
+			g.pad.visible = false
+			var y: float = g.me.rotation.y + float(w[1])
+			ca.look_at_from_position(g.me.global_position + Vector3(sin(y) * 2.0, 1.45, cos(y) * 2.0), g.me.global_position + Vector3(0, 1.15, 0))
+			ca.make_current()
+			await wait(0.4)
+			await shot(z + "_" + w[0])
+		ca.queue_free()
+		g.cam.make_current()
+	g.pad.visible = true
+	# بالسيارة
+	g.S["cars"].append({"k": "sedan", "c": "24435f", "p": 1.0, "d": 1.0, "e": 0.8, "b": 1.0, "f": 0.7, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}})
+	var b: Node3D = g.spawn_car(g.S["cars"][-1], c0 + Vector3(0, 0.3, 0), yw)
+	await wait(0.8)
+	g.put_me(b.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	g.pad.only = []
+	g.bot = {"gas": 1.0}
+	await wait(2.0)
+	g.bot = {}
+	await shot("m_drive")
 
 
 func p_bike() -> void:
