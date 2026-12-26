@@ -1525,13 +1525,13 @@ func _hood_smoke(dt: float, en: float) -> void:
 		return
 	var dead: bool = en <= 0.004
 	var bad: float = 1.0 if dead else 1.0 - en * 2.0
-	hood_t = 0.07 if dead else lerpf(0.20, 0.075, bad)
+	hood_t = 0.055 if dead else lerpf(0.20, 0.075, bad)
 	var h: Array = Cars.HOOD.get(car.kind, [0.62, 0.15])
 	var ct: Transform3D = car.get_global_transform_interpolated()
 	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not car.two else 0.0, float(h[0]) + car.hull_y * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
 	# يطلع لفوگ ويتأخر عن السيارة ويه الهوا
 	var v: Vector3 = car.linear_velocity * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
-	sm_p[sm_i] = [p, v, 0.0, (1.35 if dead else lerpf(0.9, 1.6, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.30, 1.45 if dead else lerpf(1.1, 1.5, bad)]
+	sm_p[sm_i] = [p, v, 0.0, (2.3 if dead else lerpf(1.3, 2.1, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.38, 2.0 if dead else lerpf(1.3, 1.9, bad)]
 	sm_i = (sm_i + 1) % PUFFS
 
 
