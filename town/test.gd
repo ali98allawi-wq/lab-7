@@ -1478,7 +1478,7 @@ func p_roll() -> void:
 			var dd: Array = []
 			for i in 5:
 				dd.append(now[i] - was[i])
-			made += dd[1] + dd[2] + dd[3]
+			made += dd[1] + dd[2] + dd[3] + dd[4]
 			big += 1
 			print("SLOW f%d %d ms pipes %s new cars %s folk %d at %s" % [f, int(dt), dd, fresh, g.life.folk.size(), Vector3i(at)] + extra)
 		was = now

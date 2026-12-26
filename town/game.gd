@@ -392,7 +392,8 @@ func _warm_city() -> void:
 				_smoke(0.016)
 				await get_tree().process_frame
 			i += 1
-			ui.loading(0.94 + 0.05 * i / 24.0)
+			ui.loading(0.94 + 0.04 * i / 24.0)
+	await _warm_lights(show, spots)
 	for l in beams:
 		l.visible = false
 	for q in sm_p:
@@ -401,6 +402,64 @@ func _warm_city() -> void:
 	show.queue_free()
 	world.set_hour(was_h)
 	print("INFO warm ms ", Time.get_ticks_msec() - t0)
+
+
+func _specs() -> int:
+	return int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
+
+
+# كل عدد أضوية (أعمدة الشارع وضوا السيارة) يوصل لنفس الشي يحتاج تجهيز وحده.
+# الوگفة بالليل من هنا: تطلع من تقاطع مظلم لشارع بيه أعمدة. فنجرب كل الأعداد گبل لا يلعب
+func _warm_lights(show: Node3D, spots: Array) -> void:
+	var keep: Array = []
+	for o in world.bulbs:
+		keep.append([o.omni_range, o.light_energy])
+	for l in beams:
+		l.spot_range = 500.0
+		l.spot_angle = 80.0
+	for m in world.bulbs.size() + 1:
+		var a0: int = _specs()
+		for n in 3:
+			for i in [0, 3, 5, 8]:
+				var at: Vector3 = spots[i][0]
+				var dir: Vector3 = (Vector3(spots[i][1]) - at) * Vector3(1, 0, 1)
+				dir = dir.normalized() if dir.length() > 0.5 else Vector3.BACK
+				show.global_transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), at + dir * 9.0)
+				me.global_position = at + dir * 5.0 + dir.cross(Vector3.UP) * 1.6
+				cam.look_at_from_position(at + Vector3(0, 2.2, 0), at + dir * 10.0 + Vector3(0, 1.0, 0))
+				for k in world.bulbs.size():
+					var o: OmniLight3D = world.bulbs[k]
+					o.visible = k < m
+					o.omni_range = 500.0
+					o.light_energy = 0.4
+					o.position = at + dir * 12.0 + Vector3(0, 5.0, 0)
+				for k in 2:
+					beams[k].visible = k < n
+					beams[k].global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), at - dir * 30.0 + Vector3(0, 6.0, 0))
+				_puff(at + dir * 7.0, Vector3.ZERO, 9.0)
+				_smoke(0.016)
+				await get_tree().process_frame
+				await get_tree().process_frame
+		var got: int = _specs() - a0
+		print("INFO lights ", m, " new ", got)
+		if m >= 3 and got == 0:
+			break
+	for k in world.bulbs.size():
+		world.bulbs[k].omni_range = keep[k][0]
+		world.bulbs[k].light_energy = keep[k][1]
+		world.bulbs[k].visible = false
+	for l in beams:
+		l.spot_range = 42.0
+		l.spot_angle = 30.0
+	world.bulb_t = 0.0
+	# التجهيز يكمل بالخلف، فننتظره يهدأ
+	var calm: int = 0
+	var last: int = _specs()
+	var t0: int = Time.get_ticks_msec()
+	while calm < 8 and Time.get_ticks_msec() - t0 < 12000:
+		await get_tree().process_frame
+		calm = calm + 1 if _specs() == last else 0
+		last = _specs()
 
 
 func _tick() -> void:
