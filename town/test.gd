@@ -1905,7 +1905,7 @@ func p_hurt() -> void:
 		return p
 	var p: Vector3 = await run.call(o0 - side * 3.0, side, 3.0, "", 1.2)
 	var h: Node = N.others[id]["man"]
-	say("runs before", h._loco(h.clip), h.clip)
+	say("runs before", h._loco(h.clip), [h.clip, h.want, h.speed, h.vel, h.global_position, p, N.clock, N.others[id]["q"].map(func(z: Dictionary) -> Array: return [z["t"], z["v"], z["p"]]), h.gap, h.is_visible_in_tree()])
 	N.strike(id, 3.0, f)
 	p = await run.call(p, -side, 3.0, "", 1.2)
 	say("runs after hit", h.act_on == "" and h._loco(h.clip), [h.act_on, h.lock, h.clip])
