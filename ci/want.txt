@@ -1,1 +1,1 @@
-bld5 p:bike p:toss p:pals p:tale p:iraq
+bld5 p:box p:walk p:online p:cloth p:gate p:room p:folk
