@@ -132,3 +132,4 @@ Mask first. Includes all of the two lists above plus:
 12. English names for all cars, bikes, bicycle. Player names smaller with a circle holding the level; friends see each other's name in green.
 ### Progress
 - DONE part 1: mask (`folk._mask`), collar (`_neck/_collar/_edge`, checked on all 16 kinds of tops), bag, girl start outfit.
+- DONE part 2: glass (one layer, windows only), prices, English names, trucks + bicycle for sale and drivable, «رجل الظل» name, arrival scene (`tale._rush`, test p:cut), repair price now follows the car price.

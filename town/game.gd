@@ -1583,11 +1583,18 @@ func _smoke(dt: float) -> void:
 		sm_mm.set_instance_color(i, Color(q[4], q[5], 0, 0.42 * q[3] * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4)))
 
 
+# بعد النقطة عن جسم السيارة نفسه مو عن وسطها (القلاب طويل)
+static func gap_to(t: Transform3D, k: String, p: Vector3) -> float:
+	var l: Vector3 = t.affine_inverse() * p
+	var d: Dictionary = Cars.DATA[k]
+	return Vector3(maxf(0.0, absf(l.x) - float(d["w"])), maxf(0.0, absf(l.y) - 2.0), maxf(0.0, absf(l.z - float(d.get("off", 0.0))) - float(d["l"]))).length()
+
+
 func near_car() -> Car:
 	var best: Car = null
-	var bd: float = 3.6
+	var bd: float = 2.4
 	for c in fleet:
-		var d: float = c.global_position.distance_to(me.global_position)
+		var d: float = gap_to(c.global_transform, c.kind, me.global_position)
 		if d < bd and c.linear_velocity.length() < 1.0:
 			bd = d
 			best = c
