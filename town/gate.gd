@@ -57,9 +57,9 @@ func scene(v: String) -> void:
 		root = Node3D.new()
 		game.add_child(root)
 		var c: Array = game.nav.curb(game.home())
-		ang = c[1]
+		ang = c[1] + PI
 		# على الساحة يم الرصيف، والشارع والعمارات وراهم
-		at = c[0] + Vector3(-cos(ang), 0, sin(ang)) * 5.4
+		at = c[0] + Vector3(cos(ang), 0, -sin(ang)) * 5.4
 		game.world.stream(at, true)
 		at = _spot(0, 0)
 		var F: GDScript = load("res://folk.gd")

@@ -272,7 +272,7 @@ func wear() -> void:
 		face()
 		return
 	var tint := Color("9a7bff")
-	var v: VBoxContainer = shell("wear", ui._head()[0], "clothes", tint, 0.56)
+	var v: VBoxContainer = shell("wear", "ملابسي" if game.mode == "menu" else ui._head()[0], "clothes", tint, 0.56)
 	var r: HBoxContainer = ui.row(v, 8)
 	chip(r, "المتجر", not mine, func() -> void:
 		mine = false
