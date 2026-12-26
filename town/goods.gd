@@ -34,7 +34,7 @@ const WEAR := [
 	["top", "ft3", "تيشيرت وردي", 60, 1, 0, "female_casualsuit01_top", "c9607f", "f"],
 	["top", "ft4", "تيشيرت أبيض", 60, 0, 0, "female_casualsuit01_top", "e8e8e6", "f"],
 	["top", "fk1", "تيشيرت بسيط", 50, 0, 0, "toigo_basic_tucked_t-shirt", "", "f"],
-	["top", "fk2", "تيشيرت خمري", 70, 1, 0, "toigo_basic_tucked_t-shirt", "6b1a28", "f"],
+	["top", "fk2", "تيشيرت خمري", 0, 0, 0, "toigo_basic_tucked_t-shirt", "6b1a28", "f"],
 	["top", "fw1", "بلوز صوف أحمر", 160, 1, 0, "toigo_fisherman_sweater", "", "f"],
 	["top", "fw2", "بلوز صوف بيج", 180, 2, 0, "toigo_fisherman_sweater", "cdb998", "f"],
 	["top", "fw3", "بلوز صوف كحلي", 180, 2, 0, "toigo_fisherman_sweater", "24436a", "f"],
@@ -63,7 +63,7 @@ const WEAR := [
 	["bot", "b0", "بنطرون ذهبي", 0, 4, 25, "male_elegantsuit01_bot", "a87d22", "m"],
 	["bot", "fj1", "جينز أزرق", 0, 0, 0, "female_casualsuit01_bot", "", "f"],
 	["bot", "fj2", "جينز أسود", 80, 1, 0, "female_casualsuit01_bot", "1d1f23", "f"],
-	["bot", "fj3", "جينز أبيض", 90, 1, 0, "female_casualsuit01_bot", "dfe1e2", "f"],
+	["bot", "fj3", "جينز أبيض", 0, 0, 0, "female_casualsuit01_bot", "dfe1e2", "f"],
 	["bot", "fp1", "بنطرون صوف", 110, 1, 0, "toigo_wool_pants", "", "f"],
 	["bot", "fp2", "بنطرون رياضي", 90, 0, 0, "female_sportsuit01_bot", "", "f"],
 	["bot", "fr1", "تنورة رسمية", 130, 1, 0, "female_elegantsuit01_bot", "", "f"],
@@ -78,7 +78,7 @@ const WEAR := [
 	["shoes", "h7", "قندرة سودة", 140, 2, 0, "shoes04", "", "mf"],
 	["shoes", "h9", "قندرة ذهبية", 0, 4, 25, "shoes04", "c9982f", "mf"],
 	["shoes", "h8", "بوت جلد", 180, 2, 0, "toigo_ankle_boots_male", "", "m"],
-	["shoes", "fh1", "بوت أبيض", 180, 2, 0, "toigo_ankle_boots_female", "", "f"],
+	["shoes", "fh1", "بوت أبيض", 0, 0, 0, "toigo_ankle_boots_female", "", "f"],
 	["shoes", "fh2", "بوت أسود", 190, 2, 0, "toigo_ankle_boots_female", "23252a", "f"],
 	["hat", "fedora", "قبعة كلاسيك", 220, 2, 0, "fedora01", "", "mf"],
 	["hat", "ish1", "شماغ أحمر وعگال", 120, 2, 0, "shem_r", "", "m"],
@@ -138,7 +138,7 @@ static func piece(id: String) -> Array:
 
 static func starter(g: String) -> Dictionary:
 	if g == "f":
-		return {"g": "f", "b": "f0", "skin": 1, "hair": "long01", "hc": "17120f", "brow": "eyebrow008", "beard": "", "must": false, "eye": "brown", "face": {}, "top": "ft1", "bot": "fj1", "shoes": "h1", "hat": "", "glass": "", "mask": "", "bag": ""}
+		return {"g": "f", "b": "f0", "skin": 1, "hair": "long01", "hc": "17120f", "brow": "eyebrow008", "beard": "", "must": false, "eye": "brown", "face": {}, "top": "fk2", "bot": "fj3", "shoes": "fh1", "hat": "", "glass": "", "mask": "", "bag": ""}
 	return {"g": "m", "b": "m0", "skin": 1, "hair": "short04", "hc": "17120f", "brow": "eyebrow001", "beard": "stub", "must": false, "eye": "brown", "face": {}, "top": "t1", "bot": "b1", "shoes": "h1", "hat": "", "glass": "", "mask": "", "bag": ""}
 
 

@@ -277,7 +277,6 @@ static func mesh(av: String, f: Dictionary, lv: int, arr: Callable, bones: Calla
 		if str(f.get("bag", "")) != "":
 			var bo: Vector3 = _joint(bb, 3) + Vector3(0, 0.03, -0.075)
 			_thing(am, str(f["bag"]), bo, Vector3.ONE, 3)
-			_thing(am, "strap_" + av, bo, Vector3.ONE, 3)
 	am.custom_aabb = AABB(Vector3(-1.1, -0.3, -1.1), Vector3(2.2, 2.7, 2.2))
 	meshes[key] = am
 	return am

@@ -122,8 +122,6 @@ static func list(w: Dictionary, lv: int) -> Array:
 			l.append([w[k], str(w.get(k + "c", ""))])
 	if hat in ["shem_r", "shem_b", "ghutra"]:
 		l.append(["egal", "141416"])
-	if str(w.get("mask", "")) != "" and not hat.begins_with("helm"):
-		l.append(["mask", str(w["mask"])])
 	return l.filter(func(q: Array) -> bool: return H["p"].has(str(q[0])))
 
 
@@ -239,6 +237,9 @@ static func _work(w: Dictionary, lv: int) -> Dictionary:
 	var hd: Array = H["hd"][g]
 	var hat: String = str(w.get("hat", ""))
 	var out: Array = []
+	var nk: Array = _neck(w, dh, hid)
+	# الجلد آخر واحد، لأن الملابس تقرر شنو يبين منه
+	l = l.slice(1) + l.slice(0, 1)
 	for q in l:
 		var p: Dictionary = H["p"][q[0]]
 		var lim: float = 99.0
@@ -247,6 +248,16 @@ static func _work(w: Dictionary, lv: int) -> Dictionary:
 		var a: Array = _arrays(p, q[0], w, lv, hid, dh, lim)
 		if a.is_empty():
 			continue
+		if p["slot"] in ["top", "suit", "dress"]:
+			if q[0] == "namuhekam_male_polo_shirt":
+				# ياختها واسعة: الجلد جوّاها يبين أكثر من غيرها
+				for i in nk[5].size():
+					var z: Vector3 = nk[5][i]
+					if z.y > nk[4].y - 0.085 and absf(z.x) < 0.115:
+						hid[i] = 0
+			if q[0] != "male_worksuit01":
+				_collar(a, nk)
+				_edge(a, nk, hid)
 		var t: String = str(p["tx"])
 		if q[0] == "skin":
 			t = "skin_" + str(w["skin"])
@@ -256,7 +267,278 @@ static func _work(w: Dictionary, lv: int) -> Dictionary:
 		if t != "":
 			_image(t, 0 if lv == 0 and bool(w.get("me", false)) else 1)
 		out.append([a, q, t, p])
+	if str(w.get("mask", "")) != "" and not hat.begins_with("helm") and hat != "culturalibre_motorcycle_helmet":
+		out.append([_mask(w, dh, lv), ["mask", str(w["mask"])], "", {"slot": "mask", "cut": false, "lum": 1.0}])
 	return {"l": out}
+
+
+# جلد الرگبة: موقع واتجاه ووزن كل نقطة. الياخة تنحسب عليه. وجلد الرگبة ما ينشال أبد حتى ما يبين فراغ
+static func _neck(w: Dictionary, dh: Vector3, hid: PackedByteArray) -> Array:
+	var b: String = str(w["b"])
+	var sx: String = b.left(1)
+	var p: Dictionary = H["p"]["skin"]
+	var v: PackedVector3Array = _bytes(p["v"][b] if p["v"].has(b) else p["v"][sx + "0"]).to_vector3_array()
+	var n: PackedVector3Array = _bytes(p["n"][sx] if p["n"].has(sx) else p["n"][""]).to_vector3_array()
+	var bi: PackedInt32Array = _bytes(p["bi"]).to_int32_array()
+	var bw: PackedFloat32Array = _bytes(p["bw"]).to_float32_array()
+	var j4: Vector3 = _joint(bones(b), 4)
+	var j5: Vector3 = _joint(bones(b), 5)
+	var o: Array = [[], [], [], [], j4]
+	var seen: Dictionary = {}
+	for i in v.size():
+		var q: Vector3 = v[i]
+		if q.y < j4.y - 0.20 or q.y > j5.y + 0.035 or absf(q.x) > 0.20 or q.z > j5.z + 0.075:
+			continue
+		if q.y > j4.y - 0.03 and absf(q.x) < 0.085:
+			hid[i] = 0
+		var k := Vector3i(q * 8000.0)
+		if seen.has(k):
+			continue
+		seen[k] = true
+		o[0].append(q)
+		o[1].append(n[i])
+		o[2].append(bi.slice(i * 4, i * 4 + 4))
+		o[3].append(bw.slice(i * 4, i * 4 + 4))
+	o.append(v)
+	return o
+
+
+# حافة القطعة (الياخة وفتحة الچتف): الجلد الي يمها ما ينشال، والقماش يصير فوگه
+static func _edge(a: Array, nk: Array, hid: PackedByteArray) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var y0: float = nk[4].y - 0.20
+	var id: Dictionary = {}
+	var mp := PackedInt32Array()
+	mp.resize(v.size())
+	for i in v.size():
+		var k := Vector3i(v[i] * 8000.0)
+		if not id.has(k):
+			id[k] = i
+		mp[i] = id[k]
+	var es: Dictionary = {}
+	for i in range(0, ix.size(), 3):
+		if v[ix[i]].y < y0:
+			continue
+		for j in 3:
+			var x: int = mp[ix[i + j]]
+			var y: int = mp[ix[i + (j + 1) % 3]]
+			var k := Vector2i(mini(x, y), maxi(x, y))
+			es[k] = int(es.get(k, 0)) + 1
+	# شبكة 2 سم من نقاط الحافة
+	var gr: Dictionary = {}
+	for k in es:
+		if es[k] == 1:
+			for q in [v[k.x], v[k.y], (v[k.x] + v[k.y]) / 2.0]:
+				gr[Vector3i((q / 0.02).floor())] = true
+	if gr.is_empty():
+		return
+	var near := func(q: Vector3) -> bool:
+		var c := Vector3i((q / 0.02).floor())
+		for x in [-1, 0, 1]:
+			for y in [-1, 0, 1]:
+				for z in [-1, 0, 1]:
+					if gr.has(c + Vector3i(x, y, z)):
+						return true
+		return false
+	var sv: PackedVector3Array = nk[5]
+	for i in sv.size():
+		if hid[i] > 0 and sv[i].y > y0 and absf(sv[i].x) < 0.20 and near.call(sv[i]):
+			hid[i] = 0
+	var P: Array = nk[0]
+	var done: Dictionary = {}
+	for i in v.size():
+		if v[i].y < y0 or absf(v[i].x) > 0.21 or not near.call(v[i]):
+			continue
+		if done.has(mp[i]):
+			v[i] = done[mp[i]]
+			continue
+		var bd: float = 0.0016
+		var s: int = -1
+		for j in P.size():
+			var d: float = v[i].distance_squared_to(P[j])
+			if d < bd:
+				bd = d
+				s = j
+		if s >= 0:
+			var d: float = (v[i] - P[s]).dot(nk[1][s])
+			if d < 0.0045 and d > -0.02:
+				v[i] += nk[1][s] * (0.0045 - d)
+		done[mp[i]] = v[i]
+	a[Mesh.ARRAY_VERTEX] = v
+
+
+# الياخة: كل نقطة قريبة من الرگبة تصير برّه الجلد، وتتحرك وياه نفس الحركة
+static func _collar(a: Array, nk: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var bi: PackedInt32Array = a[Mesh.ARRAY_BONES]
+	var bw: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+	var P: Array = nk[0]
+	var y0: float = nk[4].y - 0.055
+	for i in v.size():
+		var q: Vector3 = v[i]
+		if q.y < y0 or absf(q.x) > 0.13:
+			continue
+		var bd: float = 9.0
+		var s: int = -1
+		for j in P.size():
+			var d: float = q.distance_squared_to(P[j])
+			if d < bd:
+				bd = d
+				s = j
+		bd = sqrt(bd)
+		if s < 0 or bd > 0.06:
+			continue
+		var n: Vector3 = nk[1][s]
+		var up: float = smoothstep(y0, y0 + 0.035, q.y)
+		var d: float = (q - P[s]).dot(n)
+		if d < 0.016 and d > -0.03:
+			v[i] = q + n * (remap(d, -0.03, 0.016, 0.0045, 0.016) - d) * up
+		var t: float = up * (1.0 - smoothstep(0.022, 0.06, bd))
+		if t <= 0.01:
+			continue
+		var m: Dictionary = {}
+		for j in 4:
+			m[bi[i * 4 + j]] = float(m.get(bi[i * 4 + j], 0.0)) + bw[i * 4 + j] * (1.0 - t)
+			m[nk[2][s][j]] = float(m.get(nk[2][s][j], 0.0)) + nk[3][s][j] * t
+		var ks: Array = m.keys()
+		ks.sort_custom(func(x: int, y: int) -> bool: return m[x] > m[y])
+		var sum: float = 0.0
+		for j in mini(4, ks.size()):
+			sum += m[ks[j]]
+		for j in 4:
+			bi[i * 4 + j] = ks[j] if j < ks.size() else 0
+			bw[i * 4 + j] = m[ks[j]] / sum if j < ks.size() else 0.0
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_BONES] = bi
+	a[Mesh.ARRAY_WEIGHTS] = bw
+
+
+# الكمامة: تنبني على وجه صاحبها نفسه (بعد ملامحه)، من الخشم لحد جوّه الحنج
+static func _mask(w: Dictionary, dh: Vector3, lv: int) -> Array:
+	var b: String = str(w["b"])
+	var no := PackedByteArray()
+	no.resize(int(H["p"]["skin"]["nv"]))
+	var a: Array = _arrays(H["p"]["skin"], "skin", w, 0, no, dh, 99.0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var jb: Vector3 = _joint(bones(b), 5)
+	var hd: Array = H["hd"][b.left(1)]
+	var ey: float = jb.y + float(hd[0])
+	var fz: float = jb.z + float(hd[1])
+	var wx: float = 0.078 + 0.02 * absf(float(w.get("face", {}).get("headWidth", 0.0)))
+	var NC: int = 45 if lv == 0 else 25
+	var NR: int = 17 if lv == 0 else 11
+	var zc: float = jb.z + 0.012
+	var am: float = deg_to_rad(86.0)
+	var cy: float = 9.0
+	for q in v:
+		if q.z > fz - 0.034 and absf(q.x) < 0.012 and q.y > jb.y - 0.125:
+			cy = minf(cy, q.y)
+	var st: float = am * 2.0 / (NC - 1)
+	var top := PackedFloat32Array()
+	var bot := PackedFloat32Array()
+	var R: Array = []
+	for c in NC:
+		var th: float = -am + st * c
+		var f: float = absf(th) / am
+		top.append(ey - 0.021 - 0.034 * f * f + 0.005 * exp(-pow(th / 0.16, 2.0)))
+		bot.append(cy + 0.004 + 0.052 * pow(f, 1.6))
+		var e := PackedFloat32Array()
+		e.resize(NR)
+		R.append(e)
+	# كل مثلث من الوجه يرسم بعده على شبكة الكمامة
+	for i in range(0, ix.size(), 3):
+		var p0: Vector3 = v[ix[i]]
+		var p1: Vector3 = v[ix[i + 1]]
+		var p2: Vector3 = v[ix[i + 2]]
+		var m: Vector3 = (p0 + p1 + p2) / 3.0
+		if m.z < jb.z - 0.03 or absf(m.x) > wx or m.y < jb.y - 0.125 or m.y > ey + 0.01:
+			continue
+		var a0: float = atan2(p0.x, p0.z - zc)
+		var a1: float = atan2(p1.x, p1.z - zc)
+		var a2: float = atan2(p2.x, p2.z - zc)
+		var c0: int = maxi(0, int(floor((minf(a0, minf(a1, a2)) + am) / st)))
+		var c1: int = mini(NC - 1, int(ceil((maxf(a0, maxf(a1, a2)) + am) / st)))
+		if c1 - c0 > NC / 2:
+			continue
+		var y0: float = minf(p0.y, minf(p1.y, p2.y))
+		var y1: float = maxf(p0.y, maxf(p1.y, p2.y))
+		var r3: float = maxf(Vector2(p0.x, p0.z - zc).length(), maxf(Vector2(p1.x, p1.z - zc).length(), Vector2(p2.x, p2.z - zc).length()))
+		for c in range(c0, c1 + 1):
+			var hs: float = (top[c] - bot[c]) / (NR - 1)
+			for r in range(maxi(0, int(floor((top[c] - y1) / hs))), mini(NR - 1, int(ceil((top[c] - y0) / hs))) + 1):
+				if r3 > R[c][r]:
+					R[c][r] = r3
+	for c in NC:
+		for r in NR:
+			if R[c][r] < 0.02:
+				R[c][r] = R[c][r - 1] if r > 0 else 0.07
+		# القماش مشدود: الغلاف المحدب للعمود، فما يبين شكل الشفايف
+		var o: PackedFloat32Array = R[c].duplicate()
+		for r in NR:
+			for x in range(0, r):
+				for y in range(r + 1, NR):
+					o[r] = maxf(o[r], lerpf(R[c][x], R[c][y], float(r - x) / (y - x)))
+		R[c] = o
+	var W0: Array = R.duplicate(true)
+	for it in (6 if lv == 0 else 3):
+		var R2: Array = []
+		for c in NC:
+			var o := PackedFloat32Array()
+			for r in NR:
+				var m: float = (R[maxi(c - 1, 0)][r] + R[mini(c + 1, NC - 1)][r] + R[c][maxi(r - 1, 0)] + R[c][mini(r + 1, NR - 1)]) / 4.0
+				o.append(maxf(W0[c][r], lerpf(R[c][r], m, 0.5)))
+			R2.append(o)
+		R = R2
+	var NX: int = NR + 2
+	var V := PackedVector3Array()
+	var N := PackedVector3Array()
+	var U := PackedVector2Array()
+	var B := PackedInt32Array()
+	var W := PackedFloat32Array()
+	var I := PackedInt32Array()
+	for c in NC:
+		var th: float = -am + st * c
+		for r in NX:
+			var k: int = mini(r, NR - 1)
+			var rr: float = R[c][k] + 0.0036
+			var y: float = lerpf(top[c], bot[c], float(k) / (NR - 1))
+			var z: float = float(r) / (NR - 1)
+			# ثلث طيات خفيفة مثل الكمامة الحقيقية
+			rr += 0.0009 * sin(z * TAU * 3.5) * sin(clampf(z, 0.0, 1.0) * PI) * cos(th * 0.8)
+			if r == NR:
+				rr -= 0.010
+				y -= 0.007
+			if r == NR + 1:
+				rr -= 0.028
+				y -= 0.008
+			V.append(Vector3(sin(th) * rr, y, zc + cos(th) * rr))
+			N.append(Vector3.ZERO)
+			U.append(Vector2(float(c) / (NC - 1), z))
+			B.append_array([5, 0, 0, 0])
+			W.append_array([1.0, 0.0, 0.0, 0.0])
+	for c in NC - 1:
+		for r in NX - 1:
+			var q: int = c * NX + r
+			for t in [[q, q + 1, q + NX], [q + NX, q + 1, q + NX + 1]]:
+				var n: Vector3 = -(V[t[1]] - V[t[0]]).cross(V[t[2]] - V[t[0]])
+				if n.dot(V[t[0]] - Vector3(0, V[t[0]].y, zc)) < 0.0:
+					n = -n
+				for j in t:
+					I.append(j)
+					N[j] += n
+	for i in N.size():
+		N[i] = N[i].normalized()
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = V
+	arr[Mesh.ARRAY_NORMAL] = N
+	arr[Mesh.ARRAY_TEX_UV] = U
+	arr[Mesh.ARRAY_BONES] = B
+	arr[Mesh.ARRAY_WEIGHTS] = W
+	arr[Mesh.ARRAY_INDEX] = I
+	return arr
 
 
 # الصورة: k=0 كاملة لشخصيتك، 1 نص الحجم للباقين
@@ -369,7 +651,6 @@ static func _old(am: ArrayMesh, w: Dictionary) -> void:
 	if bag != "":
 		var bo: Vector3 = _joint(bones(b), 3) + Vector3(0, 0.03, -0.095)
 		Fit._thing(am, bag, bo, Vector3.ONE, 3)
-		Fit._thing(am, "strap_x7" if b.begins_with("m") else "strap_x3", bo, Vector3(1.04, 1.0, 1.10), 3)
 
 
 # الشخصية جاهزة؟ now: لازم هسه (اللاعب والقوائم)، وإلا تنبني بالخلف وترجع null

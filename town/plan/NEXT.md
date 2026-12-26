@@ -131,3 +131,4 @@ Mask first. Includes all of the two lists above plus:
 11. Radio: stations with own names + free music, device music stays. Walkie-talkie = voice between friends.
 12. English names for all cars, bikes, bicycle. Player names smaller with a circle holding the level; friends see each other's name in green.
 ### Progress
+- DONE part 1: mask (`folk._mask`), collar (`_neck/_collar/_edge`, checked on all 16 kinds of tops), bag, girl start outfit.
