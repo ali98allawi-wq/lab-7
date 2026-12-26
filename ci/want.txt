@@ -1,1 +1,1 @@
-bld5 p:hurt p:box p:pals p:toss p:online
+bld5 p:hurt

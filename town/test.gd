@@ -1891,10 +1891,17 @@ func p_hurt() -> void:
 		while t < sec:
 			N._hear("w", {"i": id, "pid": "aabbccddee77", "u": 1, "n": "كاظم", "l": 1, "w": {"g": "m", "b": "m0", "top": "t2", "bot": "b1", "shoes": "h1"}, "c": {}})
 			N._hear("p", {"i": id, "s": [0, p.x, p.y, p.z, atan2(d.x, d.z), v, 0, 0, 0, 1, 0.0, act], "t": N.clock})
-			var c0: float = N.clock
-			await wait(0.12)
-			p += d * v * (N.clock - c0)
-			t += N.clock - c0
+			var z: float = 0.0
+			while z < 0.12:
+				await g.get_tree().process_frame
+				var dt: float = g.get_process_delta_time()
+				var c0: float = N.clock
+				if not N.on:
+					N.clock = maxf(N.clock, c0 + dt)
+				N._move(dt)
+				z += dt
+			p += d * v * z
+			t += z
 		return p
 	var p: Vector3 = await run.call(o0 - side * 3.0, side, 3.0, "", 1.2)
 	var h: Node = N.others[id]["man"]
