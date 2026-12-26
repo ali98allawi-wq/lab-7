@@ -100,3 +100,11 @@ Publishing: keys come from data/link.bin inside his city APK (never commit them)
 - Loading/update/notification picture = his own picture (`hero` in pics.bin, `droid/res/mz_news.jpg`).
 - Game name since 26 Dec evening: Akkr Start (package id unchanged, so saves stay).
 - Hotspot play (city n13): `town/lan.gd`, UDP 47811, every device talks to every other, the middle one relays when two cannot reach each other. Test with three network namespaces: want.txt `lan`, `town/tools/lan_test.sh`. A new script file must be added to the update zip by hand.
+
+## Asked 27 Dec 00:30 (pictures in plan/look, NOT built yet, wait for his "بلش")
+Order proposed, one per update: 1 boat + others seen while boating (online state 2 has no boat on the receiver), 2 freezes, 3 broken car far from fixer (starter kit + tow), 4 mask + bag, 5 touch scrolling, 6 dots wheel / dance with NAME / greet NAME, 7 bag slots, 8 pistol.
+- Mask: `tools/mask_try.gd` (`newmask`) builds a shell from the face itself, tested on 4 faces. Bag: drop the `strap_*` pieces.
+- Freezes 1-8 s are still in reports 11-16 (v12/v13) on 4 devices with 0 new pipelines, so the light warm-up did not end them. TIME_PROCESS covers script + draw, so the recorder cannot tell them apart yet: add script/draw split (frame_pre_draw / frame_post_draw) first.
+- Scrolling: list items take the touch, the ScrollContainer never sees the drag (reports show "dead_button" on clothes).
+- Pistol source he should download: Glock by 4NIK4 (Sketchfab, CC-BY, separate slide/trigger/magazine).
+- `tools/pub.py` packs updates; it needs lk.json made from the APK's link.bin (never commit it).
