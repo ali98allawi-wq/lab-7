@@ -101,7 +101,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	var off: float = d.get("off", 0.0)
 	mass = 1650.0 if k == "suv" else (1450.0 if k != "sport" else 1350.0)
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	center_of_mass = Vector3(0, 0.66 if k == "suv" else (0.40 if k == "sport" else 0.56), 0.05)
+	center_of_mass = Vector3(0, 0.54 if k == "suv" else (0.40 if k in ["sport", "classic", "roadster"] else 0.56), 0.05)
 	inertia = Vector3(mass * 1.55, mass * 1.75, mass * 0.42)
 	collision_layer = 2
 	collision_mask = 1 | 2 | 4
@@ -252,6 +252,10 @@ func _physics_process(dt: float) -> void:
 	var ground: int = 0
 	skid = 0.0
 	wheelspin = 0.0
+	# شگد اللفة تاكل من السرعة
+	var scrub: float = 0.0
+	var go: Vector3 = linear_velocity - up * linear_velocity.dot(up)
+	go = go.normalized() if go.length() > 1.5 else Vector3.ZERO
 	for q in wh:
 		var top: Vector3 = global_transform * (q["at"] + Vector3(0, q["r"] + travel, 0))
 		var lat_f: Vector3 = fwd
@@ -295,14 +299,16 @@ func _physics_process(dt: float) -> void:
 		var vl: float = pv.dot(d)
 		var vs: float = pv.dot(s)
 		var fz: float = q["load"]
-		var grip: float = mu * fz * (1.0 if q["front"] else 1.03)
+		var grip: float = mu * fz * (1.0 if q["front"] else (1.10 if not hand and not two else 1.03))
+		# البريك مسكته أقوى من مسكة اللفة: من 138 للصفر بثانيتين ونص
+		var hold: float = grip * (1.75 if not two else 1.0)
 		# الطولي: دفع رباعي يميل لورا، والبريك أقوى گدام بس ورا يقفل أول لأنه يخف
 		var fx: float = want * (0.18 if q["front"] else 0.32)
 		var lock: bool = false
 		if br > 0.02:
-			var bf: float = br * stop_k * mass * 11.4 * (0.29 if q["front"] else 0.21)
+			var bf: float = br * stop_k * (mass * 20.5 * (0.33 if q["front"] else 0.17) if not two else mass * 11.4 * (0.29 if q["front"] else 0.21))
 			fx -= clampf(vl / 0.5, -1.0, 1.0) * minf(bf, absf(vl) * m4 / dt * 0.6)
-			lock = bf > grip * 0.97 and absf(vl) > 1.5 and not q["front"]
+			lock = bf > hold * 0.97 and absf(vl) > 1.5 and not q["front"]
 		if hand and not q["front"] and on:
 			fx = -clampf(vl / 0.5, -1.0, 1.0) * minf(grip * 0.92, absf(vl) * m4 / dt * 0.5)
 			lock = absf(vl) > 1.0
@@ -310,7 +316,7 @@ func _physics_process(dt: float) -> void:
 			fx -= vl * m4 * (0.012 if absf(vl) > 1.0 or on else 6.0)
 		var over: float = absf(fx) / maxf(grip, 1.0)
 		var spinup: bool = want != 0.0 and over > 1.0
-		fx = clampf(fx, -grip, grip)
+		fx = clampf(fx, -hold, hold) if br > 0.02 and not hand else clampf(fx, -grip, grip)
 		# الجانبي: يزيد ويه زاوية الانزلاق لحد 8 درجات وبعدها يخف شوي
 		var peak: float = 0.135 if q["front"] else 0.125
 		var a: float = absf(vs) / maxf(absf(vl), 2.2) / peak
@@ -321,6 +327,7 @@ func _physics_process(dt: float) -> void:
 		var fy: float = -signf(vs) * minf(grip * cur * room, absf(vs) * m4 / dt * 0.45)
 		# القوة ترتفع شوي فوگ الگاع: ميلان واضح بدون انقلاب بالشارع العادي
 		apply_force(d * fx + s * fy, arm + up * -0.02)
+		scrub -= (s * fy).dot(go)
 		var free_w: float = vl / r
 		if lock:
 			q["w"] = move_toward(q["w"], free_w * 0.05, dt * 220.0)
@@ -334,6 +341,9 @@ func _physics_process(dt: float) -> void:
 		skid = maxf(skid, sl)
 		if spinup:
 			wheelspin = maxf(wheelspin, over)
+	# اللفة وحدها ما تبطّي السيارة: السرعة تنزل بس من البريك أو الهاند بريك أو الزحلقة
+	if scrub > 0.0 and not two and not hand and br < 0.02 and on and v > 1.5:
+		apply_central_force(go * scrub * 0.94 * (1.0 - smoothstep(0.20, 0.45, absf(slip))))
 	# هوا ومقاومة، وضغط خفيف لجوّه بالسرعة
 	apply_central_force(-linear_velocity * linear_velocity.length() * 0.48 - fwd * v * 14.0 * (1.0 if ground > 0 else 0.0))
 	if ground > 1:

@@ -76,3 +76,9 @@ Progress: motorbikes, dents, chat, login page, cities page, sit/drink, pier, sta
 
 ### 26 Dec 04:10: update 5 PUBLISHED to the city test app (28 MB)
 Lobby follows his picture (play button bottom right), update screen with picture/number/bar, hitches: studio warmed behind the loading screen, wardrobe pictures and hotel rooms decoded on threads. Next: his GLB files (sandal first, one dishdasha as trial), cloth movement (hem, shemagh, shawl), then bugs he reports. Update 5 is still fetched by the OLD updater (90 s limit); from 6 on the new screen is used.
+
+### 26 Dec 15:55: new direction (RP like One State RP), ONE thing per update, same update number (v 6, only n goes up)
+Order: 1 driving (done, car.gd) -> 2 player movement -> 3 car entry + key ("no key" message, passengers only when owner sits inside) -> 4 player car market (square, rectangle, price min/max, 5% taken from seller) -> 5 weapons (shop, hold/aim/shoot animations, crosshair in centre, blood, sound, death screen as in his video, wake up at clinic) -> 6 trading building + phone app (two lists: weapons, cars; ads with specs and own price; 8% cut) -> server, factions.
+Measured from his video (pickup): 0-50 2-2.5 s, 0-90 5 s, 138-0 2.5 s, turning without gas keeps ~70 km/h.
+Driving fix: tyre scrub in turns is given back (cars only), brake grip 1.75x, jeep and open cars lower centre of mass (they rolled over at 120). Bikes untouched: separate item.
+Local test works in the cloud workspace: make.sh, import, xvfb + gl_compatibility, want.txt "p:drive".

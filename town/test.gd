@@ -1177,6 +1177,8 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"drive":
+			await p_drive()
 		"box":
 			await p_box()
 		"hurt":
@@ -1375,6 +1377,73 @@ func p_ship() -> void:
 					break
 			say("jump from ship swims", g.swim_on, [g.me.global_position, g.me.fly])
 			break
+
+
+# اللفة بدون غاز ما تبطّي السيارة، والبريك يوگفها بسرعة
+func p_drive() -> void:
+	g.ui.close()
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	g.life.add_t = 999.0
+	var best: Array = []
+	for e in g.nav.edges:
+		for i in e["p"].size() - 1:
+			var a: Vector3 = e["p"][i]
+			var b: Vector3 = e["p"][i + 1]
+			if best.is_empty() or a.distance_to(b) > best[2]:
+				best = [a, b, a.distance_to(b)]
+	var d: Vector3 = (best[1] - best[0]).normalized()
+	print("ROAD ", best)
+	for k in ["pickup", "suv", "sport"]:
+		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+		g.S["cars"].append(q)
+		var c0: Vector3 = best[0] + d * 6.0
+		g.world.stream(c0, true)
+		var b: Node3D = g.spawn_car(q, c0 + Vector3(0, 0.3, 0), atan2(d.x, d.z))
+		await wait(0.8)
+		g.put_me(b.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+		await wait(0.3)
+		g._tap("ride")
+		for i in 20:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+		say("in " + k, g.mode == "drive" and g.car == b, g.mode)
+		car_to(c0, atan2(d.x, d.z))
+		await wait(0.5)
+		g.car.linear_velocity = d * 22.0
+		g.bot = {"gas": 0.0}
+		await wait(0.2)
+		var v0: float = g.car.linear_velocity.length() * 3.6
+		var y0: float = g.car.global_rotation.y
+		# يسار ويمين حتى يبقى بالشارع
+		for z in [0.35, -0.7, 0.7, -0.35]:
+			g.bot = {"gas": 0.0, "steer": 1.0 if z > 0.0 else -1.0}
+			await wait(absf(z))
+		var v1: float = g.car.linear_velocity.length() * 3.6
+		say("turning keeps speed " + k, v1 > v0 - 8.0, [v0, v1, g.car.hit])
+		await shot("drive_" + k)
+		car_to(c0, atan2(d.x, d.z))
+		await wait(0.4)
+		g.car.linear_velocity = d * 27.0
+		g.bot = {"gas": 0.0, "brake": 1.0}
+		await process_frame
+		await process_frame
+		say("rolling " + k, g.car.v > 24.0, g.car.v)
+		var n: int = 0
+		var tilt: float = 1.0
+		while g.car.v > 0.6 and n < 400:
+			await process_frame
+			tilt = minf(tilt, g.car.global_basis.y.y)
+			n += 1
+			if n == 40:
+				await shot("brake_" + k)
+		say("brakes fast " + k, n > 60 and n < 135 and tilt > 0.97, [n / 60.0, tilt])
+		g.bot = {}
+		g.leave()
+		await wait(3.5)
+	g.life.add_t = 0.0
 
 
 func p_bike() -> void:
