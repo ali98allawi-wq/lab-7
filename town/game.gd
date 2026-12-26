@@ -399,9 +399,7 @@ func _warm_city() -> void:
 	await _warm_lights(show, spots)
 	for l in beams:
 		l.visible = false
-	for q in sm_p:
-		q[2] = 9.0
-	_smoke(0.016)
+	_clear_smoke()
 	show.queue_free()
 	world.set_hour(was_h)
 	print("INFO warm ms ", Time.get_ticks_msec() - t0)
@@ -1535,6 +1533,13 @@ func _hood_smoke(dt: float, en: float) -> void:
 	var v: Vector3 = car.linear_velocity * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
 	sm_p[sm_i] = [p, v, 0.0, (1.35 if dead else lerpf(0.9, 1.6, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.30, 1.45 if dead else lerpf(1.1, 1.5, bad)]
 	sm_i = (sm_i + 1) % PUFFS
+
+
+func _clear_smoke() -> void:
+	for i in PUFFS:
+		sm_p[i][2] = 99.0
+		sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
 
 
 func _smoke(dt: float) -> void:

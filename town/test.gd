@@ -1572,8 +1572,7 @@ func p_worn(c0: Vector3, d: Vector3) -> void:
 	say("old dents gone", not q.has("dn"))
 	for e in [1.0, 0.45, 0.2, 0.0]:
 		car_to(c0, atan2(d.x, d.z))
-		for z in g.sm_p:
-			z[2] = 9.0
+		g._clear_smoke()
 		q["e"] = e
 		g.bot = {"gas": 0.0}
 		await wait(2.2)
