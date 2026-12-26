@@ -347,6 +347,9 @@ func _warm_city() -> void:
 		mi.position = Vector3(x, 0, 16.0)
 		show.add_child(mi)
 		x += 4.4
+	for i in 4:
+		var h: Node3D = life.person(i * 7, show)
+		h.position = Vector3(-4.5 + i * 3.0, 0, 3.0)
 	var c: Dictionary = card()
 	if not c.is_empty():
 		for lv in 2:
@@ -417,10 +420,11 @@ func _warm_lights(show: Node3D, spots: Array) -> void:
 	for l in beams:
 		l.spot_range = 500.0
 		l.spot_angle = 80.0
-	for m in world.bulbs.size() + 1:
+	# صفر، واحد، أكثر من واحد: هذولة بس يفرقون عند كرت الشاشة
+	for m in 3:
 		var a0: int = _specs()
 		for n in 3:
-			for i in [0, 3, 5, 8]:
+			for i in spots.size():
 				var at: Vector3 = spots[i][0]
 				var dir: Vector3 = (Vector3(spots[i][1]) - at) * Vector3(1, 0, 1)
 				dir = dir.normalized() if dir.length() > 0.5 else Vector3.BACK
@@ -439,11 +443,8 @@ func _warm_lights(show: Node3D, spots: Array) -> void:
 				_puff(at + dir * 7.0, Vector3.ZERO, 9.0)
 				_smoke(0.016)
 				await get_tree().process_frame
-				await get_tree().process_frame
 		var got: int = _specs() - a0
 		print("INFO lights ", m, " new ", got)
-		if m >= 3 and got == 0:
-			break
 	for k in world.bulbs.size():
 		world.bulbs[k].omni_range = keep[k][0]
 		world.bulbs[k].light_energy = keep[k][1]

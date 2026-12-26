@@ -495,18 +495,23 @@ func _spawn_folk() -> void:
 	if cam != null and cam.is_position_in_frustum(pos + Vector3(0, 1, 0)) and pos.distance_to(at) < 45.0:
 		return
 	look_i += 1
-	var w: Dictionary = Folk.anyone(look_i % 40)
+	var m: Man = person(look_i % 40, self)
+	m.global_position = pos
+	folk.append({"n": m, "l": c[0], "i": c[1], "d": 1 if randf() < 0.5 else -1, "v": randf_range(1.15, 1.55), "on": "walk", "t": randf_range(8.0, 30.0), "say": 0.0, "off": randf_range(-0.7, 0.7)})
+
+
+func person(i: int, home: Node) -> Man:
+	var w: Dictionary = Folk.anyone(i)
 	var m := Man.new()
 	m.lite = true
 	m.sync = false
 	m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(m)
+	home.add_child(m)
 	m.setup({"mh": w, "g": str(w["b"]).left(1), "skin": "cf9a72", "shirt": "1f7fd1", "pants": "2c3a42", "cover": "none", "hair": "fade", "hairc": "231815", "beard": "none", "beardc": "231815", "mus": "none", "musc": "231815", "glass": "none", "coverc": ""}, 1)
 	m.ready_up()
 	m.fixed_lod = -1
 	m.mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	m.global_position = pos
-	folk.append({"n": m, "l": c[0], "i": c[1], "d": 1 if randf() < 0.5 else -1, "v": randf_range(1.15, 1.55), "on": "walk", "t": randf_range(8.0, 30.0), "say": 0.0, "off": randf_range(-0.7, 0.7)})
+	return m
 
 
 func _folk(dt: float) -> void:
