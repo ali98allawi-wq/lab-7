@@ -39,6 +39,7 @@ func _build(kind: int) -> void:
 	add_child(n)
 	if not _from_file(kind) and not _from_file(3 - kind):
 		_plain()
+	built = kind
 	env1 = Environment.new()
 	env1.background_mode = Environment.BG_COLOR
 	env1.background_color = Color("9db7cf")

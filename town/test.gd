@@ -482,6 +482,7 @@ func go() -> void:
 				await wait(0.2)
 				await shot("30_hotel_b%d" % n)
 				g.room.src = "res://rt%d.bin" if n == 101 else "res://data/room%d.bin"
+				g.room.jobs.clear()
 				var tr: int = Time.get_ticks_msec()
 				say("enter room", press("go"))
 				await wait(2.2)
@@ -1176,6 +1177,8 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"room":
+			await p_room()
 		"gate":
 			await p_gate()
 		"tale":
@@ -1504,6 +1507,25 @@ func p_ui() -> void:
 	await wait(0.3)
 	await shot("89_city")
 	g.ui.close()
+
+
+func p_room() -> void:
+	g.ui.close()
+	var s: Dictionary = g.nearest_spot("hotel", g.here())
+	for n in [101, 301]:
+		g.room.src = "res://rt%d.bin" if n == 101 else "res://data/room%d.bin"
+		g.room.jobs.clear()
+		g.room.warm(1 if n < 300 else 2)
+		await wait(1.0)
+		var t0: int = Time.get_ticks_msec()
+		g.room._build(1 if n < 300 else 2)
+		print("ROOM build ms ", Time.get_ticks_msec() - t0)
+		g.room.enter(s, n)
+		await wait(1.8)
+		await shot("31_room%d" % n)
+		say("room meshes %d" % n, g.room.n.get_children().any(func(c: Node) -> bool: return c is MeshInstance3D and c.mesh is ArrayMesh), g.room.n.get_child_count())
+		g.room.leave()
+		await wait(1.6)
 
 
 func p_gate() -> void:
