@@ -1,1 +1,1 @@
-bld5 p:hurt
+bld5 p:hurt p:pals p:walk p:folk

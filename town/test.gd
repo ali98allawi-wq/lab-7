@@ -1885,19 +1885,21 @@ func p_hurt() -> void:
 	var f := Vector3(sin(0.6), 0, cos(0.6))
 	var o0: Vector3 = g.me.global_position + f * 3.0
 	var side := Vector3(f.z, 0, -f.x)
+	var ck: Array = [N.clock]
 	var run := func(a: Vector3, d: Vector3, v: float, act: String, sec: float) -> Vector3:
 		var p: Vector3 = a
 		var t: float = 0.0
 		while t < sec:
+			N.clock = ck[0]
 			N._hear("w", {"i": id, "pid": "aabbccddee77", "u": 1, "n": "كاظم", "l": 1, "w": {"g": "m", "b": "m0", "top": "t2", "bot": "b1", "shoes": "h1"}, "c": {}})
 			N._hear("p", {"i": id, "s": [0, p.x, p.y, p.z, atan2(d.x, d.z), v, 0, 0, 0, 1, 0.0, act], "t": N.clock})
 			var z: float = 0.0
 			while z < 0.12:
 				await g.get_tree().process_frame
 				var dt: float = g.get_process_delta_time()
-				var c0: float = N.clock
-				if not N.on:
-					N.clock = maxf(N.clock, c0 + dt)
+				# بالفحص الساعة الحقيقية أسرع من وقت اللعبة
+				ck[0] += dt
+				N.clock = ck[0]
 				N._move(dt)
 				z += dt
 			p += d * v * z
@@ -1905,7 +1907,7 @@ func p_hurt() -> void:
 		return p
 	var p: Vector3 = await run.call(o0 - side * 3.0, side, 3.0, "", 1.2)
 	var h: Node = N.others[id]["man"]
-	say("runs before", h._loco(h.clip), [h.clip, h.want, h.speed, h.vel, h.global_position, p, N.clock, N.others[id]["q"].map(func(z: Dictionary) -> Array: return [z["t"], z["v"], z["p"]]), h.gap, h.is_visible_in_tree()])
+	say("runs before", h._loco(h.clip), [h.clip, h.speed])
 	N.strike(id, 3.0, f)
 	p = await run.call(p, -side, 3.0, "", 1.2)
 	say("runs after hit", h.act_on == "" and h._loco(h.clip), [h.act_on, h.lock, h.clip])
