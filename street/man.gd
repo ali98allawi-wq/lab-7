@@ -294,10 +294,10 @@ func _extra3() -> void:
 	got3 = true
 	for f in ["anim3", "anim4"]:
 		if M3d.has(f):
-			_pack(f, first or not lib.has_animation(str(M3d.head(f).keys()[0])))
+			_moves_from(f, first or not lib.has_animation(str(M3d.head(f).keys()[0])))
 
 
-func _pack(file: String, load_it: bool) -> void:
+func _moves_from(file: String, load_it: bool) -> void:
 	var h: Dictionary = M3d.head(file)
 	for k in h:
 		moves[k] = h[k]
