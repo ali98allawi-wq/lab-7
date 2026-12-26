@@ -1,1 +1,1 @@
-bld5 p:drive p:dent
+bld5 p:drive

@@ -82,3 +82,6 @@ Order: 1 driving (done, car.gd) -> 2 player movement -> 3 car entry + key ("no k
 Measured from his video (pickup): 0-50 2-2.5 s, 0-90 5 s, 138-0 2.5 s, turning without gas keeps ~70 km/h.
 Driving fix: tyre scrub in turns is given back (cars only), brake grip 1.75x, jeep and open cars lower centre of mass (they rolled over at 120). Bikes untouched: separate item.
 Local test works in the cloud workspace: make.sh, import, xvfb + gl_compatibility, want.txt "p:drive".
+Speeds per type set (push/power in game.gd _tuned; pickup mx 180). Update n9/v6 = driving. OPEN, bikes item: race bike does not move in p:bike, scooter fails upright (both also before this fix).
+Ali 26 Dec 16:25: per type also different: vehicle height, and player's get-in / get-out motion -> item 3. His additions accepted: safe zones, only some ammo lost on death, trade ads end after 3 days.
+Publishing: keys come from data/link.bin inside his city APK (never commit them); take the last cN.bin, swap changed files, raise n, keep v.

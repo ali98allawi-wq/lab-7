@@ -547,8 +547,9 @@ func _tuned(c: Car, q: Dictionary) -> void:
 	var en: float = float(m.get("en", 0))
 	var tu: float = float(m.get("tu", 0))
 	c.vmax = float(Cars.DATA[q["k"]]["mx"]) / 3.6 * (1.0 + 0.04 * en + 0.02 * tu)
-	c.power = {"sport": 330000.0, "royal": 210000.0, "classic": 190000.0, "roadster": 150000.0, "sedan": 130000.0, "taxi": 130000.0, "scooter": 11000.0, "chopper": 42000.0, "tour": 52000.0, "race": 98000.0}.get(q["k"], 165000.0) * (1.0 + 0.08 * en + 0.10 * tu)
-	c.push = ({"scooter": 1000.0, "chopper": 2300.0, "tour": 2500.0, "race": 3300.0}.get(q["k"], 8200.0)) * (1.0 + 0.05 * en + 0.05 * tu)
+	c.power = {"sport": 345000.0, "royal": 205000.0, "classic": 178000.0, "roadster": 138000.0, "suv": 158000.0, "sedan": 116000.0, "taxi": 104000.0, "scooter": 11000.0, "chopper": 42000.0, "tour": 52000.0, "race": 98000.0}.get(q["k"], 165000.0) * (1.0 + 0.08 * en + 0.10 * tu)
+	# كل نوع وانطلاقته: السبورت يطير، والتكسي على مهله
+	c.push = ({"sport": 12800.0, "royal": 8600.0, "classic": 8000.0, "pickup": 8500.0, "roadster": 7300.0, "suv": 7500.0, "sedan": 6900.0, "taxi": 6200.0, "scooter": 1000.0, "chopper": 2300.0, "tour": 2500.0, "race": 3300.0}.get(q["k"], 8200.0)) * (1.0 + 0.05 * en + 0.05 * tu)
 	c.stop_k = 1.0 + 0.10 * float(m.get("br", 0))
 	c.mu = 1.12 + 0.05 * float(m.get("ti", 0))
 	c.stiff = (0.22 if not c.two else 0.6) + 0.07 * float(m.get("su", 0))

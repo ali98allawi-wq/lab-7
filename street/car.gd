@@ -244,7 +244,7 @@ func _physics_process(dt: float) -> void:
 		if v < -0.8:
 			br = maxf(br, g)
 		else:
-			want = minf(push, power / maxf(absf(v), 3.0)) * g * (1.0 - smoothstep(vmax * 0.8, vmax, v))
+			want = minf(push, power / maxf(absf(v), 3.0)) * g * (1.0 - smoothstep(vmax * 0.93, vmax * 1.01, v))
 	elif br > 0.02 and on and v < 0.8 and brake > 0.02:
 		want = -minf(4600.0, power * 0.3 / maxf(absf(v), 3.0)) * brake * (1.0 - smoothstep(9.0, 12.0, -v))
 		br = 0.0
