@@ -1,1 +1,1 @@
-bld5 p:box p:cloth p:bike
+bld5 p:bike p:toss p:pals p:tale p:iraq

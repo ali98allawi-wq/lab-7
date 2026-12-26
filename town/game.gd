@@ -2407,7 +2407,7 @@ func _hit() -> void:
 		var d: Vector3 = (at - p) * Vector3(1, 0, 1)
 		me.yaw = atan2(d.x, d.z)
 		me.rotation.y = me.yaw
-		step = d.normalized() * clampf(d.length() - (0.98 if not me.act_on in me.COMBO or me.hit_n == 2 else 0.92), -0.45, 1.1)
+		step = d.normalized() * clampf(d.length() - (1.08 if not me.act_on in me.COMBO or me.hit_n == 2 else 1.08), -0.55, 1.1)
 	if me.punch(step):
 		hit_last = t
 		snd.hit("whoosh", randf_range(0.92, 1.12), 0.8)
