@@ -552,6 +552,7 @@ var f_first: Callable = Callable()
 
 
 func face() -> void:
+	cat = "face"
 	game.st_focus = "" if f_tab == "body" else "head"
 	var tint := Color("9a7bff")
 	var back: Callable = Callable() if not f_first.is_valid() else func() -> void: pass
