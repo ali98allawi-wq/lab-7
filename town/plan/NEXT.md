@@ -91,3 +91,10 @@ Publishing: keys come from data/link.bin inside his city APK (never commit them)
 - Steering: `side` = grip * 1.62, angle from speed (`lim`), full steer cuts gas. 50 km/h about 60 deg/s, 80 about 45. No rollover in bench.
 - Freeze at night (his video, dark crossing -> lamp street): each count of lamps/headlights on an object needs its own GPU pipeline (0, 1, more). `_warm_city` + `_warm_lights` draw all of them behind the loading bar. `p:roll` test: 88 new pipelines while driving -> 8. Not proven on the tablet yet; `rec.gd` now logs "freeze" with the real length and pipeline counts.
 - Hood smoke is shared: "p" packet has an extra `e` only under 0.5 (old clients ignore it); `game.hood_puff` draws it for everybody.
+
+## Only the newest version runs + notifications (city n12, APK 5.0.3)
+- `live.first()` asks before the long load, `live.must()` pauses + saves + shows `gate.must_page` (no way back). Online room is `city1-<n>`, so versions never mix. Versions up to n11 do not have this and only show a toast.
+- After every publish wake the players who are online: `select realtime.send('{"n":NEW}'::jsonb,'up','city1-OLD',false);` (they re-check news.json themselves).
+- Notifications: `town/droid/MazadNews.java` + `NewsJob.java` (JobScheduler, every 15 min, no Google services, works with the game closed). Needs APK 5.0.3+. Phone test: want.txt `bld5 apk emu`, script `town/droid/emu.sh`.
+- APK: want.txt `bld5 apk`, set `town/droid/live.json` to the current n first, then `sign.py` locally with his key (repo mazad, ci/) and link.bin/room1.bin from his last APK. Never commit those.
+- Loading/update/notification picture = his own picture (`hero` in pics.bin, `droid/res/mz_news.jpg`).

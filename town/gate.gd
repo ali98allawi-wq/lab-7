@@ -868,7 +868,14 @@ func must_page(n: int, t: String, go: Callable) -> void:
 	var w: Control = ui.win
 	(w.get_meta("bar") as ProgressBar).visible = false
 	(w.get_meta("head") as Label).text = "لازم تنزل التحديث"
-	(w.get_meta("num") as Label).text = "عندك %s، والجديد تحديث %d" % [game.live.name_v(), n]
+	# التصليح يبقى بنفس رقم التحديث، فما نكتب نفس الرقم مرتين
+	(w.get_meta("num") as Label).text = "عندك نسخة قديمة" if n == game.live.ver else "عندك %s، والجديد تحديث %d" % [game.live.name_v(), n]
+	var dk := ColorRect.new()
+	dk.color = Color(0.02, 0.03, 0.05, 0.42)
+	dk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(dk)
+	w.move_child(dk, 2)
 	var l: Label = w.get_meta("line")
 	l.text = (t + "\n" if t != "" else "") + "النسخة القديمة ما تشتغل بعد. تقدمك محفوظ"
 	_two(w, "نزّل التحديث", go)
