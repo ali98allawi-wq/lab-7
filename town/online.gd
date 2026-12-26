@@ -422,6 +422,7 @@ func _body(o: Dictionary, m: int) -> void:
 		a.setup(_look(o), 1)
 		a.ready_up()
 		a.fixed_lod = -1
+		o["la"] = ""
 		o["man"] = a
 	if o["tag"] == null:
 		var t := Label3D.new()
@@ -497,21 +498,27 @@ func _move(dt: float) -> void:
 			if m == 4:
 				var w: String = "swim_m" if was.distance_to(p) > dt * 0.3 else "tread_m"
 				h.act_on = ""
+				o["la"] = ""
 				if h.lock != w:
 					h.lock = w
 					h.clip = ""
 					h._play(w, 0.35)
 				h.state("walk")
-			elif str(h.act_on).begins_with("hurt"):
+			elif str(h.act_on).begins_with("hurt") and v < 1.0 and h.ouch_t >= 0.0:
 				h.vel = 0.0
 			elif act != "" and (act in Data.ACT_NET or Data.ACTS.any(func(z: Array) -> bool: return z[0] == act)):
 				h.vel = 0.0
-				if h.act_on != act:
+				# الحركة الي تخلص مرة وحدة ما تنعاد لحد ما يرسل غيرها
+				if h.act_on != act and (str(o.get("la", "")) != act or bool(h.moves.get(act, {}).get("loop", true))):
+					h.lunge = Vector3.ZERO
+					h.hit_was = 0.0
 					h.act(act)
 					if act == "sit_m":
 						_bench_for(h, p)
+				o["la"] = act
 				h.act_step(false)
 			else:
+				o["la"] = ""
 				if h.act_on != "" or h.lock != "":
 					h.act_stop()
 				h.vel = clampf(v, 0.0, 9.0)

@@ -1179,6 +1179,8 @@ func part(k: String) -> void:
 	match k:
 		"box":
 			await p_box()
+		"hurt":
+			await p_hurt()
 		"room":
 			await p_room()
 		"gate":
@@ -1870,6 +1872,60 @@ func _pal_run(id: String, at: Vector3, yw: float, act: String, sec: float) -> vo
 		_pal(id, "سيف", at, yw, act)
 		g.net._move(0.1)
 		await wait(0.1)
+
+
+# لاعب ثاني يركض: ينضرب، وبعدها لازم يكمل ركض مو يزحلگ بوگفة الضربة
+func p_hurt() -> void:
+	g.ui.close()
+	var N: Node = g.net
+	var id := "abcdef0777"
+	g.put_me(g.home(), 0.6)
+	g.cy = 0.6
+	await wait(0.4)
+	var f := Vector3(sin(0.6), 0, cos(0.6))
+	var o0: Vector3 = g.me.global_position + f * 3.0
+	var side := Vector3(f.z, 0, -f.x)
+	var run := func(a: Vector3, d: Vector3, v: float, act: String, sec: float) -> Vector3:
+		var p: Vector3 = a
+		var t: float = 0.0
+		while t < sec:
+			N._hear("w", {"i": id, "pid": "aabbccddee77", "u": 1, "n": "كاظم", "l": 1, "w": {"g": "m", "b": "m0", "top": "t2", "bot": "b1", "shoes": "h1"}, "c": {}})
+			N._hear("p", {"i": id, "s": [0, p.x, p.y, p.z, atan2(d.x, d.z), v, 0, 0, 0, 1, 0.0, act], "t": N.clock})
+			var c0: float = N.clock
+			await wait(0.12)
+			p += d * v * (N.clock - c0)
+			t += N.clock - c0
+		return p
+	var p: Vector3 = await run.call(o0 - side * 3.0, side, 3.0, "", 1.2)
+	var h: Node = N.others[id]["man"]
+	say("runs before", h._loco(h.clip), h.clip)
+	N.strike(id, 3.0, f)
+	p = await run.call(p, -side, 3.0, "", 1.2)
+	say("runs after hit", h.act_on == "" and h._loco(h.clip), [h.act_on, h.lock, h.clip])
+	await shot("98_hurt_run")
+	N.strike(id, 3.0, f)
+	p = await run.call(p, side, 0.0, "", 0.35)
+	await shot("98_hurt_hit")
+	p = await run.call(p, side, 0.0, "", 1.6)
+	say("stands after hit", h.act_on == "" and h.clip.begins_with("idle"), [h.act_on, h.lock, h.clip])
+	await shot("98_hurt_stand")
+	p = await run.call(p, -f, 0.0, "box_j", 0.45)
+	say("punch seen", h.act_on == "box_j", h.act_on)
+	await shot("98_hurt_box")
+	p = await run.call(p, -f, 0.0, "box_j", 1.2)
+	say("punch once", h.act_on == "", h.act_on)
+	p = await run.call(p, side, 3.0, "", 1.0)
+	say("runs after punch", h._loco(h.clip), h.clip)
+	N._gone(id)
+	# واحد من الشارع
+	if g.life.folk.is_empty():
+		g.life._spawn_folk()
+	var q: Dictionary = g.life.folk[0]
+	q["n"].global_position = g.me.global_position + f * 2.5
+	q["hits"] = 0
+	g.life.struck(q, f, 1.0)
+	await wait(1.6)
+	say("walker free after hit", q["n"].act_on == "", q["n"].act_on)
 
 
 func p_pals() -> void:

@@ -1,5 +1,6 @@
 # التحديث الجاي (5) — ملاحظات علي بعد تجربة التحديث 4 (26/12/2026 00:11)
 n**26 Dec: Update 6 published** (sofort-Vorschau Kleidung/Gesicht, neue Boxclips anim4, Faust).
+n**26 Dec: Update 7 published** (Login-Wartezustand ueberlebt App-Kill, Konto-Liste faellt immer auf Browser zurueck, unberuehrte alte Spielstaende starten Story, freie Strasse im Unterricht).
 لا يبدأ البناء إلا بعد: طريقة الشخصيات + قائمة الناقص + «بلش». كلها بتحديث واحد. الصور يم هذا الملف.
 
 | # | الملاحظة | السبب / الفكرة |

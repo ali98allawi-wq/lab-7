@@ -1104,6 +1104,11 @@ func _climb_step(dt: float) -> void:
 # كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
 func _climb_pose() -> void:
 	if lite and mode == "walk":
+		# الناس واللاعبين الثانين: الضربة والبوكس والرمي تشتغل وتخلص عدهم هم
+		var d2: float = minf(acc if acc > 0.0 else 0.016, 0.12)
+		_punch_pose(d2)
+		_toss_pose(d2)
+		_ouch_pose(d2)
 		return
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
