@@ -1096,7 +1096,7 @@ var t_c: String = ""
 func tune_open() -> void:
 	var q: Dictionary = game.card()
 	if q.get("lent", false):
-		ui.toast("هاي سيارة أبو الليل. عدّل سيارتك من تشتريها", true)
+		ui.toast("هاي سيارة رجل الظل. عدّل سيارتك من تشتريها", true)
 		return
 	t_m = q["m"].duplicate()
 	t_c = str(q["c"])

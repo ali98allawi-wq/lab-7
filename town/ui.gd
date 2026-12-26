@@ -655,7 +655,7 @@ func garage() -> void:
 		for c in game.fleet:
 			if c.has_meta("card") and c.get_meta("card") == q:
 				here = true
-		item(s, "car", "سيارة أبو الليل" if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
+		item(s, "car", "سيارة رجل الظل" if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
 			if here:
 				for c in game.fleet:
 					if c.has_meta("card") and c.get_meta("card") == q:
@@ -789,7 +789,7 @@ func fix() -> void:
 	var v := open("fix", _head()[0], "fix", 560.0, Color("ffb020"))
 	var s := scroll(v)
 	var need: float = 1.0 - float(q.get("e", 1.0))
-	var p: int = maxi(5, int(need * float(Cars.DATA[game.car.kind]["v"]) * 9.0 + need * 120.0))
+	var p: int = maxi(2, int(need * (float(Cars.DATA[game.car.kind]["v"]) * 60.0 + 14.0)))
 	lab(s, "حالة السيارة %d%%" % int(float(q.get("e", 1.0)) * 100.0), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	item(s, "fix", "تصليح كامل", "الماكنة والبدي يرجعون جداد", Data.cash(p), func() -> void:
 		if game.pay(p):

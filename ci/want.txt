@@ -1,1 +1,1 @@
-bld5 p:mock
+bld5 p:kinds p:cut

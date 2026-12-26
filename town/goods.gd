@@ -228,7 +228,7 @@ const SHOPS := {
 	"jobs": ["مكتب التوصيل", "jobs", "ff9d2e", []],
 }
 # بالمعرض: النوع واللون الأول
-const CARS := ["sedan", "taxi", "pickup", "roadster", "classic", "suv", "royal", "sport", "scooter", "chopper", "tour", "race"]
+const CARS := ["sedan", "taxi", "pickup", "roadster", "classic", "suv", "royal", "tipper", "semi", "sport", "bike", "scooter", "chopper", "tour", "race"]
 # الماطورات: تعديلها صبغ ومحرك بس
 const BIKES := ["scooter", "chopper", "tour", "race"]
 const COLORS := ["e6e8ea", "15181b", "9aa1a8", "a5121c", "24435f", "1f5e3a", "c9851a", "5a1016", "3b2a6b", "c8b48a"]
@@ -293,7 +293,7 @@ static func full(k: int) -> String:
 
 
 static func car_price(k: String, cars: Dictionary) -> int:
-	return int(float(cars[k]["v"]) * 1000.0)
+	return roundi(float(cars[k]["v"]) * 1000.0)
 
 
 # سعر الرجعة: نص السعر حسب حالتها

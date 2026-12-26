@@ -74,10 +74,19 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	# ظل السيارة من مجسم خفيف، نفس الشكل بربع الشغل
 	for n in model.find_children("*", "GeometryInstance3D", true, false):
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var fm: Node3D = cars.make(k, hex)
-	var fi: MeshInstance3D = fm.get_meta("far")
-	fm.remove_child(fi)
-	fm.free()
+	var fi: MeshInstance3D = null
+	if d.has("art"):
+		var fm: Node3D = cars.make(k, hex)
+		fi = fm.get_meta("far")
+		fm.remove_child(fi)
+		fm.free()
+	else:
+		# البايسكل: ماله مجسم بعيد، ظله وسطحه من صندوق نحيف
+		fi = MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.06, 0.7, 1.6)
+		fi.mesh = bx
+		fi.position.y = 0.5
 	fi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	model.add_child(fi)
 	# سطح السيارة الحقيقي: القدم والتسلق يستعملونه، وما يأثر على فيزياء السيارة
@@ -102,6 +111,8 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	var hl: float = d["l"]
 	var off: float = d.get("off", 0.0)
 	mass = 1650.0 if k == "suv" else (1450.0 if k != "sport" else 1350.0)
+	if k in ["tipper", "semi"]:
+		mass = 2900.0
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	center_of_mass = Vector3(0, 0.54 if k == "suv" else (0.40 if k in ["sport", "classic", "roadster"] else 0.56), 0.05)
 	inertia = Vector3(mass * 1.55, mass * 1.75, mass * 0.42)
@@ -123,7 +134,7 @@ func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) 
 	var top: float = d.get("top", 1.1)
 	# البدي مرفوع عن الگاع حتى التاير يصعد الرصيف قبل البدي
 	if two:
-		mass = 300.0 if k == "scooter" else 420.0
+		mass = 300.0 if k == "scooter" else (420.0 if k != "bike" else 160.0)
 		center_of_mass = Vector3(0, 0.30, 0.0)
 		inertia = Vector3(mass * 0.75, mass * 0.60, mass * 0.34)
 		for q in [[Vector3(0.44, 0.52, hl * 1.72), Vector3(0, 0.56, 0)], [Vector3(0.50, 0.55, 0.62), Vector3(0, 1.10, -0.25)]]:
@@ -194,6 +205,7 @@ func _probe(sp: PhysicsDirectSpaceState3D, q: Dictionary, up: Vector3, f: Vector
 
 # الواگفة ما تاكل من شغل الجهاز: تتجمد لحد ما تقرب منها سيارة أو تركبها
 var calm_t: float = 0.0
+var pd: float = 0.0
 
 
 func wake() -> void:
@@ -233,7 +245,8 @@ func _physics_process(dt: float) -> void:
 	var rate: float = (2.6 if two else 3.4) if absf(goal) > absf(steer) else (4.2 if two else 5.0)
 	steer = move_toward(steer, goal, rate * dt * lerpf(1.0, 0.55, smoothstep(5.0, 30.0, absf(v))))
 	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var m4: float = mass / 4.0
+	var nw: float = maxf(4.0, wh.size())
+	var m4: float = mass / nw
 	var ks: float = m4 * 82.0
 	var cs: float = 2.0 * 0.30 * sqrt(ks * m4)
 	var sag: float = 9.8 / 82.0
@@ -312,7 +325,7 @@ func _physics_process(dt: float) -> void:
 		# البريك مسكته أقوى من مسكة اللفة: من 138 للصفر بثانيتين ونص
 		var hold: float = grip * (1.75 if not two else 1.0)
 		# الطولي: دفع رباعي يميل لورا، والبريك أقوى گدام بس ورا يقفل أول لأنه يخف
-		var fx: float = want * (0.18 if q["front"] else 0.32)
+		var fx: float = want * (0.18 if q["front"] else 0.32) * 4.0 / nw
 		var lock: bool = false
 		if br > 0.02:
 			var bf: float = br * stop_k * (mass * 20.5 * (0.33 if q["front"] else 0.17) if not two else mass * 11.4 * (0.29 if q["front"] else 0.21))
@@ -421,6 +434,13 @@ func _process(dt: float) -> void:
 		if model.has_meta("fork"):
 			var fk: Array = model.get_meta("fork")
 			fk[0].quaternion = fk[1] * Quaternion(Vector3.UP, -steer * 0.8)
+		if on and bool(model.get_meta("pedal", false)):
+			# رجليه تلف ويه الدواسات
+			var rd: Node3D = model.get_meta("driver")
+			pd = fposmod(pd + clampf(v, -2.0, 9.0) * dt * 1.25 * (1.0 if gas > 0.02 else 0.0), TAU)
+			for i in 2:
+				var a4: float = pd + PI * i
+				rd.pegs[i] = Vector3(0.10 if i == 0 else -0.10, 0.36 + cos(a4) * 0.15, 0.02 + sin(a4) * 0.15) - rd.position
 	for q in wh:
 		if two:
 			break

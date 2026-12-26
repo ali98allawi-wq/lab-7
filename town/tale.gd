@@ -1,5 +1,5 @@
 extends Node3D
-# القصة: وصول اللاعب، لقاء أبو الليل، درس السياقة، وجولة المحلات. بعدها إرجاع السيارة من يشتري سيارته
+# القصة: وصول اللاعب، لقاء رجل الظل، درس السياقة، وجولة المحلات. بعدها إرجاع السيارة من يشتري سيارته
 
 const Man = preload("res://man.gd")
 const GOLD := Color("ffc233")
@@ -9,10 +9,10 @@ const CAR := {"k": "sedan", "c": "15181b", "p": 1.0, "d": 0.55, "e": 0.92, "b": 
 const LINES := [
 	["", "مدينة جديدة. وبجيبي عشرة آلاف دينار بس.", "sky", 4.6],
 	["me", "لازم ألگه شغل اليوم. ما أعرف أحد هنا.", "walk", 4.4],
-	["", "", "car", 4.0],
+	["", "", "car", 8.6],
 	["abu", "شكلك جديد على هاي المدينة.", "abu", 3.4],
 	["me", "اليوم وصلت. وما عندي غير عشرة آلاف.", "me", 3.4],
-	["abu", "اني أبو الليل. أحب الي يعتمد على نفسه.", "abu", 3.6],
+	["abu", "اني رجل الظل. أحب الي يعتمد على نفسه.", "abu", 3.6],
 	["abu", "تعرف تسوق؟ خذ مكاني وخلي أشوفك.", "two", 3.6],
 	["me", "يلا، اصعد وياي.", "me", 2.6],
 ]
@@ -205,16 +205,22 @@ func _line(n: int) -> void:
 		game.ui.dark("", lesson)
 		return
 	var l: Array = LINES[i]
-	who.text = {"me": str(game.S["name"]), "abu": "أبو الليل"}.get(l[0], "")
+	who.text = {"me": str(game.S["name"]), "abu": "رجل الظل"}.get(l[0], "")
 	who.visible = l[0] != ""
 	sub.text = l[1]
 	match str(l[2]):
 		"car":
 			auto.visible = true
-			game.snd.hit("start1", 0.5)
+			auto.global_transform = Transform3D(Basis(Vector3.UP, cyaw), _w(0.0, -60.0))
+			ev = 0
+			zc = -60.0
 		"abu", "me", "two":
 			auto.visible = true
+			if act.mode != "walk":
+				act.reset()
+			game.snd.level("engine", 0.0)
 			auto.global_transform = Transform3D(Basis(Vector3.UP, cyaw), c0)
+			auto.get_meta("hull").rotation.x = 0.0
 			auto.get_meta("driver").visible = false
 			game.cars.roll(auto, 0.0, 0.0, 0.0, true)
 			abu.visible = true
@@ -251,20 +257,7 @@ func camera(dt: float) -> void:
 			cam.fov = 40.0
 			cam.look_at_from_position(p + (_w(0.9, 3.0 - 0.5 * e) - c0) + up * 1.35, p + up * 1.38)
 		"car":
-			_walk(-2.4 + minf(u, 1.6) * 1.2)
-			if u > 1.6:
-				act.vel = 0.0
-				act.state("stop")
-			# يوصل ويبطّئ لحد ما يوگف
-			var q: float = clampf(u / 3.2, 0.0, 1.0)
-			var z: float = -34.0 * pow(1.0 - q, 2.0)
-			auto.global_transform = Transform3D(Basis(up, cyaw), _w(0.0, z))
-			var v: float = 34.0 * 2.0 * (1.0 - q) / 3.2
-			spin = fposmod(spin + v * dt / 0.36, TAU)
-			game.cars.roll(auto, spin, 0.0, v, true)
-			game.cars.lights(auto, 2.0, 1.0 if q > 0.55 and q < 1.0 else 0.0)
-			cam.fov = 44.0
-			cam.look_at_from_position(_w(-1.7, 6.4) + up * 0.75, _w(0.6, -3.0 - 6.0 * (1.0 - q)) + up * 0.8)
+			_rush(dt)
 		"abu":
 			var h: Vector3 = abu.global_position + up * 1.56
 			var d: Vector3 = (act.global_position - abu.global_position).normalized()
@@ -285,6 +278,98 @@ func camera(dt: float) -> void:
 
 
 var spin: float = 0.0
+# مشهد الوصول: شنو صار لحد هسه، ومكان السيارة على الشارع
+var ev: int = 0
+var zc: float = 0.0
+var lay: Array = []
+const V0 := 25.0
+const T0 := 1.55
+const T1 := 1.60
+
+
+# رجل الظل يجي مسرع، يدوس بريك، ويوگف يم اللاعب بالضبط. اللاعب يلتفت وينصدم ويوگع ويگوم
+func _rush(dt: float) -> void:
+	var cam: Camera3D = game.cam
+	var up := Vector3.UP
+	var stop: float = V0 * T1 / 2.0
+	var v: float = V0
+	if u < T0:
+		zc = -stop - V0 * (T0 - u)
+	else:
+		var q: float = clampf((u - T0) / T1, 0.0, 1.0)
+		zc = -stop + stop * (1.0 - pow(1.0 - q, 2.0))
+		v = V0 * (1.0 - q)
+	var br: bool = u >= T0 and v > 0.05
+	auto.global_transform = Transform3D(Basis(up, cyaw), _w(0.0, zc))
+	# التايرات تقفل بالبريك وما تدور، ومقدمة السيارة تنزل
+	spin = fposmod(spin + (0.0 if br else v) * dt / 0.36, TAU)
+	game.cars.roll(auto, spin, 0.0, v, true)
+	game.cars.lights(auto, 2.0, 1.0 if br or v < 0.05 else 0.0)
+	var hull: Node3D = auto.get_meta("hull")
+	hull.rotation.x = lerpf(hull.rotation.x, 0.035 if br else 0.0, 1.0 - exp(-dt * (9.0 if br else 5.0)))
+	game.snd.level("engine", 0.0 if v < 0.05 else (0.75 if not br else 0.3), 1.9 if not br else 0.9)
+	if br:
+		for x in [0.78, -0.78]:
+			for z in [1.45, -1.40]:
+				var p: Vector3 = _w(x, zc + z) + up * 0.02
+				if z < 0.0:
+					game._puff(p, auto.global_basis.z * v, 13.0)
+				var k: int = (0 if x > 0.0 else 1) + (0 if z > 0.0 else 2)
+				while lay.size() < 4:
+					lay.append(Vector3.INF)
+				if lay[k] != Vector3.INF and p.distance_to(lay[k]) < 3.0:
+					game.lay_mark(lay[k], p, 0.75)
+				lay[k] = p
+	else:
+		lay = []
+	# الأحداث
+	if ev == 0 and u > 0.05:
+		ev = 1
+		game.snd.level("engine", 1.0, 1.9)
+	if ev == 1 and u >= T0:
+		ev = 2
+		game.snd.hit("skid1", 1.0, 1.3)
+	if ev == 2 and u >= T0 + 0.95:
+		ev = 3
+		act.vel = 0.0
+		act.ouch(act.global_position - auto.global_position, 1.0)
+	if ev == 3 and u >= T0 + 1.30:
+		ev = 4
+		var d: Vector3 = _w(1.0, 0.55) - c0
+		act.knock(d.normalized() * 1.2)
+		game.snd.hit("land", 0.9, 0.9)
+	if ev < 2:
+		_walk(-0.4 + u * 1.35)
+	elif ev < 4:
+		if ev == 2:
+			act.vel = move_toward(act.vel, 0.0, dt * 6.0)
+			act.state("stop")
+		var to: Vector3 = auto.global_position - act.global_position
+		act.yaw = lerp_angle(act.yaw, atan2(to.x, to.z), 1.0 - exp(-dt * 9.0))
+		act.rotation.y = act.yaw
+	elif act.mode == "rag":
+		act._rag_step()
+	elif act.mode == "fall":
+		act._fall_step(dt)
+	else:
+		# گام: يباوع على السيارة
+		var to2: Vector3 = auto.global_position - act.global_position
+		act.yaw = lerp_angle(act.yaw, atan2(to2.x, to2.z), 1.0 - exp(-dt * 5.0))
+		act.rotation.y = act.yaw
+		act.state("stop")
+	# الكاميرا: گدام اللاعب والسيارة جاية من وراه، بعدها جانب البريك، بعدها الوگعة
+	if u < T0 + 0.25:
+		cam.fov = 38.0
+		var p: Vector3 = act.global_position
+		cam.look_at_from_position(_w(1.1, 6.6) + up * 1.25, p.lerp(auto.global_position, 0.35) * Vector3(1, 0, 1) + up * (c0.y + 1.15))
+	elif u < T0 + 1.75:
+		cam.fov = 46.0
+		var sh: float = 0.02 * v / V0
+		cam.look_at_from_position(_w(-3.6, 5.6) + up * 0.55 + Vector3(randf_range(-sh, sh), randf_range(-sh, sh), 0), _w(1.1, lerpf(zc + 1.0, 1.4, 0.55)) + up * 0.95)
+	else:
+		cam.fov = 40.0
+		var e: float = smoothstep(T0 + 1.75, 8.6, u)
+		cam.look_at_from_position(_w(-1.3, 7.2 - 0.9 * e) + up * (1.7 - 0.25 * e), _w(2.6, 2.2) + up * (0.45 + 0.45 * e))
 
 
 func _walk(z: float) -> void:
@@ -305,7 +390,7 @@ func _clean() -> void:
 
 
 # ============ درس السياقة ============
-# الزر، شنو يگول أبو الليل
+# الزر، شنو يگول رجل الظل
 const LESSON := [
 	["gas", "هذي الدواسة الكبيرة هي البانزين. ادعسها وامشي."],
 	["right", "حلو. هسه استدير يمين."],
@@ -350,7 +435,7 @@ func lesson() -> void:
 	game.save()
 
 
-# أبو الليل بالكرسي الي يمه
+# رجل الظل بالكرسي الي يمه
 func _rider(m: Node3D) -> Node3D:
 	var C: RefCounted = game.cars
 	var d: Dictionary = game.Cars.DATA["sedan"]
@@ -383,7 +468,7 @@ func _next() -> void:
 	game.pad.point = k
 	game.pad.queue_redraw()
 	game.snd.hit("click", 0.7)
-	_say("أبو الليل", LESSON[ls][1], "تخطي الدرس", _lesson_end)
+	_say("رجل الظل", LESSON[ls][1], "تخطي الدرس", _lesson_end)
 
 
 func _lesson_end() -> void:
@@ -395,8 +480,8 @@ func _lesson_end() -> void:
 	game.S["money"] = int(game.S["money"]) + 10
 	game.S["tale"] = 2
 	game.snd.hit("cash", 1.0)
-	game.ui.big(game.Data.full(10) + " دينار", "من أبو الليل")
-	_say("أبو الليل", "تسوق زين. هاي 10 آلاف، وسيارتي وياك مؤقتاً لحد ما تشتري سيارتك.", "", Callable())
+	game.ui.big(game.Data.full(10) + " دينار", "من رجل الظل")
+	_say("رجل الظل", "تسوق زين. هاي 10 آلاف، وسيارتي وياك مؤقتاً لحد ما تشتري سيارتك.", "", Callable())
 	game.save()
 	await get_tree().create_timer(5.0).timeout
 	game.ui.dark("", func() -> void:
@@ -510,7 +595,7 @@ func _done(n: int, ok: bool) -> void:
 		game.earn(40, 40, "هدية البداية")
 		game.ui.big("المدينة صارت إلك", "اشتغل، اجمع، واشتري سيارتك الأولى")
 	elif ok and TOUR[n][0] != "jobs":
-		game.earn(12, 10, "من أبو الليل")
+		game.earn(12, 10, "من رجل الظل")
 	game.save()
 
 
@@ -524,13 +609,13 @@ func _give_back() -> void:
 	if note_k != "back":
 		note_k = "back"
 		back_on = true
-		_say("رجّع سيارة أبو الليل", "استدعيها من «سياراتي» مجاناً، وودّيها للمكان الي تلاقيتوا بي.", "", Callable())
+		_say("رجّع سيارة رجل الظل", "استدعيها من «سياراتي» مجاناً، وودّيها للمكان الي تلاقيتوا بي.", "", Callable())
 	if note != null:
 		note.visible = not game.ui.busy()
 	var c: Array = game.nav.curb(game.home())
 	if game.mode == "drive" and game.card() == q:
 		if game.nav.goal.is_empty():
-			game.nav.go(c[0], "أبو الليل", "user")
+			game.nav.go(c[0], "رجل الظل", "user")
 			game.nav.goal["keep"] = true
 		if game.car.global_position.distance_to(c[0]) < 9.0 and absf(game.car.v) < 1.5 and not game.ui.busy():
 			on = "back"
@@ -559,10 +644,10 @@ func _thanks() -> void:
 	game.me.yaw = atan2(abu.global_position.x - p.x, abu.global_position.z - p.z)
 	game.me.rotation.y = game.me.yaw
 	game.cy = game.me.yaw + 0.5
-	_say("أبو الليل", "وفيت بكلمتك، وصار عندك سيارتك. من أحتاجك أعرف وين ألگاك.", "", Callable())
+	_say("رجل الظل", "وفيت بكلمتك، وصار عندك سيارتك. من أحتاجك أعرف وين ألگاك.", "", Callable())
 	game.S["money"] = int(game.S["money"]) + 100
 	game.snd.hit("cash", 1.0)
-	game.ui.big(game.Data.full(100) + " دينار", "من أبو الليل")
+	game.ui.big(game.Data.full(100) + " دينار", "من رجل الظل")
 	game.save()
 	await get_tree().create_timer(6.0).timeout
 	game.ui.dark("", func() -> void:

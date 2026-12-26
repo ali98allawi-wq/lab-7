@@ -1179,6 +1179,10 @@ func part(k: String) -> void:
 	match k:
 		"drive":
 			await p_drive()
+		"kinds":
+			await p_kinds()
+		"cut":
+			await p_cut()
 		"mock":
 			await p_mock()
 		"worn":
@@ -1802,6 +1806,96 @@ func p_bike() -> void:
 		await wait(4.0)
 
 
+func p_kinds() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.life.add_t = 9999.0
+	var ks: Array = g.Data.CARS
+	for w0 in FileAccess.get_file_as_string("res://want.txt").split(" "):
+		if w0.begins_with("k:"):
+			ks = w0.substr(2).strip_edges().split(",")
+	for k in ks:
+		var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
+		var a0: Vector3 = e0["p"][0]
+		var b0: Vector3 = e0["p"][e0["p"].size() - 1]
+		var d: Vector3 = (b0 - a0).normalized()
+		var c0: Vector3 = a0.lerp(b0, 0.2)
+		var yw: float = atan2(d.x, d.z)
+		g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+		g.S["cars"].append(q)
+		var b: Node3D = g.spawn_car(q, c0 + Vector3(0, 0.3, 0), yw)
+		await wait(1.2)
+		var h0: float = b.global_position.y
+		var sd: float = float(g.Cars.DATA[k]["side"])
+		g.put_me(b.global_transform * Vector3(sd, 0.05, float(g.Cars.DATA[k].get("seat", [0, 0, 0])[2]) + 0.1), yw)
+		await wait(0.3)
+		g._tap("ride")
+		for i in 20:
+			await wait(0.25)
+			if g.mode == "drive":
+				break
+		say("rides " + k, g.mode == "drive", [g.mode, h0])
+		g.cy = yw + 0.6
+		await wait(0.5)
+		await shot("k_%s_a" % k)
+		g.cy = yw + 2.6
+		await wait(0.4)
+		await shot("k_%s_b" % k)
+		g.cy = yw
+		g.bot = {"gas": 1.0}
+		var top: float = 0.0
+		for i in 12:
+			await wait(0.3)
+			top = maxf(top, b.v)
+		say("goes " + k, top > (4.0 if k == "bike" else 8.0) and b.global_basis.y.y > 0.9, [snappedf(top * 3.6, 0.1), snappedf(b.global_basis.y.y, 0.01)])
+		await shot("k_%s_c" % k)
+		g.bot = {"brake": 1.0}
+		for i in 40:
+			await wait(0.1)
+			if b.v < 0.6:
+				break
+		g.bot = {}
+		await wait(0.4)
+		g._tap("exit")
+		for i in 14:
+			await wait(0.25)
+			if g.mode == "walk":
+				break
+		say("gets off " + k, g.mode == "walk", g.mode)
+		if g.mode != "walk":
+			g.mode = "walk"
+			b.on = false
+			g.car = null
+			g.pad.driving = false
+
+
+# مشهد رجل الظل من أوله لآخره
+func p_cut() -> void:
+	g.ui.close()
+	if g.ui.win != null:
+		g.ui.win.queue_free()
+		g.ui.win = null
+	g.S["name"] = "علي"
+	g.S["tale"] = 0
+	g.tale.cut()
+	await wait(0.4)
+	g.tale._line(2)
+	for i in 17:
+		var t0: float = g.tale.u
+		root.disable_3d = true
+		while g.tale.on == "cut" and g.tale.i == 2 and g.tale.u < (i + 1) * 0.5:
+			await process_frame
+		root.disable_3d = false
+		await shot("cut_%02d" % i)
+		if i in [4, 6, 8, 12, 15]:
+			say("cut %d" % i, true, [snappedf(g.tale.u, 0.01), g.tale.act.mode, g.tale.act.act_on, g.tale.act.global_position - g.tale.c0, snappedf(g.tale.zc, 0.01), g.Car.mark_i, g.sm_i])
+	g.tale._line(3)
+	await wait(0.8)
+	await shot("cut_talk")
+	say("stands again", g.tale.act.mode == "walk" and g.tale.act.global_basis.y.y > 0.99, g.tale.act.mode)
+
+
 func p_dent() -> void:
 	g.ui.close()
 	var c: Array = g.free_curb(g.home())
@@ -2058,7 +2152,7 @@ func p_gate() -> void:
 	press("close")
 	say("guide back to lobby", g.ui.kind == "lobby", g.ui.kind)
 	g.live.next = {"n": 5, "f": "x", "z": 20000000}
-	g.ui.gate.update_page(5, "شخصيات جديدة، ماطورات، قصة أبو الليل، وشاشات جديدة")
+	g.ui.gate.update_page(5, "شخصيات جديدة، ماطورات، قصة رجل الظل، وشاشات جديدة")
 	g.ui.gate.update_bar(0.46, "8.9 من 19.4 ميگا")
 	await wait(0.2)
 	await shot("90_update")
@@ -2188,7 +2282,7 @@ func p_tale() -> void:
 	await wait(0.4)
 	say("next stop", int(g.S["tale"]) == 3, g.S["tale"])
 	await shot("95_next")
-	# يشتري سيارته: يرجّع سيارة أبو الليل
+	# يشتري سيارته: يرجّع سيارة رجل الظل
 	g.S["tale"] = -1
 	g.S["cars"].append({"k": "suv", "c": "9aa1a8", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}})
 	await wait(0.4)

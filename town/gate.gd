@@ -636,7 +636,7 @@ func lobby() -> void:
 				bv.alignment = BoxContainer.ALIGNMENT_CENTER
 				bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				b.add_child(bv)
-				ui.lab(bv, "سيارة أبو الليل" if q.get("lent", false) else str(game.Cars.DATA[q["k"]].get("n", "سيارتك")), 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+				ui.lab(bv, "سيارة رجل الظل" if q.get("lent", false) else str(game.Cars.DATA[q["k"]].get("n", "سيارتك")), 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 				ui.lab(bv, "%d من %d   بانزين %d%%" % [int(S["cur"]) + 1, S["cars"].size(), int(float(q["f"]) * 100.0)], 16, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 			else:
 				var d: int = -1 if i == 0 else 1

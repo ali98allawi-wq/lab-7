@@ -8,21 +8,21 @@ const COLORS := ["8e1220", "0e2742", "d9a21a", "17432f", "c9ced2", "f1efe8", "15
 const KINDS := ["sedan", "pickup", "roadster", "classic", "royal", "sport", "suv"]
 # art ملف المجسم، seat مكان حوض السايق، pas مكان الراكب، l نص الطول و w نص العرض، top السقف، deck مكان السبويلر
 const DATA := {
-	"sedan": {"n": "الرافد", "t": "صالون", "v": 12, "mx": 175.0, "acc": 5.2, "art": "sedan", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "deck": [1.02, -2.1], "side": 1.75},
-	"pickup": {"n": "جبّار", "t": "بيك أب", "v": 26, "mx": 180.0, "acc": 4.8, "art": "truck", "floor": 0.52, "rec": -0.1, "seat": [0.42, 0.96, -0.20], "back": [-0.42, 0.96, -0.95], "l": 2.85, "w": 1.08, "top": 1.85, "deck": [1.32, -3.0], "side": 1.85, "off": -0.45},
-	"roadster": {"n": "ليالي بغداد", "t": "مكشوفة خمسينات", "v": 30, "mx": 180.0, "acc": 5.6, "art": "roadster", "floor": 0.24, "rec": -0.22, "seat": [0.31, 0.54, -0.32], "back": [-0.31, 0.54, -0.32], "l": 2.2, "w": 0.89, "top": 0.95, "deck": [0.80, -1.95], "side": 1.6, "open": true},
-	"classic": {"n": "تحفة", "t": "كلاسيك ستينات", "v": 38, "mx": 195.0, "acc": 6.0, "art": "gt", "floor": 0.22, "rec": -0.25, "seat": [0.31, 0.53, -0.45], "back": [-0.31, 0.53, -0.45], "l": 2.35, "w": 0.87, "top": 0.95, "deck": [0.80, -2.05], "side": 1.6, "open": true},
-	"royal": {"n": "الملكية", "t": "صالون فخم", "v": 62, "mx": 215.0, "acc": 6.4, "art": "saloon", "floor": 0.27, "rec": -0.14, "seat": [0.40, 0.72, 0.08], "back": [-0.44, 0.72, -1.30], "l": 2.75, "w": 1.08, "top": 1.64, "deck": [1.16, -2.5], "side": 1.9, "off": -0.14},
-	"sport": {"n": "شهاب", "t": "سوبر سبورت", "v": 95, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
-	"suv": {"n": "الحصان", "t": "جيب عالي", "v": 48, "mx": 185.0, "acc": 5.6, "art": "suv", "floor": 0.48, "rec": -0.1, "seat": [0.42, 0.88, -0.20], "back": [-0.42, 0.88, -0.95], "l": 2.56, "w": 1.08, "top": 1.86, "side": 1.85, "off": -0.16},
-	"bike": {"n": "بايسكل", "t": "بلا بانزين", "v": 0.35, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
-	"scooter": {"n": "زاجل", "t": "سكوتر", "v": 2.5, "mx": 95.0, "acc": 3.6, "art": "scooter", "top": 1.15, "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
-	"chopper": {"n": "الصقر", "t": "چوپر", "v": 8, "mx": 165.0, "acc": 6.0, "art": "chopper", "top": 1.2, "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
-	"tour": {"n": "الرحّال", "t": "ماطور سفر", "v": 10, "mx": 190.0, "acc": 6.4, "art": "tour", "top": 1.3, "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
-	"race": {"n": "الريح", "t": "ماطور سباق", "v": 14, "mx": 285.0, "acc": 10.5, "art": "race", "top": 1.15, "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
-	"taxi": {"n": "تكسي بغداد", "t": "تكسي", "v": 14, "mx": 150.0, "acc": 5.0, "art": "taxi", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "side": 1.75},
-	"tipper": {"n": "القلاب", "t": "شاحنة", "v": 70, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.9, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
-	"semi": {"n": "التريلة", "t": "رأس تريلة", "v": 85, "mx": 125.0, "acc": 3.2, "art": "semi", "floor": 1.22, "rec": -0.05, "seat": [0.52, 1.60, 0.70], "back": [-0.52, 1.60, 0.70], "l": 3.85, "w": 1.3, "top": 3.4, "side": 2.4},
+	"sedan": {"n": "Tigra", "t": "صالون", "v": 0.1, "mx": 175.0, "acc": 5.2, "art": "sedan", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "deck": [1.02, -2.1], "side": 1.75},
+	"pickup": {"n": "Titan", "t": "بيك أب", "v": 1.0, "mx": 180.0, "acc": 4.8, "art": "truck", "floor": 0.52, "rec": -0.1, "seat": [0.42, 0.96, -0.20], "back": [-0.42, 0.96, -0.95], "l": 2.85, "w": 1.08, "top": 1.85, "deck": [1.32, -3.0], "side": 1.85, "off": -0.45},
+	"roadster": {"n": "Nocturne", "t": "مكشوفة خمسينات", "v": 1.5, "mx": 180.0, "acc": 5.6, "art": "roadster", "floor": 0.24, "rec": -0.22, "seat": [0.31, 0.54, -0.32], "back": [-0.31, 0.54, -0.32], "l": 2.2, "w": 0.89, "top": 0.95, "deck": [0.80, -1.95], "side": 1.6, "open": true},
+	"classic": {"n": "Heritage", "t": "كلاسيك ستينات", "v": 2.2, "mx": 195.0, "acc": 6.0, "art": "gt", "floor": 0.22, "rec": -0.25, "seat": [0.31, 0.53, -0.45], "back": [-0.31, 0.53, -0.45], "l": 2.35, "w": 0.87, "top": 0.95, "deck": [0.80, -2.05], "side": 1.6, "open": true},
+	"royal": {"n": "Majesty", "t": "صالون فخم", "v": 5.0, "mx": 215.0, "acc": 6.4, "art": "saloon", "floor": 0.27, "rec": -0.14, "seat": [0.40, 0.72, 0.08], "back": [-0.44, 0.72, -1.30], "l": 2.75, "w": 1.08, "top": 1.64, "deck": [1.16, -2.5], "side": 1.9, "off": -0.14},
+	"sport": {"n": "Meteor", "t": "سوبر سبورت", "v": 8.0, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
+	"suv": {"n": "Stallion", "t": "جيب عالي", "v": 3.5, "mx": 185.0, "acc": 5.6, "art": "suv", "floor": 0.48, "rec": -0.1, "seat": [0.42, 0.88, -0.20], "back": [-0.42, 0.88, -0.95], "l": 2.56, "w": 1.08, "top": 1.86, "side": 1.85, "off": -0.16},
+	"bike": {"n": "Cruiser", "t": "بلا بانزين", "v": 0.025, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
+	"scooter": {"n": "Pigeon", "t": "سكوتر", "v": 0.15, "mx": 95.0, "acc": 3.6, "art": "scooter", "top": 1.15, "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
+	"chopper": {"n": "Falcon", "t": "چوپر", "v": 0.55, "mx": 165.0, "acc": 6.0, "art": "chopper", "top": 1.2, "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
+	"tour": {"n": "Nomad", "t": "ماطور سفر", "v": 0.8, "mx": 190.0, "acc": 6.4, "art": "tour", "top": 1.3, "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
+	"race": {"n": "Gale", "t": "ماطور سباق", "v": 1.2, "mx": 285.0, "acc": 10.5, "art": "race", "top": 1.15, "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
+	"taxi": {"n": "City Cab", "t": "تكسي", "v": 0.5, "mx": 150.0, "acc": 5.0, "art": "taxi", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "side": 1.75},
+	"tipper": {"n": "Hauler", "t": "شاحنة", "v": 6.0, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.9, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
+	"semi": {"n": "Roadmaster", "t": "رأس تريلة", "v": 7.0, "mx": 125.0, "acc": 3.2, "art": "semi", "floor": 1.22, "rec": -0.05, "seat": [0.52, 1.60, 0.70], "back": [-0.52, 1.60, 0.70], "l": 3.85, "w": 1.3, "top": 3.4, "side": 2.4},
 }
 const TWO := ["bike", "scooter", "chopper", "tour", "race"]
 # الزحمة: نوع ولون لكل سيارة، وبالترتيب حتى الجودة الخفيفة تاخذ الأول
@@ -121,8 +121,8 @@ void fragment() {
 "
 const GLASS_SHADER := "
 shader_type spatial;
-render_mode diffuse_lambert, cull_disabled, depth_draw_never;
-uniform vec4 tint = vec4(0.0, 0.0, 0.0, 0.0);
+render_mode diffuse_lambert, cull_back, depth_draw_never;
+uniform vec4 tint = vec4(0.02, 0.03, 0.035, 0.26);
 global uniform vec3 sky_top;
 global uniform vec3 sky_hor;
 uniform float foam_on = 0.0;
@@ -162,10 +162,13 @@ void fragment() {
 	vec3 env = mix(sky_hor * 0.4, sky_hor, smoothstep(-0.12, 0.06, r.y));
 	env = mix(env, sky_top, smoothstep(0.06, 0.7, r.y));
 	float f = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 4.0);
-	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)), tint.rgb, tint.a);
-	EMISSION = env * f * 0.75;
+	// الجام: تضليل واحد على كل الشبابيك، طبقة وحدة بس (الوجه الي يمك)، والمصابيح ما تتضلل
+	float win = step(max(abs(COLOR.r - 0.0627), max(abs(COLOR.g - 0.0863), abs(COLOR.b - 0.102))), 0.012);
+	win = max(win, step(COLOR.a, 0.01));
+	ALBEDO = mix(pow(COLOR.rgb, vec3(2.2)), tint.rgb, win);
+	EMISSION = env * f * mix(0.75, 0.42, win);
 	ROUGHNESS = 0.2;
-	ALPHA = clamp(mix(COLOR.a * 0.8, max(COLOR.a, tint.a), step(0.01, tint.a)) + f * 0.35, 0.0, 0.97);
+	ALPHA = clamp(mix(COLOR.a * 0.8, tint.a, win) + f * mix(0.35, 0.22, win), 0.0, 0.97);
 	if (foam_on > 0.5) {
 		float pf;
 		float k = foam_of(fp, pf);
@@ -291,7 +294,7 @@ const WHEEL_K := [1.0, 1.0, 1.16, 1.5]
 const OUT := [0.0, 0.0, 0.05, 0.22]
 const NEON := ["", "2aa8ff", "ff3b30", "35e06f", "b04dff", "ffffff"]
 const RIMS := ["", "e9eef0", "d9a520", "101316", "b9c6ca"]
-const TINT := [Vector4(0, 0, 0, 0), Vector4(0.03, 0.05, 0.06, 0.55), Vector4(0.01, 0.015, 0.02, 0.8), Vector4(0.0, 0.0, 0.0, 0.96)]
+const TINT := [Vector4(0.03, 0.045, 0.05, 0.10), Vector4(0.02, 0.03, 0.035, 0.26), Vector4(0.01, 0.015, 0.02, 0.42), Vector4(0.0, 0.0, 0.0, 0.58)]
 
 
 func _glass(_tint: int) -> Material:
