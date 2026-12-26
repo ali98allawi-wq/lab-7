@@ -1179,6 +1179,12 @@ func part(k: String) -> void:
 	match k:
 		"drive":
 			await p_drive()
+		"worn":
+			g.ui.close()
+			var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
+			var a0: Vector3 = e0["p"][0]
+			var b0: Vector3 = e0["p"][e0["p"].size() - 1]
+			await p_worn(a0.lerp(b0, 0.1), (b0 - a0).normalized())
 		"roll":
 			await p_roll()
 		"box":
@@ -1431,6 +1437,10 @@ func p_roll() -> void:
 	var big: int = 0
 	var made: int = 0
 	var was: Array = base
+	var td: Array = [0, 0]
+	RenderingServer.frame_pre_draw.connect(func() -> void: td[0] = Time.get_ticks_usec())
+	RenderingServer.frame_post_draw.connect(func() -> void: td[1] = Time.get_ticks_usec())
+	var bufs: Array = [0, 0, 0, 0]
 	for f in 700:
 		var left: float = 2.4
 		while left > 0.0 and wi < ways.size():
@@ -1453,6 +1463,10 @@ func p_roll() -> void:
 		await process_frame
 		var dt: float = (Time.get_ticks_usec() - t0) / 1000.0
 		var now: Array = pipes()
+		var nb: Array = [int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)) / 1024, int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)) / 1024, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+		var vid: RID = root.get_viewport_rid()
+		var extra: String = " logic %d draw %d gpu %d setup %d buf %+d tex %+d nodes %+d tris %d sky %s day %.2f" % [(td[0] - t0) / 1000, (td[1] - td[0]) / 1000, int(RenderingServer.viewport_get_measured_render_time_gpu(vid)), int(RenderingServer.get_frame_setup_time_cpu()), nb[0] - bufs[0], nb[1] - bufs[1], nb[2] - bufs[2], nb[3], g.world.sky_live, g.world.hour]
+		bufs = nb
 		ms.append(dt)
 		var fresh: Array = []
 		for q in g.life.tr:
@@ -1466,7 +1480,7 @@ func p_roll() -> void:
 				dd.append(now[i] - was[i])
 			made += dd[1] + dd[2] + dd[3]
 			big += 1
-			print("SLOW f%d %d ms pipes %s new cars %s folk %d at %s" % [f, int(dt), dd, fresh, g.life.folk.size(), Vector3i(at)])
+			print("SLOW f%d %d ms pipes %s new cars %s folk %d at %s" % [f, int(dt), dd, fresh, g.life.folk.size(), Vector3i(at)] + extra)
 		was = now
 	ms.sort()
 	print("ROLL median ", int(ms[350]), " p95 ", int(ms[665]), " max ", int(ms[-1]), " events ", big)

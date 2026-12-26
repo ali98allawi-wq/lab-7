@@ -1425,7 +1425,7 @@ func _smoke_up() -> void:
 	sm_mm.use_colors = true
 	var qm := QuadMesh.new()
 	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(COLOR.g); ALPHA = texture(tex, UV).a * COLOR.a; }"
+	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(COLOR.g); ALPHA = texture(tex, UV).a * COLOR.a * smoothstep(0.5, 0.10, length(UV - 0.5)); }"
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tex", load("res://tex/puff.png"))
@@ -1466,13 +1466,13 @@ func _hood_smoke(dt: float, en: float) -> void:
 		return
 	var dead: bool = en <= 0.004
 	var bad: float = 1.0 if dead else 1.0 - en * 2.0
-	hood_t = 0.055 if dead else lerpf(0.20, 0.075, bad)
+	hood_t = 0.07 if dead else lerpf(0.20, 0.075, bad)
 	var h: Array = Cars.HOOD.get(car.kind, [0.62, 0.15])
 	var ct: Transform3D = car.get_global_transform_interpolated()
 	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not car.two else 0.0, float(h[0]) + car.hull_y * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
 	# يطلع لفوگ ويتأخر عن السيارة ويه الهوا
 	var v: Vector3 = car.linear_velocity * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
-	sm_p[sm_i] = [p, v, 0.0, (1.75 if dead else lerpf(0.55, 1.25, bad)), randf(), 0.035 if dead else 0.86, 1.9, 0.28, 1.7 if dead else lerpf(1.0, 1.5, bad)]
+	sm_p[sm_i] = [p, v, 0.0, (1.35 if dead else lerpf(0.9, 1.6, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.30, 1.45 if dead else lerpf(1.1, 1.5, bad)]
 	sm_i = (sm_i + 1) % PUFFS
 
 
