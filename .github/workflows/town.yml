@@ -52,7 +52,7 @@ jobs:
           for f in editor_settings-4.tres editor_settings-4.8.tres; do
             printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$HOME/ks/k.p12" > ~/.config/godot/$f
           done
-          cd /tmp/s; rm -rf shots; mkdir -p out android/build; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt || cp $GITHUB_WORKSPACE/town/droid/live.json .; touch out/.gdignore android/build/.gdignore
+          cd /tmp/s; rm -rf shots; mkdir -p out android/build; cp $GITHUB_WORKSPACE/town/droid/live.json .; touch out/.gdignore android/build/.gdignore
           unzip -q $T/android_source.zip -d android/build; cp $T/version.txt android/.build_version; cat android/.build_version
           find android/build -name AndroidManifest.xml | head; bash $GITHUB_WORKSPACE/town/droid/apply.sh android/build $GITHUB_WORKSPACE/town/droid
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
@@ -63,7 +63,7 @@ jobs:
         continue-on-error: true
         run: |
           set +e; sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup; df -h / | tail -1
-          cd /tmp/s; sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+          cd /tmp/s; rm -f live.json; sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
           sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' $(ls android/build/src/main/AndroidManifest.xml android/build/AndroidManifest.xml 2>/dev/null | head -1)
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
           ~/gd/godot --headless --path . --export-release Android out/x.apk > emu.log 2>&1 || true
