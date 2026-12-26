@@ -116,12 +116,30 @@ func load_state() -> void:
 		if not dry and FileAccess.file_exists(p):
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
 			if d is Dictionary and d.has("cars"):
-				take_state(d)
+				if not take_state(d):
+					drop_save()
 				return
 
 
-func take_state(d: Dictionary) -> void:
+func drop_save() -> void:
+	for x in ["", ".bak"]:
+		if not dry and FileAccess.file_exists(SAVE + x):
+			DirAccess.remove_absolute(SAVE + x)
+
+
+# فتح اللعبة قبل القصة وما سوى بيها شي: سيارة البداية القديمة، بدون شغل ولا مستوى
+static func untouched(d: Dictionary) -> bool:
+	var c: Array = d.get("cars", [])
+	return int(d.get("tale", -1)) == -1 and int(d.get("jobs", 0)) == 0 and int(d.get("lvl", 1)) <= 2 and int(d.get("money", 0)) <= 6000 and c.size() == 1 and str(c[0].get("k", "")) == "sedan" and str(c[0].get("c", "")) == "c9ced2" and not c[0].get("lent", false)
+
+
+# يرجع false إذا الحفظ ما بيه تقدم: يبدي من الشكل والمشهد مثل أي لاعب جديد
+func take_state(d: Dictionary) -> bool:
 	S = fresh()
+	if untouched(d):
+		if d.get("set") is Dictionary:
+			S["set"].merge(d["set"], true)
+		return false
 	for k in d:
 		if k == "set" and d[k] is Dictionary:
 			for q in d[k]:
@@ -153,6 +171,7 @@ func take_state(d: Dictionary) -> void:
 	for q in S["rooms"]:
 		if q["how"] == "rent" and not q.has("end"):
 			q["end"] = Time.get_unix_time_from_system() + 604800.0
+	return true
 
 
 func save() -> void:
@@ -294,6 +313,8 @@ func _ready() -> void:
 	print("INFO ready ms ", Time.get_ticks_msec())
 	ui.title()
 	live.good()
+	if acc.st == "wait":
+		acc.show()
 
 
 # صورة الخريطة: الجديدة من ملف الصور، وإذا ماكو فالقديمة

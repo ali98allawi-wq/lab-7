@@ -1,1 +1,1 @@
-bld5 p:box p:cloth p:tale p:gate p:online
+bld5 p:gate p:tale p:box p:online

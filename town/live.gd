@@ -28,6 +28,14 @@ func name_v() -> String:
 	return "5.0" if n == 0 else "5.0 تحديث %d" % n
 
 
+# طلع من اللعبة وهي بعدها تحمّل: إذا الجهاز سدها، هذا مو خلل بالتحديث
+func _notification(w: int) -> void:
+	if w == NOTIFICATION_APPLICATION_PAUSED and game != null and not game.ready_ok and FileAccess.file_exists("user://live/try"):
+		var f := FileAccess.open("user://live/try", FileAccess.WRITE)
+		if f != null:
+			f.store_string("0")
+
+
 # وصلنا للعبة: التحديث زين
 func good() -> void:
 	DirAccess.remove_absolute("user://live/try")

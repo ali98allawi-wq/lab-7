@@ -9,8 +9,49 @@ static var just: String = ""
 static var left: bool = false
 
 
+# الدخول بالمتصفح ينحفظ بالجهاز: إذا أندرويد سد اللعبة وهو بالمتصفح، من يرجع يكمل دخوله وحده
+const WAIT := "user://login.json"
+# قائمة حسابات الجهاز ما اشتغلت بهذا الجهاز، فنروح للمتصفح رأساً
+var no_list: bool = false
+
+
 func setup() -> void:
 	super.setup()
+	var d: Dictionary = Store.read(WAIT)
+	no_list = bool(d.get("no_list", false))
+	var left_s: float = float(d.get("till", 0.0)) - Time.get_unix_time_from_system()
+	if st == "guest" and left_s > 5.0 and left_s <= 300.0 and str(d.get("gate", "")).length() == 64:
+		gate = str(d["gate"])
+		code_v = str(d.get("code", ""))
+		prov = str(d.get("prov", ""))
+		st = "wait"
+		wait_t = left_s
+		poll_t = 0.5
+	elif d.has("gate"):
+		_wait_keep(false)
+
+
+func _wait_keep(on_: bool) -> void:
+	var d: Dictionary = {"no_list": no_list}
+	if on_:
+		d.merge({"gate": gate, "code": code_v, "prov": prov, "till": Time.get_unix_time_from_system() + 300.0})
+	Store.write(WAIT, d)
+
+
+func login_url(p: String) -> String:
+	var u: String = super.login_url(p)
+	_wait_keep(true)
+	return u
+
+
+func stop_wait() -> void:
+	super.stop_wait()
+	_wait_keep(false)
+
+
+func _enter() -> void:
+	_wait_keep(false)
+	await super._enter()
 
 
 func bundle() -> Dictionary:
@@ -67,9 +108,11 @@ func _restore(d: Dictionary) -> void:
 	busy = false
 	var c: Variant = d.get("city", {})
 	if c is Dictionary and c.has("cars"):
-		game.take_state(c)
-		game.S["made"] = true
-		game.save()
+		if game.take_state(c):
+			game.S["made"] = true
+			game.save()
+		else:
+			game.drop_save()
 	again()
 
 
@@ -97,9 +140,7 @@ func start_over() -> void:
 
 func _blank() -> void:
 	game.S = game.fresh()
-	for x in ["", ".bak"]:
-		if FileAccess.file_exists(game.SAVE + x):
-			DirAccess.remove_absolute(game.SAVE + x)
+	game.drop_save()
 	again()
 
 
@@ -142,7 +183,7 @@ func _google_id() -> String:
 
 
 func login(p: String) -> void:
-	if p == "google" and Engine.has_singleton("MazadSign") and not busy:
+	if p == "google" and Engine.has_singleton("MazadSign") and not busy and not no_list:
 		prov = p
 		busy = true
 		var gid: String = await _google_id()
@@ -168,9 +209,9 @@ func _signed(token: String) -> void:
 # إذا القائمة ما اشتغلت على الجهاز، نرجع لطريقة المتصفح
 func _failed(why: String) -> void:
 	last_err = why
-	if why.contains("cancel"):
-		show.call_deferred("ما اخترت حساب. جرّب مرة ثانية أو ادخل من المتصفح")
-		return
+	game.rec.ev("login", why.left(120))
+	# بعض الأجهزة ترجع «ملغي» وهو مختار حساب، فما نوگفه: المتصفح يكمل
+	no_list = true
 	_web.call_deferred()
 
 

@@ -1610,6 +1610,35 @@ func p_room() -> void:
 
 
 func p_gate() -> void:
+	# حفظ قديم ما بيه تقدم: يبدي بالشكل والمشهد. والي عنده تقدم ما ينلمس
+	var keep: Dictionary = g.S
+	var old := {"cars": [{"k": "sedan", "c": "c9ced2", "f": 0.8}], "money": 6000, "lvl": 1, "jobs": 0, "made": true, "set": {"fps": 30}}
+	say("untouched starts story", not g.take_state(old) and int(g.S["tale"]) == 0 and not g.S["made"] and int(g.S["set"]["fps"]) == 30, g.S["tale"])
+	old["jobs"] = 3
+	say("progress kept", g.take_state(old) and g.S["made"] and int(g.S["tale"]) == -1, g.S["tale"])
+	g.S = keep
+	# اللعبة انسدت وهو بالمتصفح: من تنفتح تكمل الدخول
+	var was: String = g.acc.st
+	g.acc.st = "guest"
+	g.acc.prov = "google"
+	g.acc.login_url("google")
+	var key: String = g.acc.gate
+	var B: Node = g.acc.get_script().new()
+	B.game = null
+	B.setup()
+	say("login resumes", B.st == "wait" and B.gate == key and B.code_v == g.acc.code_v and B.prov == "google", B.st)
+	B.game = g
+	var asked := []
+	B.fake = func(p: String, b: Dictionary, _a: bool) -> Array:
+		asked.append(p)
+		return [200, {"code": "abc"}] if p.contains("v1/login") else ([200, {"access_token": "a", "refresh_token": "r", "user": {"id": "u"}}] if p.contains("pkce") else [500, null])
+	await B._poll()
+	say("code fetched", asked.size() >= 2 and asked[1].contains("pkce"), asked)
+	B.free()
+	g.acc.stop_wait()
+	g.acc._wait_keep(false)
+	g.acc.st = was
+	g.acc._keep()
 	var c: Array = g.S["cars"]
 	g.mode = "menu"
 	g.S["cars"] = c.slice(0, 1) + [{"k": "race", "c": "1f5e3a", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.5, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}]
