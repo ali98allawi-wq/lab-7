@@ -50,8 +50,9 @@ var pin_a: Polygon2D
 var pin_n: String = ""
 var hot: Dictionary = {}
 const SR := 92.0
-const MR := 86.0
-const MO := 12.0
+const MR := 73.0
+const MW := 1.59
+const MO := 6.0
 # الخريطة الصغيرة كلها بشيدر واحد: الأرض والخط والرموز والسهم والإطار.
 # جانت الرموز رسم منفصل فوگها، وببعض الأجهزة ما يطلع أبد
 const MINI := "
@@ -62,7 +63,7 @@ uniform vec2 cells = vec2(10.0, 4.0);
 uniform vec2 pos;
 uniform vec2 f = vec2(0.0, 1.0);
 uniform float zoom = 0.06;
-uniform float rim = 1.14;
+uniform float rim = 0.08;
 uniform float turn = 0.0;
 uniform vec2 nn = vec2(0.0, -1.0);
 uniform int sn = 0;
@@ -72,9 +73,11 @@ uniform vec4 mk[24];
 uniform vec4 mc[24];
 float ln(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / max(dot(d, d), 0.00001), 0.0, 1.0)); }
 void fragment() {
-	vec2 p = (UV * 2.0 - 1.0) * rim;
-	float l = length(p);
-	float e = 0.010;
+	vec2 p = (UV * 2.0 - 1.0) * vec2(1.59 + rim, 1.0 + rim);
+	// صندوق بزوايا مدورة: l = 1 على الحافة
+	vec2 bq = abs(p) - vec2(1.59, 1.0) + 0.10;
+	float l = 1.0 + length(max(bq, vec2(0.0))) + min(max(bq.x, bq.y), 0.0) - 0.10;
+	float e = 0.012;
 	vec2 o = vec2(-f.y * p.x - f.x * p.y, f.x * p.x - f.y * p.y);
 	vec3 c = textureLod(map, pos + o * zoom, 0.0).rgb * 0.96;
 	float al = 0.95 * smoothstep(1.0 + e, 1.0 - e, l);
@@ -107,11 +110,11 @@ void fragment() {
 	al = max(al, k * 0.9);
 	k = smoothstep(0.010 + e, 0.010 - e, abs(l - 0.99));
 	c = mix(c, vec3(0.80), k);
-	vec2 n = nn;
-	vec2 q = p - n * 1.0;
-	k = smoothstep(0.115 + e, 0.115 - e, length(q));
+	vec2 n = normalize(nn);
+	// سهم الشمال على حافة الخريطة من جوّه
+	vec2 q = p - n * min(1.45 / max(abs(n.x), 0.001), 0.86 / max(abs(n.y), 0.001));
+	k = smoothstep(0.105 + e, 0.105 - e, length(q));
 	c = mix(c, vec3(0.08, 0.09, 0.11), k);
-	al = max(al, k);
 	vec2 v = vec2(dot(q, vec2(-n.y, n.x)), dot(q, n));
 	c = mix(c, vec3(1.0, 0.33, 0.30), smoothstep(e, -e, max(abs(v.x) - (0.07 - v.y) * 0.45, -v.y - 0.055)));
 	COLOR = vec4(c, al);
@@ -140,8 +143,8 @@ func _ready() -> void:
 	mini.material = m
 	m.set_shader_parameter("ico", icons)
 	m.set_shader_parameter("cells", icons.get_size() / icz)
-	m.set_shader_parameter("rim", (MR + MO) / MR)
-	mini.size = Vector2(MR + MO, MR + MO) * 2.0
+	m.set_shader_parameter("rim", MO / MR)
+	mini.size = Vector2(MR * MW + MO, MR + MO) * 2.0
 	add_child(mini)
 	_pin_up()
 	_fit()
@@ -240,7 +243,7 @@ func _fit() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	size = get_viewport().get_visible_rect().size
 	position = Vector2.ZERO
-	mini.position = Vector2(26 - MO, 22 - MO)
+	mini.position = Vector2(26 - MO, 14 - MO)
 	queue_redraw()
 
 
@@ -269,52 +272,131 @@ func spots() -> Dictionary:
 	return d
 
 
+# الأزرار المربعة الصغيرة
+const SQ := ["menu", "map", "bag", "task", "update", "bug", "chat", "slots", "lamp", "radio", "view"]
+
+
+# مكان من يمين جوّه، ومن يسار جوّه (قياس شاشة 1280×720)، ويكبر ويه حجم الأزرار
+func _r(x: float, y: float) -> Vector2:
+	return Vector2(size.x - (1280.0 - x) * big, size.y - (720.0 - y) * big)
+
+
+func _l(x: float, y: float) -> Vector2:
+	return Vector2(x * big, size.y - (720.0 - y) * big)
+
+
 func _spots() -> Dictionary:
 	var w: float = size.x
-	var h: float = size.y
 	var b: float = big
 	var d: Dictionary = {}
-	if not room:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "map": [Vector2(w - 130, 50), 31.0], "bag": [Vector2(w - 206, 50), 31.0], "task": [Vector2(w - 282, 50), 31.0], "bug": [Vector2(w - 358, 50), 31.0], "update": [Vector2(w - 434, 50), 31.0], "chat": [Vector2(w - 510, 50), 31.0]}
-	else:
-		d = {"menu": [Vector2(w - 54, 50), 31.0], "bag": [Vector2(w - 130, 50), 31.0], "bug": [Vector2(w - 206, 50), 31.0], "update": [Vector2(w - 282, 50), 31.0], "chat": [Vector2(w - 358, 50), 31.0]}
+	var x: float = w - 48.0
+	for k in (["menu", "map", "bag", "task", "update", "bug"] if not room else ["menu", "bag", "update", "bug"]):
+		d[k] = [Vector2(x, 36), 23.0]
+		x -= 54.0
+	d["chat"] = [Vector2(300, 36), 23.0]
+	if room:
+		d["door"] = [_r(1178, 598), 56.0 * b]
+		d["act"] = [_r(1046, 622), 42.0 * b]
+		d["bed"] = [_r(1176, 470), 42.0 * b]
+		return d
+	d["slots"] = [Vector2(w - 48.0, 92), 23.0]
+	if slots_on:
+		var y: float = size.y - (52.0 if not driving else 108.0)
+		for i in 5:
+			d["s%d" % i] = [Vector2(w / 2.0 + (i - 2) * 72.0, y), 31.0]
+	if game.mode != "boat":
+		d["dots"] = [_r(1110, 392), 33.0 * b]
+	if game.voice != null and game.voice.pals() > 0:
+		d["mic"] = [_r(1212, 432), 32.0 * b]
 	if driving:
 		if steer_k == "btn":
-			d["left"] = [Vector2(64 + 58 * b, h - 60 - 62 * b), 60.0 * b]
-			d["right"] = [Vector2(64 + 206 * b, h - 60 - 62 * b), 60.0 * b]
-		d["gas"] = [Vector2(w - 44 - 58 * b, h - 44 - 92 * b), 74.0 * b]
-		d["brake"] = [Vector2(w - 44 - 212 * b, h - 44 - 62 * b), 68.0 * b]
-		d["exit"] = [Vector2(w - 44 - 44 * b, h - 60 - 264 * b), 38.0 * b]
-		d["view"] = [Vector2(w - 44 - 146 * b, h - 60 - 264 * b), 34.0 * b]
+			d["left"] = [_l(205, 552), 56.0 * b]
+			d["right"] = [_l(392, 552), 56.0 * b]
+		d["gas"] = [_r(1062, 520), 66.0 * b]
+		d["brake"] = [_r(948, 626), 54.0 * b]
+		d["exit"] = [_r(1214, 536), 35.0 * b]
+		d["view"] = [_l(50, 610), 23.0]
 		if game.mode != "boat":
-			d["hand"] = [Vector2(w - 44 - 244 * b, h - 60 - 206 * b), 40.0 * b]
-			d["horn"] = [Vector2(64 + 30 * b, h - 60 - 206 * b), 36.0 * b]
-			d["lamp"] = [Vector2(64 + 120 * b, h - 60 - 206 * b), 36.0 * b]
-			d["radio"] = [Vector2(64 + 210 * b, h - 60 - 206 * b), 36.0 * b]
+			d["hand"] = [_r(900, 508), 35.0 * b]
+			d["horn"] = [_l(392, 655) if steer_k == "btn" else _l(330, 640), 30.0 * b]
+			d["lamp"] = [_l(50, 494), 23.0]
+			d["radio"] = [_l(50, 552), 23.0]
 			if game.car != null and absf(game.car.v) < 1.0 and game.car.global_transform.basis.y.y < 0.6:
-				d["flip"] = [Vector2(w / 2.0, h * 0.42), 44.0]
+				d["flip"] = [Vector2(w / 2.0, size.y * 0.42), 44.0]
 		return d
-	if room:
-		d["door"] = [Vector2(w - 44 - 58 * b, h - 60 - 62 * b), 56.0 * b]
-		d["act"] = [Vector2(w - 44 - 190 * b, h - 60 - 38 * b), 42.0 * b]
-		d["bed"] = [Vector2(w - 44 - 60 * b, h - 60 - 190 * b), 42.0 * b]
+	if riding:
+		d["exit"] = [_r(1214, 536), 38.0 * b]
+		d["radio"] = [_l(50, 552), 23.0]
 		return d
-	d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
-	d["hit"] = [Vector2(w - 44 - 198 * b, h - 60 - 38 * b), 46.0 * b]
-	d["pick"] = [Vector2(w - 44 - 290 * b, h - 60 - 98 * b), 30.0 * b]
-	if pick_on:
-		d["h_"] = [Vector2(w - 44 - 306 * b, h - 60 - 206 * b), 42.0 * b]
-		d["h_stone"] = [Vector2(w - 44 - 408 * b, h - 60 - 206 * b), 42.0 * b]
-		d["jump"] = [Vector2(w - 44 - 62 * b, h - 60 - 62 * b), 60.0 * b]
-		return d
-	d["act"] = [Vector2(w - 44 - 212 * b, h - 60 - 148 * b), 40.0 * b]
-	d["view"] = [Vector2(w - 44 - 122 * b, h - 60 - 196 * b), 34.0 * b]
+	d["hit"] = [_r(1062, 520), 62.0 * b]
+	d["jump"] = [_r(1210, 588), 44.0 * b]
 	if can_ride or can_boat or can_climb:
-		d["ride"] = [Vector2(w - 44 - 40 * b, h - 60 - 232 * b), 48.0 * b]
-	# أزرار تطلع بس من تكون يم الشي: گعدة، شرب ماي، سلام
-	for i in near.size():
-		d["n_" + str(near[i][0])] = [Vector2(w - 44 - (366 + 108 * (i / 2)) * b, h - 60 - (44 + 106 * (i % 2)) * b), 42.0 * b]
+		d["ride"] = [_r(1214, 484), 38.0 * b]
 	return d
+
+
+# المستطيلات يم دائرة النقاط: قبول صداقة، سلّم على، رقص مع، اگعد
+func pills() -> Array:
+	var o: Array = []
+	if driving or room or riding or not only.is_empty() or wheel != "":
+		return o
+	var e: Vector2 = _r(1064, 392)
+	for i in mini(near.size(), 3):
+		var w: float = font.get_string_size(str(near[i][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 72.0
+		o.append([near[i], Rect2(e.x - w, e.y - 24.0 - 56.0 * i, w, 48.0)])
+	return o
+
+
+# شنو بالدائرة: [المفتاح، الأيقونة، الاسم، مضوّي]
+func wheel_items() -> Array:
+	var c: Node3D = game.ride.own()
+	var shut: bool = game.ride.shut(c)
+	if wheel == "car":
+		var k: Node3D = game.car
+		if k == null or game.mode != "drive":
+			return []
+		var l: Array = [["w_haz", "haz", "رباعي", k.haz], ["w_right", "right", "إشارة يمين", k.sig > 0], ["w_lamp", "lamp", "المصابيح", game.lamp_on], ["w_eng", "eng", "إيقاف المحرك" if not k.dead else "تشغيل المحرك", k.dead], ["w_lock", "unlock" if shut else "lock", "فتح" if shut else "قفل", shut], ["w_left", "left", "إشارة يسار", k.sig < 0]]
+		if not k.model.get_meta("seats", []).is_empty():
+			l.insert(3, ["w_seat", "seat", "المقاعد", false])
+		var q: Dictionary = game.card()
+		if float(q.get("e", 1.0)) < 0.12 or float(q.get("f", 1.0)) <= 0.0:
+			l.insert(4, ["w_tow", "tow", "السطحة", false])
+		return l
+	var o: Array = [["w_friend", "user", "إضافة صديق", false], ["w_cam", "cam", "الكاميرا", false]]
+	if game.mode == "walk":
+		o.append(["w_move", "smile", "الحركات", false])
+	if game.mode == "drive":
+		o.append(["w_car", "car", "السيارة", false])
+	elif game.mode == "pass":
+		o.append(["w_seat", "seat", "المقاعد", false])
+	elif c != null and game.ride.reach():
+		o.append(["w_lock", "unlock" if shut else "lock", "فتح السيارة" if shut else "قفل السيارة", shut])
+		var q: Dictionary = c.get_meta("card")
+		if float(q.get("e", 1.0)) < 0.12 or float(q.get("f", 1.0)) <= 0.0:
+			o.append(["w_tow", "tow", "السطحة", false])
+	return o
+
+
+const WR := 172.0
+const WI := 58.0
+
+
+func wheel_at() -> Vector2:
+	return Vector2(size.x * 0.60, size.y * 0.50)
+
+
+# أي قطعة انضغطت
+func _wheel_hit(p: Vector2) -> String:
+	var d: Vector2 = p - wheel_at()
+	if d.length() < WI:
+		return "w_back" if wheel == "car" else "w_close"
+	if d.length() > WR * 1.06:
+		return "w_close"
+	var l: Array = wheel_items()
+	if l.is_empty():
+		return "w_close"
+	var a: float = fposmod(d.angle() + PI / 2.0, TAU)
+	return l[int(a / (TAU / l.size())) % l.size()][0]
 
 
 # السياقة بالشريط أو بالعصا: قيمة ناعمة من -1 لحد 1
@@ -327,16 +409,28 @@ var steer_k: String = "btn":
 
 
 func steer_at() -> Vector2:
-	return Vector2(64 + 140 * big, size.y - 60 - 70 * big)
+	return _l(298, 552)
 
 
 # الأشياء القريبة: [المفتاح، الأيقونة، الاسم]
 var near: Array = []
-# قائمة الرمي مفتوحة
-var pick_on: bool = false:
+var slots_on: bool = false:
 	set(v):
-		pick_on = v
+		slots_on = v
 		queue_redraw()
+# دائرة النقاط: "" مسدودة، main الرئيسية، car السيارة
+var wheel: String = "":
+	set(v):
+		wheel = v
+		queue_redraw()
+# راكب بسيارة غيري
+var riding: bool = false:
+	set(v):
+		riding = v
+		queue_redraw()
+# شگد مضغوط على المربع: ضغطة طويلة تبدل الي بي
+var slot_k: int = -1
+var slot_t: float = 0.0
 # سحب العصا لفوگ لحد القفل: يركض وحده
 var lock_hot: bool = false
 
@@ -346,7 +440,7 @@ func lock_at() -> Vector2:
 
 
 func base() -> Vector2:
-	return Vector2(76 + SR, size.y - 76 - SR)
+	return Vector2(175, size.y - 185)
 
 
 func _input(e: InputEvent) -> void:
@@ -365,24 +459,50 @@ func _input(e: InputEvent) -> void:
 				return
 			if cb != null and game.ui.cline.has_focus():
 				game.ui.cline.release_focus()
+			if wheel != "":
+				var wk: String = _wheel_hit(p)
+				var wd: Dictionary = spots()
+				if wk != "w_close" or not ["gas", "brake", "left", "right", "hand"].any(func(z: String) -> bool: return wd.has(z) and p.distance_to(wd[z][0]) < wd[z][1] * 1.18):
+					fingers[e.index] = [wk, p]
+					hot[wk] = 1.0
+					get_viewport().set_input_as_handled()
+					game.snd.hit("click", 1.0)
+					tap.emit(wk)
+					queue_redraw()
+					return
+			for z in pills():
+				if (z[1] as Rect2).grow(6.0).has_point(p):
+					fingers[e.index] = ["n_" + str(z[0][0]), p]
+					hot["n_" + str(z[0][0])] = 1.0
+					get_viewport().set_input_as_handled()
+					tap.emit("n_" + str(z[0][0]))
+					queue_redraw()
+					return
 			var s: Dictionary = spots()
 			for k in s:
-				if p.distance_to(s[k][0]) < s[k][1] * 1.18:
+				var sr: float = s[k][1]
+				if p.distance_to(s[k][0]) < sr * 1.18 if not (k in SQ or k.length() == 2) else Rect2(s[k][0] - Vector2(sr, sr) * 1.12, Vector2(sr, sr) * 2.24).has_point(p):
 					fingers[e.index] = [k, p]
 					held[k] = true
 					hot[k] = 1.0
 					get_viewport().set_input_as_handled()
-					tap.emit(k)
+					if k.length() == 2:
+						slot_k = int(k.right(1))
+						slot_t = 0.0
+					elif k == "mic":
+						game.voice.press()
+					else:
+						tap.emit(k)
 					queue_redraw()
 					return
-			if p.distance_to(mini.position + Vector2(MR + MO, MR + MO)) < MR and not room:
+			if Rect2(mini.position, mini.size).has_point(p) and not room:
 				get_viewport().set_input_as_handled()
 				tap.emit("map")
 				return
 			if driving and steer_k != "btn" and (only.is_empty() or "right" in only) and p.distance_to(steer_at()) < 190.0 * big:
 				fingers[e.index] = ["steer", p]
 				steer = clampf((p.x - steer_at().x) / (100.0 * big), -1.0, 1.0)
-			elif not driving and p.x < size.x * 0.42 and p.y > size.y * 0.35:
+			elif not driving and not riding and p.x < size.x * 0.42 and p.y > size.y * 0.35:
 				run_lock = false
 				fingers[e.index] = ["stick", base() if p.distance_to(base()) < 150.0 or int(game.S["set"].get("free", 1)) == 0 else p]
 				_stick(p, fingers[e.index][1])
@@ -394,6 +514,12 @@ func _input(e: InputEvent) -> void:
 			held.erase(k)
 			if k == "steer":
 				steer = 0.0
+			if k == "mic":
+				game.voice.release()
+			if k.length() == 2 and slot_k >= 0:
+				var sk: int = slot_k
+				slot_k = -1
+				game.slot(sk)
 			if k == "stick":
 				run_lock = lock_hot and not room
 				lock_hot = false
@@ -426,6 +552,10 @@ func _stick(p: Vector2, b: Vector2) -> void:
 
 func clear() -> void:
 	fingers = {}
+	wheel = ""
+	slot_k = -1
+	if game != null and game.voice != null:
+		game.voice.release()
 	held = {}
 	lock_hot = false
 	run_lock = false
@@ -438,6 +568,12 @@ func _process(dt: float) -> void:
 	if not visible:
 		return
 	var live: bool = false
+	if slot_k >= 0:
+		slot_t += dt
+		if slot_t > 0.55:
+			var sk: int = slot_k
+			slot_k = -1
+			game.slot(sk, true)
 	for k in hot.keys():
 		if not held.has(k):
 			hot[k] = float(hot[k]) - dt * 3.5
@@ -448,7 +584,7 @@ func _process(dt: float) -> void:
 		flash = maxf(0.0, flash - dt * 1.5)
 		live = true
 	clock_t -= dt
-	if live or clock_t <= 0.0 or point != "":
+	if live or clock_t <= 0.0 or point != "" or driving and game.car != null and (game.car.sig != 0 or game.car.haz):
 		clock_t = 0.5
 		queue_redraw()
 	mini.visible = not room
@@ -477,6 +613,18 @@ func _ring(c: Vector2, r: float, k: String, lit: bool = false) -> void:
 	if on > 0.0:
 		draw_circle(c, r, Color(GOLD, 0.42 * on))
 	draw_arc(c, r, 0, TAU, 56, Color(1, 1, 1, 0.34).lerp(GOLD, maxf(on, 0.8 if lit else 0.0)), 2.0, true)
+
+
+# زر مربع صغير
+func _box(c: Vector2, r: float, k: String, lit: bool = false) -> void:
+	var on: float = clampf(float(hot.get(k, 0.0)), 0.0, 1.0)
+	var s := StyleBoxFlat.new()
+	s.set_corner_radius_all(10)
+	s.bg_color = Color(0.05, 0.065, 0.09, 0.50).lerp(Color(GOLD, 0.45), maxf(on, 0.45 if lit else 0.0))
+	s.border_color = Color(1, 1, 1, 0.26).lerp(GOLD, maxf(on, 0.9 if lit else 0.0))
+	s.set_border_width_all(2)
+	s.anti_aliasing_size = 1.2
+	draw_style_box(s, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0))
 
 
 # دواسة مرسومة: معدن وبيها أضلاع، وتنزل من تندعس
@@ -521,42 +669,43 @@ func _draw() -> void:
 		if k == "gas" or k == "brake":
 			_pedal(c, r, k)
 			continue
-		_ring(c, r, k, (k == "lamp" and game.lamp_on) or (k == "radio" and game.fm >= 0) or (k == "hand" and held.has(k)))
-		var nm: String = {"act": "dance", "task": "task", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car")}.get(k, k)
+		if k.length() == 2:
+			_slot(c, r, int(k.right(1)))
+			continue
+		var lit: bool = (k == "lamp" and game.lamp_on) or (k == "radio" and (game.fm >= 0 or game.tunes.on)) or (k == "hand" and held.has(k)) or (k == "slots" and slots_on) or (k == "dots" and wheel != "") or (k == "mic" and game.voice.on)
+		if k in SQ:
+			_box(c, r, k, lit)
+		else:
+			_ring(c, r, k, lit)
+		var nm: String = {"act": "smile", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car"), "dots": "close" if wheel != "" else "dots"}.get(k, k)
 		if k == "hit":
 			nm = "stone" if game.held_k == "stone" else "fist"
-		elif k == "pick":
-			nm = "swap"
-			word(self, c + Vector2(0, r + 13), "الرمي", 15)
-		elif k == "h_" or k == "h_stone":
-			nm = "fist" if k == "h_" else "stone"
-			word(self, c + Vector2(0, r + 15), "إيد فارغة" if k == "h_" else "حجارة", 17)
-			if (k == "h_") == (game.held_k == ""):
-				draw_arc(c, r + 4, 0, TAU, 48, GOLD, 3.0, true)
-		elif k.begins_with("n_"):
-			for q in near:
-				if "n_" + str(q[0]) == k:
-					nm = q[1]
-					word(self, c + Vector2(0, r + 15), q[2], 17)
-		icon(self, nm, c, r * 1.22)
+		icon(self, nm, c, r * (1.22 if not k in SQ else 1.34))
 		if k == "update" and game.live.has():
-			draw_circle(c + Vector2(20, -20), 9, Color("2fbf71"))
+			draw_circle(c + Vector2(20, -19), 7, Color("2fbf71"))
 		if k == "chat" and game.net != null:
 			var u: int = game.net.fresh_n
 			var l: int = game.net.others.size()
 			if u > 0:
-				draw_circle(c + Vector2(20, -20), 11, Color("e5484d"))
-				word(self, c + Vector2(20, -20), str(u), 15)
+				draw_circle(c + Vector2(21, -19), 10, Color("e5484d"))
+				word(self, c + Vector2(21, -19), str(u), 15)
 			elif l > 0:
-				draw_circle(c + Vector2(20, -20), 11, Color("2fbf71"))
-				word(self, c + Vector2(20, -20), str(l + 1), 15)
+				draw_circle(c + Vector2(21, -19), 10, Color("2fbf71"))
+				word(self, c + Vector2(21, -19), str(l + 1), 15)
 		if k == "task":
 			var n: int = game.ui.gifts()
 			if n > 0:
-				draw_circle(c + Vector2(20, -20), 11, Color("2fbf71"))
-				word(self, c + Vector2(20, -20), str(n), 15)
-	if pick_on and s.has("h_"):
-		word(self, (s["h_"][0] + s["h_stone"][0]) / 2.0 - Vector2(0, 66 * big), "الرمي", 21, GOLD)
+				draw_circle(c + Vector2(21, -19), 10, Color("2fbf71"))
+				word(self, c + Vector2(21, -19), str(n), 15)
+	for z in pills():
+		_pill_btn(z[0], z[1])
+	if game.voice != null and not game.voice.talk.is_empty():
+		var vt: String = "يحچي: " + game.voice.names()
+		var vw: float = font.get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 56.0
+		var vr := Rect2(size.x - 26.0 - vw, 136, vw, 38)
+		_pill(vr, Color(0.05, 0.065, 0.09, 0.7))
+		icon(self, "mic", Vector2(vr.end.x - 20, 155), 24, Color("4be08a"))
+		word(self, Vector2(vr.position.x + (vw - 30) / 2.0, 155), vt, 18)
 	_card()
 	# نقطة التأشير: بس من تكون الحجارة بإيده
 	if not driving and not room and game.held_k != "" and game.mode == "walk":
@@ -564,7 +713,9 @@ func _draw() -> void:
 		draw_arc(o, 11, 0, TAU, 28, Color(0, 0, 0, 0.35), 4.0, true)
 		draw_arc(o, 11, 0, TAU, 28, Color(1, 1, 1, 0.85), 2.0, true)
 		draw_circle(o, 3.0, GOLD)
-	if not driving:
+	if riding:
+		pass
+	elif not driving:
 		var b: Vector2 = base()
 		for f in fingers.values():
 			if f[0] == "stick":
@@ -599,6 +750,8 @@ func _draw() -> void:
 				x = Vector2(steer * 62.0 * big, 0)
 			draw_circle(o + x, 36.0 * big, Color(1, 1, 1, 0.55) if absf(steer) < 0.02 else GOLD)
 		_dash()
+	if wheel != "":
+		_draw_wheel()
 	if point != "":
 		var c: Vector2 = steer_at() if point in ["left", "right"] and steer_k != "btn" else (s[point][0] if s.has(point) else Vector2(-99, -99))
 		var r: float = 110.0 * big if point in ["left", "right"] and steer_k != "btn" else (s[point][1] * (1.35 if point in ["gas", "brake"] else 1.1) if s.has(point) else 0.0)
@@ -611,40 +764,98 @@ func _draw() -> void:
 		draw_string(font, Vector2(24, size.y - 14), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
 
 
-# بطاقة اللاعب يم الخريطة: المستوى والدم والفلوس والساعة
+# مربع اختصار: الغرض وعدده
+func _slot(c: Vector2, r: float, i: int) -> void:
+	var k: String = str(game.S["sl"][i])
+	var on: bool = k == "stone" and game.held_k == "stone"
+	_box(c, r, "s%d" % i, on)
+	if k == "":
+		draw_line(c - Vector2(9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.65), 2.5, true)
+		draw_line(c - Vector2(0, 9), c + Vector2(0, 9), Color(1, 1, 1, 0.65), 2.5, true)
+		return
+	if k == "stone":
+		icon(self, "stone", c, r * 1.15)
+		return
+	var n: int = int(game.S["bag"].get(k, 0))
+	icon(self, game.Data.ITEMS[k][1], c - Vector2(0, 3), r * 1.15, {"can": Color("ff7b6b"), "tools": Color("ffc93c"), "band": Color("6fe0a0"), "pill": Color("6fe0a0"), "water": Color("7cc8f5")}.get(k, Color.WHITE) * Color(1, 1, 1, 1.0 if n > 0 else 0.35))
+	word(self, c + Vector2(r - 6, r - 11), str(n), 15, Color.WHITE, 1)
+
+
+func _pill_btn(q: Array, r: Rect2) -> void:
+	var on: float = clampf(float(hot.get("n_" + str(q[0]), 0.0)), 0.0, 1.0)
+	var s := StyleBoxFlat.new()
+	s.set_corner_radius_all(13)
+	s.bg_color = Color(0.05, 0.065, 0.09, 0.66).lerp(Color(GOLD, 0.5), on)
+	s.border_color = Color(1, 1, 1, 0.36).lerp(GOLD, on)
+	s.set_border_width_all(2)
+	s.anti_aliasing_size = 1.2
+	draw_style_box(s, r)
+	var y: float = r.get_center().y
+	icon(self, str(q[1]), Vector2(r.position.x + 28, y), 31)
+	word(self, Vector2(r.end.x - 16, y), str(q[2]), 20, Color.WHITE, 1)
+
+
+func _draw_wheel() -> void:
+	var c: Vector2 = wheel_at()
+	var l: Array = wheel_items()
+	draw_circle(c, WR, Color(0.05, 0.065, 0.09, 0.74))
+	draw_arc(c, WR, 0, TAU, 72, Color(1, 1, 1, 0.35), 2.0, true)
+	var n: int = l.size()
+	for i in n:
+		var a0: float = -PI / 2.0 + TAU * i / n
+		var a: float = a0 + PI / n
+		var on: float = maxf(clampf(float(hot.get(l[i][0], 0.0)), 0.0, 1.0) * 0.5, 0.26 if l[i][3] else 0.0)
+		if on > 0.0:
+			var p := PackedVector2Array()
+			for k in 17:
+				p.append(c + Vector2.from_angle(a0 + TAU / n * k / 16.0) * (WR - 2.0))
+			for k in 17:
+				p.append(c + Vector2.from_angle(a0 + TAU / n * (16 - k) / 16.0) * WI)
+			draw_colored_polygon(p, Color(GOLD, on))
+		if n > 1:
+			draw_line(c + Vector2.from_angle(a0) * WI, c + Vector2.from_angle(a0) * WR, Color(1, 1, 1, 0.24), 2.0, true)
+		var o: Vector2 = c + Vector2.from_angle(a) * (WI + WR) * 0.53
+		icon(self, l[i][1], o - Vector2(0, 10), 42 if n < 6 else 36, GOLD if l[i][3] else Color.WHITE)
+		word(self, o + Vector2(0, 21), l[i][2], 16 if n < 6 else 14)
+	draw_circle(c, WI, Color("3a4450"))
+	draw_arc(c, WI, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
+	icon(self, "back" if wheel == "car" else "close", c - Vector2(0, 9), 30)
+	word(self, c + Vector2(0, 19), "رجوع" if wheel == "car" else "إغلاق", 15)
+
+
+# بطاقة اللاعب جوّه الخريطة: المستوى والدم. والفلوس والساعة فوگ على اليمين
 func _card() -> void:
-	var x: float = 26 + MR * 2.0 + 18.0
-	if room:
-		x = 30.0
 	var S: Dictionary = game.S
-	var c := Vector2(x + 24, 50)
-	draw_circle(c, 23, Color(0.04, 0.05, 0.07, 0.55))
-	draw_arc(c, 23, 0, TAU, 40, Color(1, 1, 1, 0.2), 4.0, true)
-	draw_arc(c, 23, -PI / 2.0, -PI / 2.0 + TAU * clampf(float(S["xp"]) / float(game.need_xp()), 0.0, 1.0), 40, GOLD, 4.0, true)
-	word(self, c, str(int(S["lvl"])), 21)
-	icon(self, "heart", Vector2(x + 66, 38), 20, Color("ff5a5a"))
+	var y: float = 171.0 if not room else 36.0
+	var c := Vector2(32, y)
+	icon(self, "heart", Vector2(66, y), 19, Color("ff5a5a"))
 	var hp: float = float(S["hp"]) / 100.0
-	draw_rect(Rect2(x + 82, 33, 132, 10), Color(0, 0, 0, 0.45))
-	draw_rect(Rect2(x + 82, 33, 132 * hp, 10), Color("ff5a5a") if hp > 0.3 else Color("ffb020"))
-	icon(self, "cash", Vector2(x + 66, 64), 21, Color("7ee2a0"))
-	word(self, Vector2(x + 82, 64), game.Data.full(int(S["money"])), 19, Color.WHITE, -1)
-	var h: float = game.world.hour
-	icon(self, "moon" if game.world.night > 0.5 else ("rain" if game.weather == "rain" else ("cloud" if game.weather == "cloud" else "sun")), Vector2(x + 14, 98), 20, Color(1, 1, 1, 0.9))
-	word(self, Vector2(x + 30, 98), "%02d:%02d" % [int(h), int(fposmod(h, 1.0) * 60.0)], 17, Color(1, 1, 1, 0.9), -1)
+	draw_rect(Rect2(80, y - 5, 134, 10), Color(0, 0, 0, 0.50))
+	draw_rect(Rect2(80, y - 5, 134 * hp, 10), Color("ff5a5a") if hp > 0.3 else Color("ffb020"))
+	word(self, Vector2(220, y), "%d%%" % int(S["hp"]), 15, Color.WHITE, -1)
+	draw_circle(c, 20, Color(0.05, 0.065, 0.09, 0.88))
+	draw_arc(c, 20, 0, TAU, 40, Color(1, 1, 1, 0.22), 3.5, true)
+	draw_arc(c, 20, -PI / 2.0, -PI / 2.0 + TAU * clampf(float(S["xp"]) / float(game.need_xp()), 0.0, 1.0), 40, GOLD, 3.5, true)
+	word(self, c, str(int(S["lvl"])), 18)
+	var x: float = size.x - 80.0 if not room else size.x - 26.0
+	icon(self, "cash", Vector2(x - 12, 84), 23, Color("7ee2a0"))
+	word(self, Vector2(x - 30, 84), game.Data.full(int(S["money"])), 21, Color.WHITE, 1)
 	var gt: Texture2D = game.ui.Pages.tex("gem")
 	if gt != null:
-		draw_texture_rect(gt, Rect2(x + 94, 85, 26, 26), false)
-		word(self, Vector2(x + 124, 98), str(int(S["gem"])), 17, Color("ffd45e"), -1)
-	# الهدف
+		draw_texture_rect(gt, Rect2(x - 25, 98, 26, 26), false)
+		word(self, Vector2(x - 30, 111), str(int(S["gem"])), 17, Color("ffd45e"), 1)
+	var h: float = game.world.hour
+	word(self, Vector2(x - 84, 111), "%02d:%02d" % [int(h), int(fposmod(h, 1.0) * 60.0)], 16, Color(1, 1, 1, 0.92), 1)
+	icon(self, "moon" if game.world.night > 0.5 else ("rain" if game.weather == "rain" else ("cloud" if game.weather == "cloud" else "sun")), Vector2(x - 142, 111), 19, Color(1, 1, 1, 0.92))
+	# الهدف جوّه الخريطة
 	var g: Dictionary = game.nav.goal
 	if not g.is_empty() and not room:
 		var t: String = "%s  %s" % [g["n"], game.nav.far_text(game.nav.total)]
 		var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 54.0
-		# بين بطاقة اللاعب وأزرار فوگ
-		var r := Rect2((x + 216.0 + size.x - 544.0) / 2.0 - w / 2.0, 28, w, 38)
-		_pill(r, Color(0.04, 0.05, 0.07, 0.6))
-		icon(self, str(g["i"]), Vector2(r.end.x - 21, 47), 22, GOLD)
-		word(self, Vector2(r.position.x + (w - 30) / 2.0, 47), t, 17)
+		var r := Rect2(26, 204, w, 38)
+		_pill(r, Color(0.05, 0.065, 0.09, 0.6))
+		icon(self, str(g["i"]), Vector2(r.end.x - 21, 223), 22, GOLD)
+		word(self, Vector2(r.position.x + (w - 30) / 2.0, 223), t, 17)
 
 
 func _pill(r: Rect2, c: Color) -> void:
@@ -654,42 +865,48 @@ func _pill(r: Rect2, c: Color) -> void:
 	draw_rect(Rect2(r.position + Vector2(h, 0), r.size - Vector2(h * 2.0, 0)), c)
 
 
+# العداد: سطر واحد صغير. السرعة بالنص، والبانزين والتصليح على جوانبها، والإشارات
 func _dash() -> void:
 	var boat: bool = game.mode == "boat"
-	var c := Vector2(size.x / 2.0, size.y - 78)
+	var c := Vector2(size.x / 2.0, size.y - 36)
 	var top: float = 60.0 if boat else 260.0
-	var a0: float = PI * 0.80
-	var a1: float = PI * 2.20
-	draw_circle(c, 68, Color(0.04, 0.05, 0.07, 0.42))
-	draw_arc(c, 62, a0, a1, 60, Color(1, 1, 1, 0.14), 9.0, true)
-	var k: float = clampf(speed / top, 0.0, 1.0)
-	if k > 0.004:
-		draw_arc(c, 62, a0, lerpf(a0, a1, k), 60, GOLD.lerp(Color("ff4d3d"), smoothstep(0.65, 1.0, k)), 9.0, true)
-	for i in 14:
-		var d := Vector2.from_angle(lerpf(a0, a1, float(i) / 13.0))
-		draw_line(c + d * 50.0, c + d * (55.0 if i % 2 == 1 else 53.0), Color(1, 1, 1, 0.5), 2.0, true)
 	var ml: bool = int(game.S["set"].get("mph", 0)) == 1
-	word(self, c + Vector2(0, -6), str(int(speed * 0.621)) if ml else str(speed), 42)
-	word(self, c + Vector2(0, 26), "ميل/س" if ml else "كم/س", 15, Color(1, 1, 1, 0.7))
+	var t: String = str(int(speed * 0.621)) if ml else str(speed)
+	var w: float = font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
+	word(self, c + Vector2(-8, 0), t, 38)
+	word(self, c + Vector2(w / 2.0 - 2, 7), "ميل/س" if ml else "كم/س", 14, Color(1, 1, 1, 0.8), -1)
+	var k: float = clampf(speed / top, 0.0, 1.0)
+	for i in 20:
+		var on: bool = float(i) / 20.0 < k
+		draw_rect(Rect2(c + Vector2(-60 + i * 6, 22), Vector2(4, 7)), (Color("7ee2a0").lerp(Color("ff4d3d"), smoothstep(0.55, 1.0, i / 19.0))) if on else Color(1, 1, 1, 0.30))
 	var q: Dictionary = game.card()
 	if q.is_empty() or boat:
 		return
-	# التانكي على اليسار والحالة على اليمين: قوس يمتلي
 	for i in 2:
 		var v: float = clampf(float(q["f"] if i == 0 else q["e"]), 0.0, 1.0)
-		var o: Vector2 = c + Vector2(-122.0 if i == 0 else 122.0, 16)
+		var o: Vector2 = c + Vector2(-102.0 if i == 0 else 102.0, 4)
 		var col: Color = Color("7ee2a0") if v > 0.35 else (GOLD if v > 0.14 else Color("ff5a5a"))
-		draw_circle(o, 36, Color(0.04, 0.05, 0.07, 0.42))
-		draw_arc(o, 32, a0, a1, 36, Color(1, 1, 1, 0.14), 6.0, true)
+		draw_circle(o, 21, Color(0.05, 0.065, 0.09, 0.62))
+		draw_arc(o, 18, 0, TAU, 40, Color(1, 1, 1, 0.18), 3.5, true)
 		if v > 0.01:
-			draw_arc(o, 32, a0, lerpf(a0, a1, v), 36, col, 6.0, true)
-		icon(self, "fuel" if i == 0 else "fix", o + Vector2(0, -4), 26, Color.WHITE if v > 0.14 else col)
-		word(self, o + Vector2(0, 24), "%d%%" % int(v * 100.0), 14, Color(1, 1, 1, 0.85))
+			draw_arc(o, 18, -PI / 2.0, -PI / 2.0 + TAU * v, 40, col, 3.5, true)
+		icon(self, "fuel" if i == 0 else "fix", o, 20, Color.WHITE if v > 0.14 else col)
+	var z: Node3D = game.car
+	if z != null and (z.sig != 0 or z.haz):
+		for d in [-1, 1]:
+			if z.haz or z.sig == d:
+				icon(self, "left" if d < 0 else "right", c + Vector2(66.0 * d, 2), 26, Color("4be08a") if z.blink else Color(1, 1, 1, 0.25))
 
 
 # رموز الخريطة الصغيرة: مواقعها تنرسل للشيدر. الوحدة نص قطر الخريطة
 var mkn: int = 0
 var sgn: int = 0
+
+
+# الرمز البعيد يبقى على حافة الخريطة
+func _in(v: Vector2) -> Vector2:
+	var k: float = maxf(absf(v.x) / (MW - 0.12), absf(v.y) / 0.88)
+	return v / k if k > 1.0 else v
 
 
 func _marks(p: Vector3, f: Vector2) -> void:
@@ -708,7 +925,7 @@ func _marks(p: Vector3, f: Vector2) -> void:
 			var b: Vector2 = at.call(pa[i].x, pa[i].z)
 			if a.distance_to(b) < 0.05 and i < pa.size() - 1:
 				continue
-			if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() < 1.0 and sg.size() < 40:
+			if Geometry2D.get_closest_point_to_segment(Vector2.ZERO, a, b).length() < 1.9 and sg.size() < 40:
 				sg.append(Vector4(a.x, a.y, b.x, b.y))
 			a = b
 	var mk := PackedVector4Array()
@@ -719,17 +936,17 @@ func _marks(p: Vector3, f: Vector2) -> void:
 			mc.append(Vector4(c.r, c.g, c.b, dark))
 	for s in game.world.J["spot"]:
 		var v: Vector2 = at.call(float(s["p"][0]), float(s["p"][1]))
-		if v.length() < 0.88 and mk.size() < 18:
+		if absf(v.x) < MW - 0.12 and absf(v.y) < 0.88 and mk.size() < 18:
 			var d: Array = game.Data.SHOPS[s["k"]]
 			put.call(v, 0.115, str(d[1]), Color(str(d[2])), 0.0)
 	for c in game.fleet:
 		if c != game.car or game.mode == "walk":
-			put.call((at.call(c.global_position.x, c.global_position.z) as Vector2).limit_length(0.88), 0.10, "car", Color("2fbf71"), 0.0)
+			put.call(_in(at.call(c.global_position.x, c.global_position.z)), 0.10, "car", Color("2fbf71"), 0.0)
 	for w in game.net.spots() if game.net != null else []:
-		put.call((at.call(w.x, w.z) as Vector2).limit_length(0.88), 0.085, "user", Color("e056fd"), 0.0)
+		put.call(_in(at.call(w.x, w.z)), 0.085, "user", Color("e056fd"), 0.0)
 	if not game.nav.goal.is_empty():
 		var g: Vector3 = game.nav.goal["p"]
-		put.call((at.call(g.x, g.z) as Vector2).limit_length(0.88), 0.115, "flag", GOLD, 1.0)
+		put.call(_in(at.call(g.x, g.z)), 0.115, "flag", GOLD, 1.0)
 	mkn = mk.size()
 	sgn = sg.size()
 	mk.resize(24)

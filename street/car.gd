@@ -205,6 +205,14 @@ func _probe(sp: PhysicsDirectSpaceState3D, q: Dictionary, up: Vector3, f: Vector
 
 # الواگفة ما تاكل من شغل الجهاز: تتجمد لحد ما تقرب منها سيارة أو تركبها
 var calm_t: float = 0.0
+# إشارة (-1 يسار، 1 يمين)، رباعي، محرك طافي، ومضة القفل، والمقعد الي گاعد بي السايق (-1 مكانه)
+var sig: int = 0
+var haz: bool = false
+var dead: bool = false
+var wave: float = 0.0
+var blink_t: float = 0.0
+var blink: bool = false
+var at_seat: int = -1
 var pd: float = 0.0
 
 
@@ -252,7 +260,7 @@ func _physics_process(dt: float) -> void:
 	var sag: float = 9.8 / 82.0
 	var travel: float = 0.18
 	var tot: float = 0.0
-	var g: float = gas * tired if on else 0.0
+	var g: float = gas * tired if on and not dead else 0.0
 	var br: float = brake if on else (0.35 if absf(v) < 1.0 else 0.15)
 	# بريك وأنت راجع أو غاز وأنت بالعكس
 	var want: float = 0.0
@@ -267,7 +275,7 @@ func _physics_process(dt: float) -> void:
 			if not two:
 				# الستيرن للأخير وية الغاز: السرعة تثبت تقريباً وما تكبر اللفة
 				want *= 1.0 - 0.72 * steer_in * steer_in * smoothstep(7.0, 14.0, v)
-	elif br > 0.02 and on and v < 0.8 and brake > 0.02:
+	elif br > 0.02 and on and not dead and v < 0.8 and brake > 0.02:
 		want = -minf(4600.0, power * 0.3 / maxf(absf(v), 3.0)) * brake * (1.0 - smoothstep(9.0, 12.0, -v))
 		br = 0.0
 	var idle: bool = g < 0.02 and br < 0.02 and want == 0.0
@@ -454,7 +462,10 @@ func _process(dt: float) -> void:
 		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 5.0)
 	var man: Node3D = model.get_meta("driver")
 	man.visible = on
-	if on and two:
+	_signs(dt)
+	if at_seat >= 0:
+		pass
+	elif on and two:
 		man.turn = steer * 0.8
 	elif on:
 		man.turn = steer * 1.6
@@ -478,6 +489,15 @@ func _process(dt: float) -> void:
 		gy = su / cnt if cnt > 0.0 else 0.0
 		sh.visible = cnt > (2.0 if not two else 1.0)
 		sh.global_transform = Transform3D(Basis(Vector3.UP, atan2(f.x, f.z)).scaled(Vector3(0.88, 1, 0.94)), Vector3(at.x, gy + 0.018, at.z))
+
+
+func _signs(dt: float) -> void:
+	wave = maxf(0.0, wave - dt)
+	var l: bool = sig < 0 or haz or wave > 0.0
+	var r: bool = sig > 0 or haz or wave > 0.0
+	blink_t = blink_t + dt if l or r else 0.0
+	blink = (l or r) and fposmod(blink_t, 0.46 if wave > 0.0 else 0.72) < (0.25 if wave > 0.0 else 0.38)
+	Cars.turns(model, 1.0 if l and blink else 0.0, 1.0 if r and blink else 0.0)
 
 
 func kmh() -> int:

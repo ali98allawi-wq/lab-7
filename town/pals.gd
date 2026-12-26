@@ -69,7 +69,7 @@ func hear(i: String, st: String) -> void:
 	elif st == "ask" and not has("friends", o["pid"]) and game.net.clock - float(o.get("fa", -99.0)) > 15.0:
 		o["fa"] = game.net.clock
 		game.net.inv = {"i": i, "a": "friend", "till": game.net.clock + 12.0}
-		ui.toast("%s يريد يصير صديقك. اضغط «وافق»" % o["n"])
+		ui.toast("%s يريد يصير صديقك. اضغط «قبول»" % o["n"])
 
 
 func yes(i: String) -> void:
@@ -100,7 +100,7 @@ func card(i: String) -> void:
 	if o.is_empty():
 		return
 	var v: VBoxContainer = ui.open("pal", o["n"] if o["n"] != "" else "لاعب", "user", 560.0)
-	ui.lab(v, "المستوى %d" % int(o["l"]), 21, SUB)
+	ui.lab(v, "المستوى %d" % int(o["l_"]), 21, SUB)
 	var s: VBoxContainer = ui.scroll(v, 12)
 	if has("friends", o["pid"]):
 		ui.btn(s, "شيله من الأصدقاء", func() -> void:
@@ -123,6 +123,28 @@ func card(i: String) -> void:
 			block(i), func() -> void: card(i)), Color(RED, 0.28), Color("ff9a9d"), "close").name = "block"
 
 
+# القريبين مني لحد 5 أمتار: ضغطة على الاسم تدز الدعوة
+func around() -> void:
+	var v: VBoxContainer = ui.open("around", "إضافة صديق", "user", 560.0)
+	ui.lab(v, "اللاعبين القريبين منك", 19, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	var s: VBoxContainer = ui.scroll(v, 10)
+	var l: Array = game.net.around(5.0)
+	if l.is_empty():
+		var e: Label = ui.lab(s, "ماكو أحد قريب. قرّب من لاعب لحد 5 أمتار", 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		e.custom_minimum_size.y = 140
+		e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	for q in l:
+		var i: String = q[1]
+		var o: Dictionary = game.net.others[i]
+		var f: bool = has("friends", o["pid"])
+		ui.item(s, "user", str(o["n"]) if o["n"] != "" else "لاعب", "المستوى %d   %d متر" % [int(o["l_"]), maxi(1, roundi(float(q[0])))], "صديقك" if f else "إضافة", func() -> void:
+			if f:
+				card(i)
+				return
+			add(i)
+			ui.close(), GREEN if f else GOLD).name = "add_" + i
+
+
 # صفحة الأصدقاء
 func open(t: String = "") -> void:
 	if t != "":
@@ -143,7 +165,7 @@ func open(t: String = "") -> void:
 		for q in game.S[tab]:
 			l.append([q[0], q[1], live(q[0])])
 	if l.is_empty():
-		var e: Label = ui.lab(s, {"friends": "ما عندك أصدقاء بعد. وگف يم لاعب واضغط اسمه، وبعدها «أضفه صديق»", "now": "ماكو لاعبين بالمدينة هسه" if game.mode != "menu" else "ادخل المدينة حتى تشوف منو بيها", "blocks": "ما حظرت أحد"}[tab], 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		var e: Label = ui.lab(s, {"friends": "ما عندك أصدقاء بعد. وگف يم لاعب، ومن دائرة النقاط اضغط «إضافة صديق»", "now": "ماكو لاعبين بالمدينة هسه" if game.mode != "menu" else "ادخل المدينة حتى تشوف منو بيها", "blocks": "ما حظرت أحد"}[tab], 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		e.custom_minimum_size.y = 140
 	for q in l:

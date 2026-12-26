@@ -31,6 +31,7 @@ var sent: int = 0
 var got: int = 0
 var last_l: String = ""
 var last_p: Array = []
+var last_x: String = ""
 var still: float = 0.0
 var clock: float = 0.0
 var eye_t: float = -9.0
@@ -210,7 +211,7 @@ func _rx(t: String) -> void:
 
 func _state() -> Array:
 	var h: Vector3 = game.here()
-	var m: int = {"walk": 0, "enter": 0, "faint": 0, "drive": 1, "leave": 1, "boat": 2, "room": 3}.get(game.mode, 0)
+	var m: int = {"walk": 0, "enter": 0, "faint": 0, "drive": 1, "leave": 1, "boat": 2, "room": 3, "pass": 5}.get(game.mode, 0)
 	if game.swim_on:
 		m = 4
 	var v: float = game.me.vel
@@ -221,11 +222,13 @@ func _state() -> Array:
 		v = game.car.v
 		q = game.car.global_basis.get_rotation_quaternion()
 		s = game.car.steer
-	return [m, snappedf(h.x, 0.01), snappedf(h.y, 0.01), snappedf(h.z, 0.01), snappedf(y, 0.01), snappedf(v, 0.1), snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001), snappedf(s, 0.01), game.me.act_on]
+	return [m, snappedf(h.x, 0.01), snappedf(h.y, 0.01), snappedf(h.z, 0.01), snappedf(y, 0.01), snappedf(v, 0.1), snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001), snappedf(s, 0.01), "shake_w" if game.me.wait_hand else game.me.act_on]
 
 
 func _send(dt: float) -> void:
-	var L: String = game.look_key() + str(game.card().get("c", "")) + str(game.card().get("k", "")) + str(game.card().get("m", "")) + me_name()
+	var oc: Node3D = game.ride.own()
+	var cd: Dictionary = oc.get_meta("card") if oc != null else {}
+	var L: String = game.look_key() + str(cd.get("c", "")) + str(cd.get("k", "")) + str(cd.get("m", "")) + me_name() + str(game.S["lvl"])
 	full_t -= dt
 	if full_t <= 0.0 or L != last_l:
 		last_l = L
@@ -236,7 +239,8 @@ func _send(dt: float) -> void:
 		return
 	# لوحده: نبضة خفيفة بس. ويه لاعبين: ست مرات بالثانية وهو يتحرك
 	var s: Array = _state()
-	var same: bool = s == last_p
+	var same: bool = s == last_p and str(_extra(int(s[0]))) == last_x
+	last_x = str(_extra(int(s[0])))
 	still = still + maxf(dt, 0.16) if same else 0.0
 	last_p = s
 	send_t = 3.0 if others.is_empty() else (0.16 if still < 0.6 else 2.0)
@@ -245,11 +249,37 @@ func _send(dt: float) -> void:
 	var en: float = game.hood_e if int(s[0]) == 1 and game.mode == "drive" else 1.0
 	if en < 0.5:
 		pk["e"] = 0.0 if en <= 0.004 else maxf(0.01, snappedf(en, 0.01))
+	pk.merge(_extra(int(s[0])))
 	cast("p", pk)
 
 
+# غير المكان: أضوية السيارة وقفلها، مكانها إذا واگفة، مقعدي، والبلم
+func _extra(m: int) -> Dictionary:
+	var o: Dictionary = {}
+	var c: Node3D = game.ride.own()
+	if c != null:
+		var l: int = (1 if c.sig < 0 else 0) | (2 if c.sig > 0 else 0) | (4 if c.haz else 0) | (16 if m == 1 and (c.brake > 0.05 and c.v > -0.5 or c.hand) else 0) | (32 if c.dead else 0) | (64 if c.wave > 0.0 else 0) | (128 if game.ride.shut(c) else 0)
+		if game.lamp_on and game.world.night > 0.25 and m == 1:
+			l |= 8
+		if l > 0:
+			o["l"] = l
+		if m == 1 and c.at_seat >= 0:
+			o["st"] = c.at_seat
+		if m != 1:
+			var p: Vector3 = c.global_position
+			if p.distance_to(game.here()) < 230.0:
+				var q: Quaternion = c.global_basis.get_rotation_quaternion()
+				o["k"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001)]
+	if m == 5:
+		o["r"] = [game.ride.pas_i, game.ride.pas_s]
+	if m == 2 and game.boat != null:
+		o["b"] = [game.boats.find(game.boat), snappedf(game.boat_h, 0.01), snappedf(game.boat_v, 0.1)]
+	return o
+
+
 func _who() -> void:
-	var c: Dictionary = game.card()
+	var oc: Node3D = game.ride.own()
+	var c: Dictionary = oc.get_meta("card") if oc != null else {}
 	var w: Dictionary = game.S["wear"]
 	if str(game.S["pid"]) == "":
 		game.S["pid"] = Crypto.new().generate_random_bytes(6).hex_encode()
@@ -325,7 +355,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 	if not others.has(i):
 		if others.size() >= MAX:
 			return
-		others[i] = {"n": "", "l": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0, "pid": "", "u": false, "no": false, "ask": clock - 2.0}
+		others[i] = {"n": "", "l_": 1, "w": {}, "c": {}, "q": [], "off": INF, "seen": clock, "man": null, "car": null, "m": -1, "tag": null, "say": 0.0, "key": "", "spin": 0.0, "at": Vector3.ZERO, "msg": -9.0, "eye": 0, "pid": "", "u": false, "no": false, "ask": clock - 2.0, "pk": [], "bo": [], "l": 0, "st": -1, "kc": "", "boat": null}
 		# لاعب جديد: نعرّفه بنفسنا
 		full_t = minf(full_t, randf_range(0.1, 0.6))
 	var o: Dictionary = others[i]
@@ -333,7 +363,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 	match ev:
 		"w":
 			o["n"] = clean(str(d.get("n", "")), 18)
-			o["l"] = int(num(d.get("l", 1), 1.0, 999.0))
+			o["l_"] = int(num(d.get("l", 1), 1.0, 999.0))
 			o["w"] = fix_wear(d.get("w"))
 			o["c"] = fix_car(d.get("c"))
 			o["u"] = int(num(d.get("u", 0), 0.0, 1.0)) == 1
@@ -351,6 +381,22 @@ func _hear(ev: String, d: Dictionary) -> void:
 			if not (s is Array) or s.size() != 12:
 				return
 			o["e"] = num(d.get("e", 1.0), 0.0, 1.0)
+			var l0: int = int(o.get("l", 0))
+			o["l"] = int(num(d.get("l", 0), 0.0, 1023.0))
+			if int(o["l"]) & 64 and not l0 & 64 and o["car"] != null and o["car"].global_position.distance_to(game.here()) < 30.0:
+				game.snd.beep(int(o["l"]) & 128 != 0, 0.5)
+			o["st"] = int(num(d.get("st", -1), -1.0, 6.0)) if d.has("st") else -1
+			var kz: Variant = d.get("k")
+			o["pk"] = []
+			if kz is Array and kz.size() == 7:
+				var kq := Quaternion(num(kz[3], -1, 1), num(kz[4], -1, 1), num(kz[5], -1, 1), num(kz[6], -1, 1))
+				o["pk"] = [Vector3(num(kz[0], -1500, 1500), num(kz[1], -60, 400), num(kz[2], -1500, 1500)), kq.normalized() if kq.length() > 0.5 else Quaternion.IDENTITY]
+			var rz: Variant = d.get("r")
+			if rz is Array and rz.size() == 2:
+				o["ro"] = str(rz[0]).substr(0, 10)
+				o["rs"] = int(num(rz[1], -1.0, 6.0))
+			var bz: Variant = d.get("b")
+			o["bo"] = [int(num(bz[0], -1.0, 50.0)), num(bz[1], -100.0, 100.0), num(bz[2], -10.0, 20.0)] if bz is Array and bz.size() == 3 else []
 			var t: float = num(d.get("t"), 0.0, 1e7)
 			var off: float = clock - t
 			# فرق الساعتين: نمشي ويه أسرع وصول
@@ -360,7 +406,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 			else:
 				o["off"] = minf(float(o["off"]) + 0.004, off)
 			var q := Quaternion(num(s[6], -1, 1), num(s[7], -1, 1), num(s[8], -1, 1), num(s[9], -1, 1))
-			o["q"].append({"t": t, "m": int(num(s[0], 0, 4)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11])})
+			o["q"].append({"t": t, "m": int(num(s[0], 0, 5)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11])})
 			if o["q"].size() > 14:
 				o["q"].pop_front()
 		"v":
@@ -395,6 +441,8 @@ func _hear(ev: String, d: Dictionary) -> void:
 				if far < (3.2 if num(d.get("k"), 0, 9) < 4.0 else 45.0):
 					o["hit"] = clock
 					game.got_hit(num(d.get("k"), 0.0, 6.0), fr.normalized())
+		"a":
+			game.voice.hear(i, d)
 		"q":
 			# أحد ما يعرف شكلنا بعد
 			full_t = minf(full_t, 0.3)
@@ -440,34 +488,39 @@ func _look(o: Dictionary) -> Dictionary:
 
 
 func _body(o: Dictionary, m: int) -> void:
-	var key: String = "%d%s%s" % [1 if m == 1 else 0, str(o["w"]), str(o["c"]) if m == 1 else ""]
-	if key == o["key"]:
-		return
-	o["key"] = key
-	o["ex"] = []
-	for k in ["man", "car"]:
-		if o[k] != null:
-			o[k].queue_free()
-			o[k] = null
-	if m == 1 and not o["c"].is_empty():
-		var n := AnimatableBody3D.new()
-		n.sync_to_physics = false
-		n.collision_layer = 2
-		n.collision_mask = 0
-		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		var d: Dictionary = Cars.DATA[o["c"]["k"]]
-		var cs := CollisionShape3D.new()
-		var b := BoxShape3D.new()
-		b.size = Vector3(float(d["w"]) * 1.9, float(d["top"]) * 0.82, float(d["l"]) * 1.95)
-		cs.shape = b
-		cs.position.y = float(d["top"]) * 0.55
-		n.add_child(cs)
-		var mo: Node3D = game.cars.make_player(o["c"], _look(o), 1)
-		n.add_child(mo)
-		n.set_meta("mo", mo)
-		add_child(n)
-		o["car"] = n
-	else:
+	# السيارة: يسوقها، أو واگفة يمه
+	var kc: String = str(o["w"]) + str(o["c"]) if (m == 1 or not o["pk"].is_empty()) and not o["c"].is_empty() else ""
+	if kc != o["kc"] and (kc != "" or m != 1):
+		o["kc"] = kc
+		o["ex"] = []
+		o["sd"] = -1
+		if o["car"] != null:
+			o["car"].queue_free()
+			o["car"] = null
+		if kc != "":
+			var n := AnimatableBody3D.new()
+			n.sync_to_physics = false
+			n.collision_layer = 2
+			n.collision_mask = 0
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+			var d: Dictionary = Cars.DATA[o["c"]["k"]]
+			var cs := CollisionShape3D.new()
+			var b := BoxShape3D.new()
+			b.size = Vector3(float(d["w"]) * 1.9, float(d["top"]) * 0.82, float(d["l"]) * 1.95)
+			cs.shape = b
+			cs.position.y = float(d["top"]) * 0.55
+			n.add_child(cs)
+			var mo: Node3D = game.cars.make_player(o["c"], _look(o), 1)
+			mo.set_meta("kind", o["c"]["k"])
+			n.add_child(mo)
+			n.set_meta("mo", mo)
+			add_child(n)
+			o["car"] = n
+	var key: String = str(o["w"])
+	if m != 1 and key != o["key"]:
+		o["key"] = key
+		if o["man"] != null:
+			o["man"].queue_free()
 		var a := Man.new()
 		a.lite = true
 		a.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -479,20 +532,81 @@ func _body(o: Dictionary, m: int) -> void:
 		o["la"] = ""
 		o["man"] = a
 	if o["tag"] == null:
+		o["tag"] = Tag.new()
+		o["tag"].setup(game.pad.font)
+		add_child(o["tag"])
+
+
+# الاسم فوگ الراس: صغير، ويمه دائرة المستوى. الصديق أخضر
+class Tag extends Node3D:
+	var nm: Label3D
+	var lv: Label3D
+	var ri: Sprite3D
+	var bub: Label3D
+	var fn: Font
+	static var tx: Texture2D
+	const PX := 0.0030
+
+	func setup(f: Font) -> void:
+		fn = f
+		nm = _lab(30, 9)
+		lv = _lab(22, 0)
+		bub = _lab(30, 10)
+		bub.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+		bub.width = 620.0
+		bub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bub.offset = Vector2(0, 30)
+		if tx == null:
+			var im := Image.create(96, 96, true, Image.FORMAT_RGBA8)
+			for y in 96:
+				for x in 96:
+					var d: float = Vector2(x - 47.5, y - 47.5).length()
+					var a: float = clampf(46.0 - d, 0.0, 1.0)
+					var k: float = clampf(d - 38.0, 0.0, 1.0)
+					im.set_pixel(x, y, Color(1, 1, 1, a) if k >= 1.0 else Color(0.09, 0.11, 0.14, 0.92 * a).lerp(Color(1, 1, 1, a), k))
+			im.generate_mipmaps()
+			tx = ImageTexture.create_from_image(im)
+		ri = Sprite3D.new()
+		ri.texture = tx
+		ri.pixel_size = PX * 0.42
+		ri.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		ri.visibility_range_end = 34.0
+		ri.shaded = false
+		ri.render_priority = 1
+		add_child(ri)
+		lv.render_priority = 3
+		lv.outline_render_priority = 2
+
+	func _lab(z: int, o: int) -> Label3D:
 		var t := Label3D.new()
-		t.font = game.pad.font
-		t.font_size = 44
-		t.outline_size = 12
-		t.pixel_size = 0.0036
+		t.font = fn
+		t.font_size = z
+		t.outline_size = o
+		t.pixel_size = PX
 		t.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		t.outline_modulate = Color(0, 0, 0, 0.7)
-		t.visibility_range_end = 38.0
-		t.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-		t.width = 700.0
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.visibility_range_end = 34.0
 		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(t)
-		o["tag"] = t
+		return t
+
+	func put(n: String, l: int, friend: bool, says: String) -> void:
+		var c: Color = Color("4be08a") if friend else Color.WHITE
+		if nm.text != n or lv.text != str(l):
+			nm.text = n
+			lv.text = str(l)
+			# الدائرة على يمين الاسم، والاثنين متوسطين
+			var w: float = fn.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+			var x: float = (w + 8.0) / 2.0
+			nm.offset = Vector2(-22.0, 0)
+			lv.offset = Vector2(x, 0)
+			ri.offset = Vector2(x, 0) / 0.42
+		if nm.modulate != c:
+			nm.modulate = c
+			ri.modulate = c if friend else Color("ffc93c")
+		if bub.text != says:
+			bub.text = says
+		bub.visible = says != ""
 
 
 func _move(dt: float) -> void:
@@ -530,22 +644,34 @@ func _move(dt: float) -> void:
 			for z in ["man", "car", "tag"]:
 				if o[z] != null:
 					o[z].visible = false
+			o["m"] = m
 			continue
 		if o["w"].is_empty():
 			continue
 		_body(o, m)
+		o["m"] = m
+		_boat(o, m, p)
 		var v: float = lerpf(a["v"], b["v"], minf(k, 1.0))
 		var top: float = 1.95
 		if o["car"] != null:
+			var pc: Node3D = o["car"]
+			pc.visible = true
+			_signs(o, pc.get_meta("mo"), dt)
+			pc.get_meta("mo").get_meta("driver").visible = m == 1
+			if m != 1:
+				o["v"] = 0.0
+				if not o["pk"].is_empty():
+					pc.global_transform = Transform3D(Basis(o["pk"][1]), o["pk"][0])
+		if o["man"] != null:
+			o["man"].visible = m != 1
+		if m == 1 and o["car"] != null:
 			var c: Node3D = o["car"]
-			c.visible = true
 			o["v"] = v
 			c.global_transform = Transform3D(Basis((a["q"] as Quaternion).slerp(b["q"], minf(k, 1.0))), p)
 			o["spin"] = fposmod(float(o["spin"]) + v * dt / 0.36, TAU)
 			var tilt: float = Cars.roll(c.get_meta("mo"), o["spin"], clampf(lerpf(a["s"], b["s"], minf(k, 1.0)) * 1.6, -1.0, 1.0), v, true)
 			if c.get_meta("mo").has_meta("two"):
 				c.get_meta("mo").rotation.z = tilt
-			Cars.lights(c.get_meta("mo"), 2.2 if game.world.night > 0.25 else 0.0, 0.0)
 			top = float(Cars.DATA[o["c"]["k"]]["top"]) + 0.35
 			var en: float = float(o.get("e", 1.0))
 			if en < 0.5 and p.distance_to(game.here()) < 90.0:
@@ -558,7 +684,34 @@ func _move(dt: float) -> void:
 			h.yaw = lerp_angle(float(a["y"]), float(b["y"]), minf(k, 1.0))
 			h.rotation.y = h.yaw
 			var act: String = str(b["a"])
-			if m == 4:
+			var sn: Node3D = game.ride.seat_node(str(o.get("ro", "")), int(o.get("rs", -1))) if m == 5 else null
+			if sn != null:
+				if h.act_on != "" or h.lock != "":
+					h.act_stop()
+				h.vel = 0.0
+				h.seat_in(sn)
+				o["sat"] = true
+				p = h.global_position
+				o["at"] = p
+				top = 1.15
+			elif o.get("sat", false):
+				o["sat"] = false
+				h.off_board()
+				h.foot_sh.visible = true
+				h.state("stop")
+			elif m == 5:
+				h.visible = false
+			elif m == 2:
+				# گاعد بالبلم وماسك الدفة
+				if h.act_on != "sit_m":
+					h.act("sit_m")
+				if o["boat"] != null:
+					h.global_transform = o["boat"].global_transform * Transform3D(Basis(), game.SEAT)
+					h.reach_at = o["boat"].global_transform * game.TILLER
+					h.reach_w = 1.0
+				o["la"] = ""
+				top = 1.5
+			elif m == 4:
 				var w: String = "swim_m" if was.distance_to(p) > dt * 0.3 else "tread_m"
 				h.act_on = ""
 				o["la"] = ""
@@ -569,9 +722,17 @@ func _move(dt: float) -> void:
 				h.state("walk")
 			elif str(h.act_on).begins_with("hurt") and v < 1.0 and h.ouch_t >= 0.0:
 				h.vel = 0.0
+			elif act == "shake_w":
+				h.vel = 0.0
+				if not h.wait_hand:
+					h.offer()
+				h.wait_t = 0.0
+				o["la"] = "shake1"
+				h.act_step(false)
 			elif act != "" and (act in Data.ACT_NET or Data.ACTS.any(func(z: Array) -> bool: return z[0] == act)):
 				h.vel = 0.0
 				# الحركة الي تخلص مرة وحدة ما تنعاد لحد ما يرسل غيرها
+				h.wait_hand = false
 				if h.act_on != act and (str(o.get("la", "")) != act or bool(h.moves.get(act, {}).get("loop", true))):
 					h.lunge = Vector3.ZERO
 					h.hit_was = 0.0
@@ -587,15 +748,60 @@ func _move(dt: float) -> void:
 				h.vel = clampf(v, 0.0, 9.0)
 				h.gait = 2 if v > 4.6 else (1 if v > 2.3 else 0)
 				h.state("walk" if v > 0.12 else "stop")
-		var g: Label3D = o["tag"]
+		var g: Tag = o["tag"]
 		g.visible = bool(game.S["set"].get("tags", true)) or o["say"] > 0.0
 		g.global_position = p + Vector3(0, top, 0)
 		o["say"] = maxf(0.0, float(o["say"]) - dt)
-		var x: String = o["n"] if o["n"] != "" else "لاعب"
-		if o["say"] > 0.0:
-			x = str(o["bub"]) + "\n" + x
-		if g.text != x:
-			g.text = x
+		g.put(o["n"] if o["n"] != "" else "لاعب", int(o["l_"]) if o.has("l_") else 1, game.ui.pals.has("friends", o["pid"]), str(o["bub"]) if o["say"] > 0.0 else "")
+	_mine()
+
+
+# اسمي فوگ راسي هم
+var mine: Tag = null
+
+
+func _mine() -> void:
+	if mine == null:
+		mine = Tag.new()
+		mine.setup(game.pad.font)
+		add_child(mine)
+	mine.visible = bool(game.S["set"].get("tags", true)) and game.mode in ["walk", "enter", "pass"] and game.me.visible and not game.tale.busy() and game.held_k == ""
+	if mine.visible:
+		mine.global_position = game.me.global_position + Vector3(0, 1.95 if game.mode != "pass" else 1.15, 0)
+		mine.put(me_name(), int(game.S["lvl"]), false, "")
+
+
+# أضوية سيارة اللاعب: إشارات، رباعي، بريك، ومصابيح
+func _signs(o: Dictionary, mo: Node3D, dt: float) -> void:
+	var l: int = int(o["l"])
+	o["bt"] = float(o.get("bt", 0.0)) + dt if l & 71 else 0.0
+	var fast: bool = l & 64 != 0
+	var lit: bool = l & 71 != 0 and fposmod(float(o["bt"]), 0.46 if fast else 0.72) < (0.25 if fast else 0.38)
+	Cars.turns(mo, 1.0 if lit and l & 69 else 0.0, 1.0 if lit and l & 70 else 0.0)
+	Cars.lights(mo, 2.2 if l & 8 else 0.0, 1.0 if l & 16 else 0.0)
+	if int(o.get("sd", -1)) != int(o["st"]):
+		o["sd"] = int(o["st"])
+		Cars.sit_driver(mo, o["sd"])
+
+
+# البلم الي راكبه اللاعب هو نفسه بلم المدينة عندي: يتحرك وياه ويبقى وين ما عافه
+func _boat(o: Dictionary, m: int, p: Vector3) -> void:
+	var b: Array = o["bo"]
+	if m != 2 or b.is_empty() or int(b[0]) < 0 or int(b[0]) >= game.boats.size() or game.boats[b[0]] == game.boat:
+		o["boat"] = null
+		return
+	var n: Node3D = game.boats[b[0]]
+	if o["boat"] != n:
+		o["boat"] = n
+		o["bh"] = float(b[1])
+	o["bh"] = lerp_angle(float(o["bh"]), float(b[1]), 0.18)
+	n.global_transform = Transform3D(Basis(Vector3.UP, float(o["bh"])) * Basis(Vector3.RIGHT, -clampf(float(b[2]) * 0.016, -0.05, 0.13)), Vector3(p.x, game.World.SEA + sin(clock * 1.4) * 0.05, p.z))
+	game._hulls()
+
+
+# بلم بي لاعب ثاني
+func sails(b: Node3D) -> bool:
+	return others.values().any(func(o: Dictionary) -> bool: return o["boat"] == b)
 
 
 # دعمة ويه سيارة لاعب ثاني: كل جهاز يحسب سيارته هو، بنفس الوزنين، فالاثنين يتأثرون
@@ -648,7 +854,7 @@ func spots() -> Array:
 # لاعب گاعد على هالكرسي؟
 func sits_at(p: Vector3) -> bool:
 	for o in others.values():
-		if o["man"] != null and is_instance_valid(o["man"]) and o["man"].global_position.distance_to(p) < 0.62:
+		if o["man"] != null and is_instance_valid(o["man"]) and o["man"].visible and o["man"].global_position.distance_to(p) < 0.62:
 			return true
 	return false
 
@@ -658,7 +864,7 @@ func near_front(p: Vector3, f: Vector3, r: float) -> String:
 	var b: String = ""
 	for i in others:
 		var o: Dictionary = others[i]
-		if o["man"] == null or not is_instance_valid(o["man"]) or o["no"]:
+		if o["man"] == null or not is_instance_valid(o["man"]) or not o["man"].visible or o["no"]:
 			continue
 		var d: Vector3 = (o["man"].global_position - p) * Vector3(1, 0, 1)
 		if d.length() < r and d.normalized().dot(f) > 0.45:
@@ -704,33 +910,60 @@ func near_any(p: Vector3, r: float) -> String:
 	return b
 
 
-# دعوة سلام أو رقص: طلب، وبعدها جواب
-func invite(i: String, a: String) -> void:
-	var o: Dictionary = others[i]
-	# هو يرقص هسه: ندخل وياه مباشرة
-	if a != "shake" and str(o["man"].act_on).begins_with("dn_"):
-		_face(o["man"].global_position)
-		game.me.act(o["man"].act_on)
-		game.me.ap.seek(o["man"].ap.current_animation_position, true)
+# الي يرقص على بعد 3 أمتار، أو الي ماد إيده على بعد مترين ونص
+func near_act(p: Vector3) -> String:
+	var b: String = ""
+	var bd: float = 9.0
+	for i in others:
+		var o: Dictionary = others[i]
+		if o["man"] == null or not is_instance_valid(o["man"]) or not o["man"].visible or o["no"]:
+			continue
+		var h: Man = o["man"]
+		var d: float = h.global_position.distance_to(p)
+		var r: float = 2.5 if h.wait_hand else (3.0 if str(h.act_on).begins_with("dn_") else 0.0)
+		if d < r and d < bd:
+			bd = d
+			b = i
+	return b
+
+
+# اللاعبين الي يمي، الأقرب أول
+func around(r: float) -> Array:
+	var l: Array = []
+	for i in others:
+		var o: Dictionary = others[i]
+		if o["no"] or o["w"].is_empty() or o["q"].is_empty() or int(o["m"]) == 3:
+			continue
+		var d: float = o["at"].distance_to(game.here())
+		if d <= r:
+			l.append([d, i])
+	l.sort()
+	return l
+
+
+# أرقص وياه نفس رقصته بنفس اللحظة
+func join_dance(i: String) -> void:
+	if not others.has(i) or others[i]["man"] == null:
 		return
-	o["inv"] = clock
-	to(i, "d", {"a": a, "st": "ask"})
-	game.ui.toast("دزيت لـ %s: %s" % [o["n"], "سلام" if a == "shake" else "ارقصوا سوا"])
+	var h: Man = others[i]["man"]
+	if not str(h.act_on).begins_with("dn_") or game.me.mode != "walk":
+		return
+	_face(h.global_position)
+	game.me.act(h.act_on)
+	game.me.ap.seek(h.ap.current_animation_position, true)
+
+
+# هو ماد إيده: أقرب منه وأسلم عليه
+func greet(i: String) -> void:
+	if not others.has(i) or others[i]["man"] == null or not others[i]["man"].wait_hand:
+		return
+	to(i, "d", {"a": "shake", "st": "go"})
+	_together(i, "shake", true)
 
 
 func _asked(i: String, a: String, st: String) -> void:
-	var o: Dictionary = others[i]
-	if not (a == "shake" or Data.ACTS.any(func(z: Array) -> bool: return z[0] == a)):
-		return
-	if st == "ask":
-		if clock - float(o.get("ia", -9.0)) < 3.0:
-			return
-		o["ia"] = clock
-		inv = {"i": i, "a": a, "till": clock + 10.0}
-		game.ui.toast("%s يريد %s. اضغط «وافق»" % [o["n"], "يسلم عليك" if a == "shake" else "ترقصون سوا"])
-	elif st == "yes" and clock - float(o.get("inv", -99.0)) < 14.0:
-		o["inv"] = -99.0
-		_together(i, a, true)
+	if a == "shake" and st == "go" and game.me.wait_hand:
+		_together(i, a, false)
 
 
 # وافق على الدعوة
@@ -739,13 +972,8 @@ func yes() -> void:
 		inv = {}
 		return
 	var i: String = inv["i"]
-	var a: String = inv["a"]
 	inv = {}
-	if a == "friend":
-		game.ui.pals.yes(i)
-		return
-	to(i, "d", {"a": a, "st": "yes"})
-	_together(i, a, false)
+	game.ui.pals.yes(i)
 
 
 func _face(p: Vector3) -> void:
@@ -766,4 +994,8 @@ func _together(i: String, a: String, go: bool) -> void:
 		var p: Vector3 = m.global_position + d * (1.12 if a == "shake" else 1.55)
 		game.me.global_position = Vector3(p.x, game.me.global_position.y, p.z)
 	_face(m.global_position)
-	game.me.act(("shake1" if go else "shake2") if a == "shake" else a)
+	if go:
+		game.me.act("shake2")
+	else:
+		# الي ينتظر: إيده ممدودة، يكمل السلام
+		game.me.wait_hand = false

@@ -668,8 +668,7 @@ func _say(a: String, b: String, skip: String, cb: Callable) -> void:
 	note.name = "note"
 	note.add_theme_stylebox_override("panel", ui.sb(Color(0.05, 0.06, 0.08, 0.74), 12, Color(GOLD, 0.55), 10))
 	note.layout_direction = Control.LAYOUT_DIRECTION_RTL
-	ui.tips.offset_top = 188
-	game.pad.add_child(ui.gate._at(note, 0.5, 0, Rect2(-270, 92, 540, 84)))
+	game.pad.add_child(ui.gate._at(note, 0, 0, Rect2(26, 258, 430, 84)))
 	var r: HBoxContainer = ui.row(note, 12)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v: VBoxContainer = ui.col(r, 0)
@@ -677,7 +676,7 @@ func _say(a: String, b: String, skip: String, cb: Callable) -> void:
 	ui.lab(v, a, 21, GOLD)
 	var l: Label = ui.lab(v, b, 18, TXT)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 300
+	l.custom_minimum_size.x = 270
 	if skip != "":
 		var x: Button = ui.btn(r, skip, cb, Color(1, 1, 1, 0.12), SUB, "", 44.0, 16)
 		x.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -687,7 +686,6 @@ func _say(a: String, b: String, skip: String, cb: Callable) -> void:
 
 
 func _hush() -> void:
-	game.ui.tips.offset_top = 82
 	if note != null and is_instance_valid(note):
 		note.queue_free()
 	note = null

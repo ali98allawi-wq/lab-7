@@ -3,7 +3,7 @@ extends Node
 
 const M3d = preload("res://m3d.gd")
 # إذاعات الراديو: الملف، رقمها، ورمزها
-const FM := [["mus_oud", "88.5", "fm_oud"], ["mus_dabke", "91.0", "fm_drum"], ["mus_drive", "95.5", "fm_car"], ["mus_night", "99.0", "fm_moon"], ["mus_sad", "103", "fm_drop"], ["mus_east", "105", "fm_arch"], ["mus_old", "107", "fm_palm"]]
+const FM := [["mus_oud", "88.5", "fm_oud", "Silk Road", "عود وهدوء"], ["mus_dabke", "91.0", "fm_drum", "Drum Street", "إيقاع ودبكة"], ["mus_drive", "95.5", "fm_car", "Highway One", "للطريق الطويل"], ["mus_night", "99.0", "fm_moon", "Moonlight", "ليل المدينة"], ["mus_sad", "103", "fm_drop", "Blue Rain", "حزين وهادئ"], ["mus_east", "105", "fm_arch", "East Gate", "شرقي"], ["mus_old", "107", "fm_palm", "Golden Days", "زمن قديم"]]
 # الأصوات المسجلة: فهرس وبعده كل صوت ogg
 var pack: Dictionary = {}
 var songs: Dictionary = {}
@@ -334,6 +334,35 @@ func hit(n: String, pitch: float = 1.0, loud: float = 1.0) -> void:
 	p.volume_db = float(p.get_meta("db")) + linear_to_db(clampf(loud, 0.02, 1.8))
 	p.pitch_scale = pitch
 	p.play()
+
+
+# صوت الريموت: دگتين للفتح، ودگة وحدة طويلة للقفل
+func beep(shut: bool, loud: float = 1.0) -> void:
+	var k: String = "beep_1" if shut else "beep_2"
+	if not shots.has(k):
+		const RATE := 22050
+		var d := PackedByteArray()
+		for z in ([0.13] if shut else [0.065, 0.065]):
+			var n: int = int(RATE * z)
+			for i in n:
+				var e: float = minf(1.0, minf(i, n - i) / 180.0)
+				var x: float = sin(TAU * (2350.0 if shut else 2750.0) * i / RATE) + 0.4 * sin(TAU * (3525.0 if shut else 4125.0) * i / RATE)
+				var v: int = int(clampf(x * 0.34 * e, -1.0, 1.0) * 32000.0)
+				d.append(v & 0xFF)
+				d.append((v >> 8) & 0xFF)
+			for i in int(RATE * 0.055) * 2:
+				d.append(0)
+		var w := AudioStreamWAV.new()
+		w.format = AudioStreamWAV.FORMAT_16_BITS
+		w.mix_rate = RATE
+		w.data = d
+		var p := AudioStreamPlayer.new()
+		p.stream = w
+		p.bus = "eng"
+		p.volume_db = -7.0
+		add_child(p)
+		shots[k] = p
+	hit(k, 1.0, loud)
 
 
 # مستوى صوت مستمر من 0 إلى 1. يتغير بنعومة، والصفر يوقفه حتى ما يستهلك

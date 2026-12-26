@@ -15,7 +15,7 @@ const DATA := {
 	"royal": {"n": "Majesty", "t": "صالون فخم", "v": 5.0, "mx": 215.0, "acc": 6.4, "art": "saloon", "floor": 0.27, "rec": -0.14, "seat": [0.40, 0.72, 0.08], "back": [-0.44, 0.72, -1.30], "l": 2.75, "w": 1.08, "top": 1.64, "deck": [1.16, -2.5], "side": 1.9, "off": -0.14},
 	"sport": {"n": "Meteor", "t": "سوبر سبورت", "v": 8.0, "mx": 300.0, "acc": 11.0, "art": "super", "floor": 0.17, "rec": -0.52, "seat": [0.35, 0.36, -0.18], "back": [-0.35, 0.36, -0.18], "l": 2.25, "w": 1.05, "top": 1.14, "deck": [0.92, -1.9], "side": 1.8},
 	"suv": {"n": "Stallion", "t": "جيب عالي", "v": 3.5, "mx": 185.0, "acc": 5.6, "art": "suv", "floor": 0.48, "rec": -0.1, "seat": [0.42, 0.88, -0.20], "back": [-0.42, 0.88, -0.95], "l": 2.56, "w": 1.08, "top": 1.86, "side": 1.85, "off": -0.16},
-	"bike": {"n": "Cruiser", "t": "بلا بانزين", "v": 0.025, "mx": 30.0, "acc": 2.4, "l": 0.95, "w": 0.35, "side": 1.2},
+	"bike": {"n": "Cruiser", "t": "بلا بانزين", "v": 0.025, "mx": 30.0, "acc": 2.4, "top": 1.1, "floor": 0.0, "seat": [0, 0.97, -0.30], "grip": [0.30, 1.09, 0.19], "peg": [0.12, 0.30, 0.0], "lean": 0.22, "l": 0.95, "w": 0.35, "side": 1.2},
 	"scooter": {"n": "Pigeon", "t": "سكوتر", "v": 0.15, "mx": 95.0, "acc": 3.6, "art": "scooter", "top": 1.15, "seat": [0, 0.90, -0.24], "grip": [0.31, 0.98, 0.30], "peg": [0.16, 0.36, 0.26], "lean": 0.06, "l": 1.0, "w": 0.4, "side": 1.3},
 	"chopper": {"n": "Falcon", "t": "چوپر", "v": 0.55, "mx": 165.0, "acc": 6.0, "art": "chopper", "top": 1.2, "seat": [0, 0.84, -0.48], "grip": [0.41, 1.20, 0.10], "peg": [0.24, 0.40, 0.44], "lean": 0.02, "l": 1.4, "w": 0.45, "side": 1.4},
 	"tour": {"n": "Nomad", "t": "ماطور سفر", "v": 0.8, "mx": 190.0, "acc": 6.4, "art": "tour", "top": 1.3, "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
@@ -36,6 +36,8 @@ uniform vec3 rim = vec3(-1.0);
 uniform float lamp = 0.0;
 uniform float stop = 0.0;
 uniform float dirt = 0.0;
+// إشارة يسار ويمين
+uniform vec2 turn = vec2(0.0);
 global uniform vec3 sky_top;
 global uniform vec3 sky_hor;
 varying flat float kind;
@@ -101,6 +103,13 @@ void fragment() {
 	if (kind == 2.0) { EMISSION += vec3(1.0, 0.95, 0.82) * lamp * 1.6; }
 	if (kind == 3.0) { EMISSION += vec3(0.9, 0.02, 0.01) * (lamp * 0.35 + stop * 1.6); }
 	if (kind == 5.0) { EMISSION += c * 0.6; }
+	if (kind == 2.0 || kind == 3.0) {
+		// الإشارة: الجهة الي برّه من كل مصباح
+		float tk = abs(lp.x) < 0.12 ? max(turn.x, turn.y) : (lp.x > 0.0 ? turn.x : turn.y);
+		tk *= abs(lp.x) < 0.12 ? 1.0 : smoothstep(0.30, 0.52, abs(lp.x));
+		ALBEDO = mix(ALBEDO, vec3(1.0, 0.36, 0.0), tk);
+		EMISSION = mix(EMISSION, vec3(3.4, 1.15, 0.04), tk);
+	}
 	if (foam_on > 0.5) {
 		float pf;
 		float k = foam_of(fp, pf);
@@ -234,12 +243,81 @@ func _mesh(art: String, key: String, l: Array) -> ArrayMesh:
 		return parts[k]
 	var m := ArrayMesh.new()
 	for r in l:
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, M3d.arrays(art, r, false))
+		var ar: Array = M3d.arrays(art, r, false)
+		if art == "suv" and int(r["g"]) != 1:
+			_open_back(ar)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
 		m.surface_set_name(m.get_surface_count() - 1, "g" if int(r["g"]) == 1 else "b")
 	if l.is_empty():
 		m = null
 	parts[k] = m
 	return m
+
+
+# الجيب: شبابيكه الي ورا جانت مرسومة سودة على صندوق مسدود. ينفتح مكانها ويصير جام حقيقي
+func _open_back(a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var u: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var dark: Array = []
+	var side: Array = []
+	for i in range(0, ix.size() - 5, 3):
+		# كل لوح أربع نقاط ورا بعض
+		var q: int = mini(ix[i], mini(ix[i + 1], ix[i + 2]))
+		if maxi(ix[i], maxi(ix[i + 1], ix[i + 2])) - q > 3 or v[q].z > -0.9 or v[q].y < 0.9:
+			continue
+		var ar: float = (v[ix[i + 1]] - v[ix[i]]).cross(v[ix[i + 2]] - v[ix[i]]).length()
+		var o: Array = [q, i]
+		if ar > 0.5 and c[q].r < 0.06 and c[q].g < 0.07 and absf(n[q].y) < 0.5:
+			dark.append(o)
+		elif ar > 0.8 and absf(c[q].r - 0.5) < 0.02 and absf(n[q].y) < 0.5:
+			side.append(o)
+	var kill: Dictionary = {}
+	var pairs: Dictionary = {}
+	for d in dark:
+		for z in side:
+			if n[d[0]].dot(n[z[0]]) > 0.95 and signf(v[d[0]].x + v[d[0] + 1].x + v[d[0] + 2].x) == signf(v[z[0]].x + v[z[0] + 1].x + v[z[0] + 2].x) or absf(n[d[0]].z) > 0.8 and absf(n[z[0]].z) > 0.8:
+				kill[d[1]] = true
+				kill[z[1]] = true
+				pairs[z[0]] = d[0]
+	if pairs.is_empty():
+		return
+	var o := PackedInt32Array()
+	for i in range(0, ix.size(), 3):
+		if not kill.has(i):
+			o.append_array([ix[i], ix[i + 1], ix[i + 2]])
+	for z in pairs:
+		var d: int = pairs[z]
+		var b0: int = v.size()
+		# زوايا الشباك: أقرب زاوية لكل زاوية من اللوح
+		for w in 2:
+			for k in 4:
+				v.append(v[z + k])
+				n.append(n[z] * (1.0 if w == 0 else -1.0))
+				c.append(c[z] if w == 0 else c[d])
+				u.append(u[z])
+			for k in 4:
+				var best: int = d
+				for j in 4:
+					if v[d + j].distance_to(v[z + k]) < v[best].distance_to(v[z + k]):
+						best = d + j
+				v.append(v[best])
+				n.append(n[z] * (1.0 if w == 0 else -1.0))
+				c.append(c[z] if w == 0 else c[d])
+				u.append(u[z])
+			for k in 4:
+				var e: Array = [b0 + w * 8 + k, b0 + w * 8 + (k + 1) % 4, b0 + w * 8 + 4 + (k + 1) % 4, b0 + w * 8 + 4 + k]
+				for t in [[e[0], e[1], e[2]], [e[0], e[2], e[3]]]:
+					# الوجه لبرّه حسب اتجاه السطح
+					var f: Vector3 = (v[t[1]] - v[t[0]]).cross(v[t[2]] - v[t[0]])
+					o.append_array([t[0], t[2], t[1]] if f.dot(n[t[0]]) > 0.0 else t)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_COLOR] = c
+	a[Mesh.ARRAY_TEX_UV] = u
+	a[Mesh.ARRAY_INDEX] = o
 
 
 func _inst(m: ArrayMesh, body_m: Material, glass_m: Material) -> MeshInstance3D:
@@ -1009,6 +1087,38 @@ static func lights(n: Node3D, lamp: float, stop: float) -> void:
 		var m: ShaderMaterial = n.get_meta("mat")
 		m.set_shader_parameter("lamp", lamp)
 		m.set_shader_parameter("stop", stop)
+
+
+# إشارات: يسار ويمين، صفر أو واحد
+static func turns(n: Node3D, l: float, r: float) -> void:
+	if n.has_meta("mat") and n.get_meta("turn", Vector2.ZERO) != Vector2(l, r):
+		n.set_meta("turn", Vector2(l, r))
+		(n.get_meta("mat") as ShaderMaterial).set_shader_parameter("turn", Vector2(l, r))
+
+
+# السايق يبدل مقعده: i رقم مقعد الراكب، وناقص واحد يرجع لمكان السايق
+static func sit_driver(n: Node3D, i: int) -> void:
+	var man: Node3D = n.get_meta("driver")
+	var l: Array = n.get_meta("seats", [])
+	if not man.has_meta("home"):
+		man.set_meta("home", [man.position, man.scale, man.lean, man.grips.duplicate(), man.pegs.duplicate()])
+	var h: Array = man.get_meta("home")
+	if i < 0 or i >= l.size():
+		man.position = h[0]
+		man.scale = h[1]
+		man.lean = h[2]
+		man.grips = h[3].duplicate()
+		man.pegs = h[4].duplicate()
+		man.state("ride" if n.has_meta("two") else "drive")
+		return
+	var q: Node3D = l[i]
+	man.position = q.position
+	man.scale = q.scale
+	man.lean = q.lean
+	man.grips = q.grips.duplicate()
+	man.pegs = q.pegs.duplicate()
+	man.turn = 0.0
+	man.state("ride" if n.has_meta("two") else "sit")
 
 
 static func door(n: Node3D, nm: String, k: float) -> void:

@@ -80,6 +80,9 @@ var weather_t: float = 240.0
 var rain: GPUParticles3D
 var boat: Node3D = null
 var boats: Array = []
+var ride: Node = null
+var tunes: Node = null
+var voice: Node = null
 var boat_v: float = 0.0
 var boat_h: float = 0.0
 var stage: Node3D = null
@@ -96,7 +99,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -148,6 +151,13 @@ func take_state(d: Dictionary) -> bool:
 			S[k] = d[k]
 	for k in ["money", "lvl", "xp", "cur", "day", "jobs"]:
 		S[k] = int(S[k])
+	# عدة البداية: مرة وحدة لكل لاعب، حتى القديم
+	if not d.has("kit"):
+		S["kit"] = 1
+		for k in ["can", "tools"]:
+			S["bag"][k] = int(S["bag"].get(k, 0)) + 1
+	if not (S["sl"] is Array) or S["sl"].size() != 5:
+		S["sl"] = ["stone", "", "", "", ""]
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
 	S["gem"] = int(S["gem"])
 	# الي يلعب من قبل: القصة ما تنعاد عليه
@@ -291,6 +301,16 @@ func _ready() -> void:
 	if live.n > 0:
 		net.room_n = "city1-%d" % live.n
 	add_child(net)
+	ride = load("res://ride.gd").new()
+	ride.game = self
+	add_child(ride)
+	tunes = load("res://tunes.gd").new()
+	tunes.game = self
+	add_child(tunes)
+	tunes.setup()
+	voice = load("res://voice.gd").new()
+	voice.game = self
+	add_child(voice)
 	_rain_up()
 	ui.loading(0.75)
 	await _tick()
@@ -936,27 +956,50 @@ func _tap(k: String) -> void:
 		"n_drink":
 			_drink()
 		"n_shake":
-			if near_i != "":
-				net.invite(near_i, "shake")
-			else:
-				life.shake()
+			net.greet(near_i)
 		"n_party":
-			if near_i != "":
-				net.invite(near_i, last_dance)
-			else:
-				life.party(last_dance)
-		"n_user":
-			ui.pals.card(near_i)
+			net.join_dance(near_i)
 		"n_yes":
 			net.yes()
-		"pick":
-			pad.pick_on = not pad.pick_on
-		"h_":
-			stones.hold("")
-			pad.pick_on = false
-		"h_stone":
-			stones.hold("stone")
-			pad.pick_on = false
+		"slots":
+			pad.slots_on = not pad.slots_on
+		"dots":
+			pad.wheel = "" if pad.wheel != "" else "main"
+		"w_close":
+			pad.wheel = ""
+		"w_move":
+			pad.wheel = ""
+			ui.acts()
+		"w_friend":
+			pad.wheel = ""
+			ui.pals.around()
+		"w_cam":
+			cam_far = (cam_far + 1) % 3
+		"w_car":
+			pad.wheel = "car"
+		"w_back":
+			pad.wheel = "main"
+		"w_lock":
+			ride.lock()
+			if mode != "drive":
+				pad.wheel = ""
+		"w_haz":
+			ride.hazards()
+		"w_eng":
+			ride.engine(car != null and car.dead)
+		"w_lamp":
+			lamp_on = not lamp_on
+			snd.hit("switch", 1.0)
+		"w_left":
+			ride.signal_to(-1)
+		"w_right":
+			ride.signal_to(1)
+		"w_seat":
+			pad.wheel = ""
+			ui.seats()
+		"w_tow":
+			pad.wheel = ""
+			_confirm("تطلب السطحة؟", "تاخذ سيارتك لأقرب فيتر. " + ("مجاناً لأنك جديد" if ride.tow_price() == 0 else "السعر %s" % Data.cash(ride.tow_price())), "اي، اطلبها", ride.tow)
 		"ride":
 			if lad_on:
 				# يترك السلم: يوگع بالماي
@@ -973,6 +1016,8 @@ func _tap(k: String) -> void:
 		"exit":
 			if mode == "boat":
 				_unboard()
+			elif mode == "pass":
+				ride.hop_out()
 			else:
 				leave()
 		"horn":
@@ -983,7 +1028,7 @@ func _tap(k: String) -> void:
 			lamp_on = not lamp_on
 			snd.hit("switch", 1.0)
 		"radio":
-			next_fm()
+			ui.radio()
 		"flip":
 			if mode == "drive":
 				car.flip()
@@ -1010,21 +1055,34 @@ func _tap(k: String) -> void:
 			room.sleep()
 
 
-func next_fm() -> void:
-	fm += 1
-	if fm >= Sounds.FM.size():
-		fm = -1
+# مربع من الاختصارات انضغط. long: يبدل الي بي
+func slot(i: int, long: bool = false) -> void:
+	var k: String = str(S["sl"][i])
+	if k == "" or long:
+		ui.slot_pick(i)
+	elif k == "stone":
+		if mode == "walk":
+			stones.hold("" if held_k == "stone" else "stone")
+	elif int(S["bag"].get(k, 0)) <= 0:
+		ui.toast("خلص %s. اشتري من المحل" % Data.ITEMS[k][0], true)
+	else:
+		ui.use(k, false)
+	pad.queue_redraw()
+
+
+func set_fm(i: int) -> void:
+	fm = i
+	pad.queue_redraw()
 	var p: AudioStreamPlayer = snd.loops["radio"]
 	if fm < 0:
 		p.stop()
 		snd.level("radio", 0.0, 1.0)
-		ui.toast("الراديو طافي")
 		return
 	var s: AudioStream = snd.song(Sounds.FM[fm][0])
 	p.stream = s
 	p.play(snd.fm_at(s))
 	snd.level("radio", 0.6, 1.0)
-	ui.toast("إذاعة %s" % Sounds.FM[fm][1])
+	ui.toast("%s   %s FM" % [Sounds.FM[fm][3], Sounds.FM[fm][1]])
 
 
 # ============ دوائر المحلات ============
@@ -1242,7 +1300,7 @@ func _hulls() -> void:
 func near_boat() -> Node3D:
 	for b in boats:
 		var d: Vector3 = b.global_position - me.global_position
-		if Vector2(d.x, d.z).length() < 4.2 and absf(d.y) < 3.2:
+		if Vector2(d.x, d.z).length() < 4.2 and absf(d.y) < 3.2 and not net.sails(b):
 			return b
 	return null
 
@@ -1603,7 +1661,14 @@ func near_car() -> Car:
 
 func enter() -> void:
 	var c: Car = near_car()
-	if c == null or mode != "walk" or me.mode != "walk" or me.fly or me.jp >= 0.0:
+	if mode != "walk" or me.mode != "walk" or me.fly or me.jp >= 0.0:
+		return
+	if c == null or ride.near_o != "" and gap_to(c.global_transform, c.kind, me.global_position) > 1.2:
+		if ride.near_o != "":
+			ride.hop_in(ride.near_o)
+		return
+	if ride.shut(c):
+		ui.toast("السيارة مقفولة. افتحها من دائرة النقاط", true)
 		return
 	car = c
 	mode = "enter"
@@ -1630,9 +1695,13 @@ func leave() -> void:
 		want_out = 4.0
 		return
 	want_out = 0.0
+	if car.at_seat >= 0:
+		ride.set_seat(-1)
 	mode = "leave"
 	far_side = false
 	car.on = false
+	car.sig = 0
+	car.dead = false
 	pad.clear()
 	me.visible = true
 	if car.two:
@@ -1989,7 +2058,7 @@ func _places() -> void:
 
 
 func _audio() -> void:
-	var run: bool = mode == "drive"
+	var run: bool = mode == "drive" and not car.dead
 	var rpm: float = 0.0
 	if run:
 		# گيرات: الصوت يصعد وينزل ويه كل غيار
@@ -2002,6 +2071,8 @@ func _audio() -> void:
 		if car.wheelspin > 1.0:
 			rpm = 1.05
 	_places()
+	if fm >= 0:
+		snd.level("radio", 0.6 if mode in ["drive", "pass"] else 0.0, 1.0)
 	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
 	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
 	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
@@ -2075,6 +2146,17 @@ func _camera(dt: float) -> void:
 			var da: float = angle_difference(cy, me.yaw)
 			cy += clampf(da * 1.5, -1.6, 1.6) * dt * smoothstep(3.05, 2.2, absf(da)) * minf(1.0, me.vel / 3.0)
 			cp = lerpf(cp, -0.13, dt * 0.8)
+	elif mode == "pass" and ride.model_of(ride.pas_i) != null:
+		var pm: Node3D = ride.model_of(ride.pas_i)
+		var pd: Dictionary = Cars.DATA[pm.get_meta("kind", "sedan")]
+		var pv: float = ride.pas_v.length()
+		h = float(pd["top"]) * 0.62
+		at = pm.global_position + Vector3(0, h, 0)
+		want_d = (float(pd["l"]) + 3.7 + 0.8 * smoothstep(4.0, 34.0, pv)) * [1.0, 1.25, 0.82][cam_far]
+		want_f = 56.0 + 14.0 * smoothstep(4.0, 34.0, pv)
+		if idle_look > 1.2:
+			cy += angle_difference(cy, me.yaw) * (1.0 - exp(-dt * lerpf(1.6, 3.6, smoothstep(1.0, 14.0, pv))))
+			cp = lerpf(cp, -0.155, dt * 2.0)
 	elif mode == "boat":
 		h = 1.6
 		at = boat.global_position + Vector3(0, h, 0)
@@ -2114,7 +2196,7 @@ func _camera(dt: float) -> void:
 	if piv.distance_to(at) > 12.0:
 		piv = at
 		piv_v = Vector3.ZERO
-	var tv: Vector3 = Vector3(sin(boat_h), 0, cos(boat_h)) * boat_v if mode == "boat" else car.linear_velocity if mode == "drive" else (me.fwd() * me.vel if me.mode == "walk" else Vector3.ZERO)
+	var tv: Vector3 = Vector3(sin(boat_h), 0, cos(boat_h)) * boat_v if mode == "boat" else ride.pas_v if mode == "pass" else car.linear_velocity if mode == "drive" else (me.fwd() * me.vel if me.mode == "walk" else Vector3.ZERO)
 	var acc: Vector3 = (at - piv) * w * w + (tv * 0.80 - piv_v) * 2.0 * w
 	piv_v += acc * dt
 	piv += piv_v * dt
@@ -2255,7 +2337,8 @@ func _process(dt: float) -> void:
 			snd.hit("%s%d" % ["run" if me.vel > 4.5 else "walk", randi() % 6], randf_range(0.93, 1.07))
 		var c: Car = near_car() if mode == "walk" else null
 		pad.can_climb = lad_on or not near_ladder().is_empty()
-		pad.can_ride = c != null and not swim_on
+		ride.near_o = ride.near_ride(me.global_position) if mode == "walk" and not swim_on else ""
+		pad.can_ride = (c != null or ride.near_o != "") and not swim_on
 		pad.can_boat = c == null and not pad.can_climb and mode == "walk" and near_boat() != null
 	elif mode == "drive":
 		_drive(dt, ok)
@@ -2263,6 +2346,7 @@ func _process(dt: float) -> void:
 		_sail(dt)
 	elif mode in ["enter", "leave"]:
 		_seat(dt)
+	ride.step(dt)
 	_smoke(dt)
 	_pf("move")
 	_audio()
@@ -2304,6 +2388,8 @@ func _drive(dt: float, ok: bool) -> void:
 		car.brake = 1.0 if car.v > 1.0 else 0.0
 		if car.linear_velocity.length() < 0.25:
 			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
+	if car.dead and h.has("gas"):
+		ride.engine(true)
 	if tale.busy():
 		want_out = 0.0
 	if want_out > 0.0:
@@ -2317,24 +2403,32 @@ func _drive(dt: float, ok: bool) -> void:
 			return
 	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
 	car.steer_in = bot.get("steer", pad.steer if pad.steer_k != "btn" else (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
+	# گاعد بمقعد راكب: السيارة تبقى واگفة
+	if car.at_seat >= 0:
+		car.gas = 0.0
+		car.brake = 1.0 if car.v > 0.5 else 0.0
+		car.steer_in = 0.0
+		car.hand = true
 	car.lamp = 2.2 if lamp_on and world.night > 0.25 else 0.0
 	_beams(lamp_on and world.night > 0.25)
 	if not q.is_empty():
 		var km: float = absf(car.v) * dt / 1000.0
 		S["km"] = float(S["km"]) + km
 		# التانكي يكفي 75 كم بعداد اللعبة، والعداد أسرع من الحقيقي 5 مرات
-		if car.on:
+		if car.on and not car.dead:
 			q["f"] = maxf(0.0, float(q["f"]) - km * 5.0 / 75.0 - dt * 0.00002)
 		q["d"] = maxf(0.0, float(q["d"]) - km * 0.03 * (3.0 if wet_t > 0.4 else 1.0))
 		# فوگ النص سليمة، وتحته تضعف شوي، وبالصفر تزحف زحف لحد ما تتصلح
 		var en: float = float(q["e"])
 		car.tired = lerpf(0.72, 1.0, smoothstep(0.0, 0.5, en))
+		if en <= 0.004 and not car.crawl:
+			ui.toast("تعطلت السيارة. عدة التصليح بالجنطة، أو السطحة من دائرة النقاط", true)
 		car.crawl = en <= 0.004
 		_hood_smoke(dt, en)
 		fuel_warn -= dt
 		if float(q["f"]) <= 0.0 and car.on:
 			car.on = false
-			ui.toast("خلص البانزين. استعمل الدبة من الجنطة أو استدعي سطحة", true)
+			ui.toast("خلص البانزين. استعمل الدبة من الجنطة، أو السطحة من دائرة النقاط", true)
 		elif float(q["f"]) > 0.0 and not car.on:
 			car.on = true
 		elif float(q["f"]) < 0.12 and fuel_warn <= 0.0:
@@ -2494,9 +2588,17 @@ func _near(dt: float) -> void:
 		if net.clock > float(net.inv["till"]) or not net.others.has(net.inv["i"]):
 			net.inv = {}
 		else:
-			l.append(["yes", "check", "وافق"])
+			l.append(["yes", "friend", "قبول صداقة %s" % str(net.others[net.inv["i"]]["n"]).substr(0, 14)])
 	if mode == "walk" and me.mode == "walk" and not swim_on and not lad_on and not me.fly and me.act_on == "":
 		var p: Vector3 = me.global_position
+		# الي يرقص أو ماد إيده يمي: مستطيل واحد باسمه
+		near_i = net.near_act(p)
+		if near_i != "":
+			var nm: String = str(net.others[near_i]["n"]).substr(0, 14)
+			if net.others[near_i]["man"].wait_hand:
+				l.append(["shake", "shake", "سلّم على " + nm])
+			else:
+				l.append(["party", "dance", "رقص مع " + nm])
 		var bd: float = 1.35
 		for q in seats_l:
 			var d: float = Vector2(q[0].x - p.x, q[0].z - p.z).length()
@@ -2511,12 +2613,6 @@ func _near(dt: float) -> void:
 				cool_n = i
 				l.append(["drink", "water", "اشرب ماي"])
 				break
-		near_i = net.near_any(p, 2.6)
-		if near_i != "" or not life.near_man().is_empty():
-			l.append(["shake", "shake", "سلّم"])
-			l.append(["party", "party", "ارقص وياه" if near_i != "" and str(net.others[near_i]["man"].act_on).begins_with("dn_") else "ارقصوا سوا"])
-		if near_i != "":
-			l.append(["user", "user", str(net.others[near_i]["n"]).substr(0, 12)])
 	if str(l) != str(pad.near):
 		pad.near = l
 		pad.queue_redraw()

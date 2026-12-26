@@ -1183,6 +1183,8 @@ func part(k: String) -> void:
 			await p_kinds()
 		"cut":
 			await p_cut()
+		"hud":
+			await p_hud()
 		"mock":
 			await p_mock()
 		"worn":
@@ -1894,6 +1896,298 @@ func p_cut() -> void:
 	await wait(0.8)
 	await shot("cut_talk")
 	say("stands again", g.tale.act.mode == "walk" and g.tale.act.global_basis.y.y > 0.99, g.tale.act.mode)
+
+
+func tapw(k: String) -> void:
+	g._tap(k)
+	await wait(0.25)
+
+
+# الشاشة الجديدة كلها: مشي، سياقة، الدائرة، المربعات، القفل، المقاعد، راكب، بلم، سكرول
+func p_hud() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.S["tale"] = -1
+	g.S["name"] = "علي"
+	g.life.add_t = 9999.0
+	g.dry = true
+	var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
+	var a0: Vector3 = e0["p"][0]
+	var b0: Vector3 = e0["p"][e0["p"].size() - 1]
+	var d: Vector3 = (b0 - a0).normalized()
+	var c0: Vector3 = a0.lerp(b0, 0.35)
+	var sd: Vector3 = d.cross(Vector3.UP)
+	var yw: float = atan2(d.x, d.z)
+	g.world.stream(c0, true)
+	for q in g.fleet.duplicate():
+		g.fleet.erase(q)
+		q.queue_free()
+	var N: Node = g.net
+	var id: String = "aabbccdd01"
+	g.S["friends"] = []
+	var w := func(i: String, nm: String, l: int, gg: String) -> void:
+		N._hear("w", {"i": i, "pid": i + "aa", "u": 1, "n": nm, "l": l, "w": {"g": gg, "b": gg + "1", "skin": 2, "hair": "short02" if gg == "m" else "ponytail01", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "top": "p5" if gg == "m" else "fw1", "bot": "b1" if gg == "m" else "fj2", "shoes": "h1", "mask": ""}, "c": {"k": "suv", "c": "1f5e3a", "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}})
+	var say_p := func(i: String, m: int, at: Vector3, y: float, act: String, x: Dictionary, n: int) -> void:
+		for f in n:
+			var q := Quaternion(Vector3.UP, y)
+			var pk: Dictionary = {"i": i, "s": [m, at.x, at.y, at.z, y, 0.0, q.x, q.y, q.z, q.w, 0.0, act], "t": N.clock}
+			pk.merge(x)
+			N._hear("p", pk)
+			N._move(0.1)
+			await wait(0.1)
+	w.call(id, "علاوي", 7, "m")
+	g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+	g.cy = yw
+	var at: Vector3 = c0 + d * 2.0 + sd * 1.6
+	var pc: Vector3 = c0 + d * 9.0 + sd * 2.6
+	var cq := Quaternion(Vector3.UP, yw + 0.3)
+	var park: Dictionary = {"k": [pc.x, pc.y, pc.z, cq.x, cq.y, cq.z, cq.w], "l": 128}
+	await say_p.call(id, 0, at, yw + PI + 0.35, "", park, 12)
+	var o: Dictionary = N.others[id]
+	say("parked car seen", o["car"] != null and o["car"].visible and not o["car"].get_meta("mo").get_meta("driver").visible and o["man"].visible)
+	await shot("h_walk")
+	g.pad.slots_on = true
+	g.S["sl"] = ["stone", "tools", "can", "band", ""]
+	g.S["bag"]["band"] = 3
+	await shot("h_walk_slots")
+	g.slot(1)
+	g.slot(4)
+	await wait(0.3)
+	say("slot picker", g.ui.kind == "slot", g.ui.kind)
+	await shot("h_slot_pick")
+	press("water")
+	await wait(0.2)
+	say("slot filled", g.S["sl"][4] == "water" and g.ui.win == null, g.S["sl"])
+	g.pad.slots_on = false
+	await tapw("dots")
+	say("wheel", g.pad.wheel == "main" and g.pad.wheel_items().size() >= 3, g.pad.wheel_items())
+	await shot("h_wheel")
+	var wc: Vector2 = g.pad.wheel_at()
+	await finger(wc + Vector2.from_angle(-PI / 2.0 + TAU / g.pad.wheel_items().size() * 0.5) * 115.0)
+	await wait(0.3)
+	say("friend list opens by touch", g.ui.kind == "around", g.ui.kind)
+	await shot("h_around")
+	press("add_" + id)
+	await wait(0.2)
+	g.ui.close()
+	g.ui.acts()
+	await wait(0.2)
+	await shot("h_moves")
+	press("shake")
+	await wait(1.9)
+	say("hand waits", g.me.wait_hand and g.me.act_on == "shake1", [g.me.wait_hand, g.me.act_on])
+	await shot("h_offer")
+	await say_p.call(id, 0, at, yw + PI + 0.35, "", park, 2)
+	N._hear("d", {"i": id, "to": N.id, "a": "shake", "st": "go"})
+	await wait(0.2)
+	say("hand goes on", not g.me.wait_hand)
+	await wait(2.6)
+	g.me.act_stop()
+	g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+	g.cy = yw
+	N._hear("f", {"i": id, "to": N.id, "st": "ask"}) if g.acc.on() else null
+	N.inv = {"i": id, "a": "friend", "till": N.clock + 12.0}
+	await say_p.call(id, 0, at, yw + PI + 0.35, "dn_hip", park, 12)
+	g.near_t = 0.0
+	await wait(0.3)
+	say("dance pill", g.pad.near.any(func(q: Array) -> bool: return q[0] == "party") and g.pad.near.any(func(q: Array) -> bool: return q[0] == "yes"), g.pad.near)
+	await shot("h_dance")
+	N.yes()
+	await finger((g.pad.pills()[g.pad.pills().size() - 1][1] as Rect2).get_center())
+	await wait(0.4)
+	say("dances the same", g.me.act_on == "dn_hip", g.me.act_on)
+	await say_p.call(id, 0, at, yw + PI + 0.35, "dn_hip", park, 2)
+	await shot("h_dance2")
+	g.me.act_stop()
+	await say_p.call(id, 0, at - d * 0.7 - sd * 0.3, yw + PI + 0.35, "shake_w", park, 22)
+	g.near_t = 0.0
+	await wait(0.2)
+	say("greet pill", g.pad.near.any(func(q: Array) -> bool: return q[0] == "shake"), g.pad.near)
+	say("friend green", N.others[id]["tag"].nm.modulate.g > N.others[id]["tag"].nm.modulate.r + 0.2)
+	await shot("h_greet")
+	g._tap("n_shake")
+	await wait(0.4)
+	say("greets", g.me.act_on == "shake2", g.me.act_on)
+	await wait(2.5)
+	g.me.act_stop()
+	# سيارة علاوي: مقفولة وبعدها مفتوحة وأصعد راكب
+	await say_p.call(id, 0, pc - sd * 3.0, yw, "", park, 4)
+	var rs: Node3D = g.ride.seat_node(id, 0)
+	g.put_me(o["car"].global_transform * Vector3(-1.9, 0.1, 0.0), yw)
+	await wait(0.3)
+	say("ride button for his car", g.ride.near_o == id and g.pad.can_ride, g.ride.near_o)
+	g.enter()
+	say("locked keeps out", g.mode == "walk", g.mode)
+	park["l"] = 64
+	await say_p.call(id, 1, pc, yw + 0.3, "", {"l": 1}, 5)
+	g.enter()
+	await wait(0.4)
+	await say_p.call(id, 1, pc, yw + 0.3, "", {"l": 1}, 4)
+	say("passenger", g.mode == "pass" and g.me.global_position.distance_to(g.ride.seat_node(id, g.ride.pas_s).global_position) < 0.05, [g.mode, g.ride.pas_s])
+	g.cy = yw + 1.9
+	await shot("h_pass")
+	g.ui.seats()
+	await wait(0.2)
+	await shot("h_seats_pass")
+	press("seat_2")
+	await wait(0.2)
+	say("changes seat", g.ride.pas_s == 2, g.ride.pas_s)
+	g.ui.close()
+	for i in 14:
+		await say_p.call(id, 1, pc + d * i * 0.8, yw, "", {}, 1)
+	await say_p.call(id, 1, pc + d * 10.4, yw, "", {}, 5)
+	say("moves with the car", g.me.global_position.distance_to(o["car"].global_position) < 3.0, g.me.global_position.distance_to(o["car"].global_position))
+	g._tap("exit")
+	await wait(0.4)
+	say("gets out", g.mode == "walk" and g.me.scale.x > 0.99 and absf(g.me.global_position.y - o["car"].global_position.y) < 0.4, [g.mode, g.me.global_position])
+	N._gone(id)
+	# سيارتي
+	var q2: Dictionary = {"k": "sedan", "c": "24435f", "p": 1.0, "d": 1.0, "e": 0.8, "b": 1.0, "f": 0.7, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"].append(q2)
+	g.put_me(c0 + Vector3(0, 0.1, 0), yw)
+	var b: Node3D = g.spawn_car(q2, c0 + Vector3(0, 0.3, 0), yw)
+	await wait(0.8)
+	g.put_me(b.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.2)
+	g.ride.lock()
+	say("locked", q2.get("lk", false) and b.wave > 0.5)
+	g.cy = yw + 2.6
+	await wait(0.1)
+	await shot("h_lock_flash")
+	g._tap("ride")
+	await wait(0.3)
+	say("own lock keeps me out", g.mode == "walk", g.mode)
+	g.ride.lock()
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	say("drives", g.mode == "drive", g.mode)
+	g.cy = yw
+	g.bot = {"gas": 1.0}
+	await wait(1.6)
+	g.bot = {}
+	await shot("h_drive")
+	g.pad.slots_on = true
+	await shot("h_drive_slots")
+	g.pad.slots_on = false
+	await tapw("dots")
+	await tapw("w_car")
+	await shot("h_wheel_car")
+	await tapw("w_right")
+	say("right on", b.sig == 1 and not b.haz)
+	g.pad.wheel = ""
+	g.bot = {"gas": 0.5, "steer": 1.0}
+	await wait(1.6)
+	g.bot = {"gas": 0.4, "steer": 0.0}
+	await wait(0.8)
+	say("indicator off after the turn", b.sig == 0, [b.sig, g.ride.turned])
+	g.bot = {"brake": 1.0}
+	for i in 30:
+		await wait(0.1)
+		if b.v < 0.5:
+			break
+	g.bot = {}
+	await tapw("w_left")
+	await tapw("w_haz")
+	say("hazards cancel it", b.haz and b.sig == 0)
+	g.cy = g.facing() + 0.7
+	b.blink_t = 0.1
+	await wait(0.05)
+	b.blink_t = 0.1
+	await shot("h_haz_back")
+	g.cy = g.facing() + 2.5
+	b.blink_t = 0.05
+	await shot("h_haz_front")
+	await tapw("w_haz")
+	await tapw("w_eng")
+	say("engine off", b.dead)
+	await tapw("w_eng")
+	say("engine on", not b.dead)
+	g.ui.seats()
+	await wait(0.2)
+	await shot("h_seats")
+	press("seat_0")
+	await wait(0.3)
+	say("owner moves over", b.at_seat == 0, b.at_seat)
+	g.ui.close()
+	g.cy = g.facing() + 2.7
+	await wait(0.3)
+	await shot("h_seat_moved")
+	g.ride.pick_seat(-1)
+	g.ui.radio()
+	await wait(0.3)
+	await shot("h_radio")
+	press("fm_2")
+	await wait(0.3)
+	say("radio plays", g.fm == 2, g.fm)
+	g.ui.close()
+	g.set_fm(-1)
+	q2["e"] = 0.0
+	g.pad.wheel = "car"
+	await wait(0.2)
+	say("tow offered", g.pad.wheel_items().any(func(z: Array) -> bool: return z[0] == "w_tow"))
+	g.pad.wheel = ""
+	g.S["money"] = 5000
+	g.ride.tow()
+	await wait(1.8)
+	var fx: Dictionary = g.nearest_spot("fix", b.global_position)
+	say("towed", Vector2(float(fx["p"][0]) - b.global_position.x, float(fx["p"][1]) - b.global_position.z).length() < 6.0, b.global_position)
+	await wait(1.0)
+	await shot("h_tow")
+	g.ui.close()
+	g.mode = "walk"
+	b.on = false
+	g.car = null
+	g.pad.driving = false
+	# سكرول بالإصبع فوگ الأزرار
+	g.ui.pg.wear()
+	await wait(1.0)
+	var sc: ScrollContainer = null
+	for z in g.ui.win.find_children("*", "ScrollContainer", true, false):
+		if z.get_v_scroll_bar().max_value > z.size.y + 40.0:
+			sc = z
+	if sc != null:
+		var cc: Vector2 = sc.get_global_rect().get_center()
+		var was: String = str(g.ui.pg.wr)
+		var v0: int = sc.scroll_vertical
+		touch(cc + Vector2(-40, 120), true)
+		await process_frame
+		await drag(cc + Vector2(-40, 120), cc + Vector2(-40, -120))
+		touch(cc + Vector2(-40, -120), false)
+		await wait(0.3)
+		say("finger scrolls over clothes", sc.scroll_vertical > v0 + 60 and str(g.ui.pg.wr) == was, [v0, sc.scroll_vertical, str(g.ui.pg.wr) == was])
+		await shot("h_scroll")
+	else:
+		say("finger scrolls over clothes", false, "no list")
+	g.ui.close()
+	# علاوي بالبلم
+	var bt: Array = g.world.J["boats"][0]
+	var bp := Vector3(bt[0], g.World.SEA, bt[1])
+	g.world.stream(bp, true)
+	w.call(id, "علاوي", 7, "m")
+	var out: Vector3 = bp
+	for a in 16:
+		var z: Vector3 = bp + Vector3(sin(a * TAU / 16.0), 0, cos(a * TAU / 16.0)) * 14.0
+		if g.world.ground_y(z.x, z.z) < g.World.SEA - 1.0:
+			out = z
+			break
+	g.put_me(bp + Vector3(0, 1.2, 0), 0.0)
+	g.near_boat()
+	await say_p.call(id, 2, out, 0.7, "sit_m", {"b": [0, 0.7, 2.0]}, 10)
+	o = N.others[id]
+	say("boat moves with him", g.boats[0].global_position.distance_to(o["man"].global_position) < 1.6, [g.boats[0].global_position, o["man"].global_position])
+	var ca := Camera3D.new()
+	ca.fov = 40.0
+	root.add_child(ca)
+	ca.look_at_from_position(out + Vector3(5, 2.6, 5), out + Vector3(0, 0.6, 0))
+	ca.make_current()
+	await say_p.call(id, 2, out, 0.7, "sit_m", {"b": [0, 0.7, 2.0]}, 3)
+	await shot("h_boat")
+	ca.queue_free()
+	g.cam.make_current()
+	N._gone(id)
 
 
 func p_dent() -> void:

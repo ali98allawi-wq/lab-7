@@ -333,6 +333,10 @@ func _moves_from(file: String, load_it: bool) -> void:
 
 # حركة يختارها اللاعب: تبقى لحد ما يتحرك، والي تخلص ترجعه للوگفة
 var act_on: String = ""
+# ماد إيده وينتظر أحد يسلم عليه
+var wait_hand: bool = false
+var wait_t: float = 0.0
+const HAND_AT := 1.45
 var lite: bool = false
 
 
@@ -340,6 +344,7 @@ func act(k: String) -> void:
 	if not moves.has(k) or mode != "walk" or fly:
 		return
 	act_on = k
+	wait_hand = false
 	vel = 0.0
 	stop_t = -1.0
 	lock = k
@@ -349,6 +354,13 @@ func act(k: String) -> void:
 
 func act_step(moving: bool) -> void:
 	if act_on == "" or fight_on():
+		return
+	if wait_hand and act_on == "shake1":
+		if ap.current_animation_position > HAND_AT:
+			ap.seek(HAND_AT, false)
+		wait_t += get_process_delta_time()
+		if moving or wait_t > 14.0:
+			act_stop()
 		return
 	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")
 	if moving:
@@ -363,8 +375,16 @@ func act_step(moving: bool) -> void:
 		act_stop()
 
 
+# يمد إيده ويوگف
+func offer() -> void:
+	act("shake1")
+	wait_hand = act_on == "shake1"
+	wait_t = 0.0
+
+
 func act_stop() -> void:
 	act_on = ""
+	wait_hand = false
 	lock = ""
 	clip = ""
 	_play("idle_" + g, 0.35)

@@ -61,6 +61,7 @@ func _ready() -> void:
 	th.default_font = font
 	th.default_font_size = 22
 	theme = th
+	get_tree().node_added.connect(_soft)
 	tips = VBoxContainer.new()
 	tips.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	tips.layout_direction = Control.LAYOUT_DIRECTION_LTR
@@ -68,7 +69,7 @@ func _ready() -> void:
 	tips.anchor_right = 0.5
 	tips.offset_left = -330
 	tips.offset_right = 330
-	tips.offset_top = 82
+	tips.offset_top = 172
 	tips.alignment = BoxContainer.ALIGNMENT_BEGIN
 	tips.add_theme_constant_override("separation", 8)
 	tips.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -80,6 +81,21 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.z_index = 6
 	add_child(veil)
+
+
+# السكرول بالإصبع من أي مكان: أي زر جوّه قائمة يمرر السحبة للقائمة
+func _soft(n: Node) -> void:
+	if not (n is Control) or n is ScrollBar or n is Slider or n is LineEdit or n is ScrollContainer:
+		return
+	var p: Node = n.get_parent()
+	for i in 14:
+		if p == null or p == self:
+			return
+		if p is ScrollContainer:
+			if n.mouse_filter == Control.MOUSE_FILTER_STOP:
+				n.mouse_filter = Control.MOUSE_FILTER_PASS
+			return
+		p = p.get_parent()
 
 
 func busy_dark() -> bool:
@@ -110,7 +126,9 @@ func pic(k: String, z: float, col: Color = Color.WHITE) -> TextureRect:
 	var i: int = ic.get(k, 0)
 	a.region = Rect2(Vector2(i % icn, i / icn) * icz, Vector2(icz, icz))
 	var t := TextureRect.new()
-	t.texture = a
+	# أيقونات جديدة خارج اللوحة القديمة
+	var x: Texture2D = Pages.tex("ic_" + k) if not ic.has(k) else null
+	t.texture = x if x != null else a
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	t.custom_minimum_size = Vector2(z, z)
@@ -339,7 +357,7 @@ func _tips_at(mid: bool) -> void:
 	tips.anchor_right = a
 	tips.offset_left = -330
 	tips.offset_right = 330
-	tips.offset_top = 82
+	tips.offset_top = 172
 
 
 func toast(t: String, bad: bool = false) -> void:
@@ -614,7 +632,7 @@ func bag() -> void:
 		lab(s, "الجنطة فارغة. اشتري من السوبرماركت أو الصيدلية", 21, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
-func use(k: String) -> void:
+func use(k: String, again: bool = true) -> void:
 	var d: Array = Data.ITEMS[k]
 	if k in ["can", "tools"]:
 		var c: Node = game.car if game.mode == "drive" else game.near_car()
@@ -640,7 +658,147 @@ func use(k: String) -> void:
 	game.S["bag"][k] = int(game.S["bag"][k]) - 1
 	if int(game.S["bag"][k]) <= 0:
 		game.S["bag"].erase(k)
-	bag()
+	if again:
+		bag()
+	game.pad.queue_redraw()
+
+
+# شنو ينحط بالمربع
+func slot_pick(i: int) -> void:
+	var v := open("slot", "المربع رقم %d" % (i + 1), "bag", 560.0)
+	lab(v, "اختار شي من الجنطة", 19, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	var s := scroll(v)
+	var g := grid(s, 3, 12)
+	var put := func(k: String) -> void:
+		# نفس الغرض ما ينحط بمربعين
+		for z in 5:
+			if k != "" and str(game.S["sl"][z]) == k:
+				game.S["sl"][z] = ""
+		game.S["sl"][i] = k
+		game.save()
+		close()
+		game.pad.slots_on = true
+		game.pad.queue_redraw()
+	_tile(g, "حجارة", "stone", func() -> void: put.call("stone")).name = "stone"
+	for k in Data.ITEMS:
+		var c: int = int(game.S["bag"].get(k, 0))
+		if c > 0:
+			var d: Array = Data.ITEMS[k]
+			_tile(g, "%s  ×%d" % [d[0], c], d[1], func() -> void: put.call(k)).name = k
+	if str(game.S["sl"][i]) != "":
+		btn(v, "فرّغ المربع", func() -> void: put.call(""), BOX2, TXT, "close", 50.0, 19).name = "empty"
+
+
+# مخطط السيارة من فوگ: مكاني أصفر، والفارغ ينضغط
+func seats() -> void:
+	var r: Node = game.ride
+	var i: String = r.pas_i if game.mode == "pass" else game.net.id
+	var m: Node3D = r.model_of(i)
+	if m == null or not game.mode in ["drive", "pass"]:
+		return
+	var l: Array = m.get_meta("seats", [])
+	var t: Dictionary = r.taken(i)
+	var d: Dictionary = Cars.DATA[m.get_meta("kind", "sedan")]
+	var v := open("seats", "المقاعد", "seat", 460.0)
+	lab(v, "مكانك أصفر. اضغط على مقعد فارغ حتى تنتقل له", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	var bx := Control.new()
+	bx.layout_direction = Control.LAYOUT_DIRECTION_LTR
+	bx.custom_minimum_size = Vector2(420, 430)
+	bx.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(bx)
+	var two: bool = m.has_meta("two")
+	var k: float = 400.0 / (float(d["l"]) * 2.0)
+	var w: float = maxf(float(d["w"]) * 2.0 * k * (1.12 if not two else 1.0), 90.0)
+	var off: float = float(d.get("off", 0.0))
+	var mid := Vector2(210, 215)
+	bx.draw.connect(func() -> void:
+		var q := StyleBoxFlat.new()
+		q.bg_color = Color("2c3644")
+		q.border_color = Color(1, 1, 1, 0.45)
+		q.set_border_width_all(3)
+		q.corner_radius_top_left = int(w * 0.32)
+		q.corner_radius_top_right = int(w * 0.32)
+		q.corner_radius_bottom_left = int(w * 0.20)
+		q.corner_radius_bottom_right = int(w * 0.20)
+		q.anti_aliasing_size = 1.4
+		if two:
+			bx.draw_style_box(q, Rect2(mid - Vector2(26, 196), Vector2(52, 392)))
+			return
+		for z in [Vector2(-1, -0.60), Vector2(1, -0.60), Vector2(-1, 0.62), Vector2(1, 0.62)]:
+			var c: Vector2 = mid + Vector2(z.x * (w / 2.0 - 2), z.y * 200.0)
+			bx.draw_rect(Rect2(c - Vector2(9, 30), Vector2(18, 60)), Color("11161d"))
+		bx.draw_style_box(q, Rect2(mid - Vector2(w / 2.0, 200), Vector2(w, 400)))
+		# الجام من گدام وورا، والمصابيح
+		var g := Color("6f8ba6")
+		var y0: float = -(float(d["seat"][2]) + 0.95 - off) * k
+		bx.draw_colored_polygon(PackedVector2Array([mid + Vector2(-w * 0.40, y0), mid + Vector2(w * 0.40, y0), mid + Vector2(w * 0.35, y0 + 26), mid + Vector2(-w * 0.35, y0 + 26)]), g)
+		for z in [-1.0, 1.0]:
+			bx.draw_circle(mid + Vector2(z * w * 0.36, -186), 7, Color("fff2c8"))
+			bx.draw_circle(mid + Vector2(z * w * 0.36, 190), 6, Color("e5484d")))
+	var add := func(s: int, x: float, z: float) -> void:
+		var b := Button.new()
+		b.name = "seat_%d" % s
+		b.focus_mode = Control.FOCUS_NONE
+		var mine: bool = t.get(s, "") == game.net.me_name() and (game.ride.pas_s if game.mode == "pass" else game.car.at_seat) == s
+		var used: bool = t.has(s)
+		var c: Color = GOLD if mine else (Color("55606e") if used else Color("2fbf71"))
+		for q in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(q, sb(Color(c, 0.95 if q != "pressed" else 0.7), 14, Color(1, 1, 1, 0.5), 4))
+		b.size = Vector2(60, 60)
+		b.position = mid + Vector2(-x * k * (1.05 if not two else 1.0), -(z - off) * k) - Vector2(30, 30)
+		bx.add_child(b)
+		var p := pic("seat", 36, INK if mine else Color.WHITE)
+		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(p)
+		b.disabled = used
+		b.pressed.connect(func() -> void:
+			r.pick_seat(s)
+			seats())
+	add.call(-1, float(d["seat"][0]), float(d["seat"][2]))
+	for s in l.size():
+		var p: Vector3 = l[s].position
+		add.call(s, p.x, p.z)
+	var names: Array = []
+	for s in t:
+		names.append(str(t[s]))
+	lab(v, "بالسيارة: " + "، ".join(names) if not names.is_empty() else "السيارة فارغة", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+
+
+# الراديو: محطاتنا، وموسيقى الجهاز
+func radio() -> void:
+	var v := open("radio", "الراديو", "radio", 600.0)
+	var s := scroll(v, 10)
+	var on: bool = game.fm >= 0
+	for i in game.Sounds.FM.size():
+		var f: Array = game.Sounds.FM[i]
+		var lit: bool = game.fm == i and not game.tunes.on
+		item(s, "radio", f[3], "%s FM   %s" % [f[1], f[4]], "شغالة" if lit else "شغّل", func() -> void:
+			game.tunes.stop()
+			game.set_fm(-1 if lit else i)
+			radio(), GOLD if lit else GREEN, true, GOLD if lit else GREEN).name = "fm_%d" % i
+	lab(s, "موسيقى جهازك", 21, GOLD)
+	for i in game.tunes.songs.size():
+		var lit: bool = game.tunes.on and game.tunes.cur == i
+		var r := row(s, 8)
+		btn(r, str(game.tunes.songs[i]["n"]), func() -> void:
+			game.set_fm(-1)
+			if lit:
+				game.tunes.stop()
+			else:
+				game.tunes.play(i)
+			radio(), GOLD if lit else BOX2, INK if lit else TXT, "note", 56.0, 19)
+		var x := btn(r, "", func() -> void:
+			game.tunes.drop(i)
+			radio(), BOX2, SUB, "close", 56.0)
+		x.size_flags_horizontal = Control.SIZE_SHRINK_END
+		x.custom_minimum_size.x = 60
+	btn(s, "ضيف أغاني من جهازك", game.tunes.pick, GREEN, Color.WHITE, "plus", 56.0, 20).name = "add"
+	if on or game.tunes.on:
+		btn(v, "اطفي الراديو", func() -> void:
+			game.tunes.stop()
+			game.set_fm(-1)
+			radio(), BOX2, TXT, "mute", 52.0, 20).name = "off"
 
 
 # ============ سياراتي ============
@@ -672,18 +830,24 @@ func garage() -> void:
 # ============ حركات ============
 
 func acts() -> void:
-	var v := open("acts", "الرقصات", "dance", 600.0)
+	var v := open("acts", "الحركات", "smile", 480.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
+	_tile(g, "سلام", "shake", func() -> void:
+		close()
+		if game.mode != "walk" or game.me.mode != "walk" or game.lad_on or game.swim_on:
+			return
+		# واحد من أهل المدينة يمي: يسلم مباشرة. وإلا أمد إيدي وانتظر
+		if game.net.around(3.0).is_empty() and game.life.shake():
+			return
+		game.me.offer()
+		if game.net.others.size() > 0:
+			toast("إيدك ممدودة. الي يمك يطلعله «سلّم على %s»" % game.net.me_name())).name = "shake"
 	for q in Data.ACTS:
 		_tile(g, q[1], q[2], func() -> void:
 			close()
-			if q[0] == "shake1":
-				if not game.life.shake():
-					toast("قرّب من شخص حتى تسلم عليه")
-			else:
-				game.last_dance = q[0]
-				game.me.act(q[0])).name = q[0]
+			game.last_dance = q[0]
+			game.me.act(q[0])).name = q[0]
 
 
 # ============ مهمات اليوم ============
@@ -1155,35 +1319,35 @@ func chat_box() -> void:
 	cbox.name = "chatbox"
 	cbox.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	cbox.add_theme_constant_override("separation", 5)
-	cbox.position = Vector2(26, 192)
-	cbox.custom_minimum_size.x = 330
-	cbox.size.x = 330
+	cbox.position = Vector2(326, 14)
+	cbox.custom_minimum_size.x = 444
+	cbox.size.x = 444
 	cbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.pad.add_child(cbox)
 	clist = VBoxContainer.new()
 	clist.add_theme_constant_override("separation", 3)
 	clist.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cbox.add_child(clist)
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", 6)
 	cbox.add_child(r)
+	cbox.add_child(clist)
 	cline = LineEdit.new()
 	cline.name = "cline"
 	cline.placeholder_text = "اكتب رسالة..."
 	cline.max_length = 90
-	cline.custom_minimum_size = Vector2(0, 42)
+	cline.custom_minimum_size = Vector2(0, 44)
 	cline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cline.text_direction = Control.TEXT_DIRECTION_RTL
 	cline.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	cline.add_theme_font_size_override("font_size", 18)
 	for q in ["normal", "focus"]:
-		cline.add_theme_stylebox_override(q, sb(Color(INK, 0.55 if q == "normal" else 0.9), 12, GOLD if q == "focus" else Color(1, 1, 1, 0.16), 10))
+		cline.add_theme_stylebox_override(q, sb(Color(INK, 0.45 if q == "normal" else 0.9), 9, GOLD if q == "focus" else Color(1, 1, 1, 0.16), 10))
 	r.add_child(cline)
 	var go := func(t: String) -> void:
 		if t.strip_edges() == "":
 			cline.release_focus()
 			return
-		if not game.net.joined:
+		if not game.net.linked():
 			toast("ماكو اتصال هسه", true)
 		elif game.net.say(t):
 			cline.text = ""
@@ -1194,10 +1358,10 @@ func chat_box() -> void:
 	cline.text_submitted.connect(go)
 	var b := Button.new()
 	b.name = "csend"
-	b.custom_minimum_size = Vector2(46, 42)
+	b.custom_minimum_size = Vector2(56, 44)
 	b.focus_mode = Control.FOCUS_NONE
 	for z in ["normal", "hover", "pressed"]:
-		b.add_theme_stylebox_override(z, sb(Color(GREEN, 0.9), 12, Color.TRANSPARENT, 4))
+		b.add_theme_stylebox_override(z, sb(Color(INK, 0.55) if z != "pressed" else Color(GREEN, 0.9), 9, Color(1, 1, 1, 0.25), 4))
 	var i := TextureRect.new()
 	i.texture = Pages.tex("ic_send")
 	i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
