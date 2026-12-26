@@ -348,7 +348,7 @@ func act(k: String) -> void:
 
 
 func act_step(moving: bool) -> void:
-	if act_on == "" or box_on():
+	if act_on == "" or fight_on():
 		return
 	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")
 	if moving:
@@ -1380,7 +1380,7 @@ var lunge := Vector3.ZERO
 signal punched
 
 
-func box_on() -> bool:
+func fight_on() -> bool:
 	return act_on in COMBO or act_on.begins_with("hurt")
 
 
@@ -1438,7 +1438,7 @@ func _toss_pose(dt: float) -> void:
 
 
 func _punch_pose(dt: float) -> void:
-	if act_on == "" or not box_on() or ap.current_animation != act_on:
+	if act_on == "" or not fight_on() or ap.current_animation != act_on:
 		return
 	var p: float = ap.current_animation_position
 	var l: float = ap.current_animation_length
