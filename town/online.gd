@@ -195,7 +195,12 @@ func _send(dt: float) -> void:
 	still = still + maxf(dt, 0.16) if same else 0.0
 	last_p = s
 	send_t = 3.0 if others.is_empty() else (0.16 if still < 0.6 else 2.0)
-	cast("p", {"s": s, "t": snappedf(clock, 0.01)})
+	var pk: Dictionary = {"s": s, "t": snappedf(clock, 0.01)}
+	# حالة السيارة بس إذا تدخّن. النسخ القديمة ما تتأثر بيها
+	var en: float = game.hood_e if int(s[0]) == 1 and game.mode == "drive" else 1.0
+	if en < 0.5:
+		pk["e"] = 0.0 if en <= 0.004 else maxf(0.01, snappedf(en, 0.01))
+	cast("p", pk)
 
 
 func _who() -> void:
@@ -297,6 +302,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 			var s: Variant = d.get("s")
 			if not (s is Array) or s.size() != 12:
 				return
+			o["e"] = num(d.get("e", 1.0), 0.0, 1.0)
 			var t: float = num(d.get("t"), 0.0, 1e7)
 			var off: float = clock - t
 			# فرق الساعتين: نمشي ويه أسرع وصول
@@ -442,6 +448,11 @@ func _body(o: Dictionary, m: int) -> void:
 
 
 func _move(dt: float) -> void:
+	# كل ما تكثر السيارات الي تدخّن قريب مني يخف دخان كل وحدة، حتى الجهاز ما يثقل
+	var smoky: int = 0
+	for o in others.values():
+		if o["car"] != null and o["car"].visible and float(o.get("e", 1.0)) < 0.5 and o["at"].distance_to(game.here()) < 90.0:
+			smoky += 1
 	for i in others.keys():
 		var o: Dictionary = others[i]
 		if clock - float(o["seen"]) > 9.0:
@@ -488,6 +499,10 @@ func _move(dt: float) -> void:
 				c.get_meta("mo").rotation.z = tilt
 			Cars.lights(c.get_meta("mo"), 2.2 if game.world.night > 0.25 else 0.0, 0.0)
 			top = float(Cars.DATA[o["c"]["k"]]["top"]) + 0.35
+			var en: float = float(o.get("e", 1.0))
+			if en < 0.5 and p.distance_to(game.here()) < 90.0:
+				var mo: Node3D = c.get_meta("mo")
+				o["ht"] = game.hood_puff(float(o.get("ht", 0.0)) - dt, en, o["c"]["k"], c.global_transform, c.global_basis.z * v, mo.get_meta("hull").position.y if mo.has_meta("hull") else 0.0, maxf(1.0, smoky / 3.0))
 		elif o["man"] != null:
 			var h: Man = o["man"]
 			h.visible = true

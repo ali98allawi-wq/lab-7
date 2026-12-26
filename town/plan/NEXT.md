@@ -90,3 +90,4 @@ Publishing: keys come from data/link.bin inside his city APK (never commit them)
 - No dents at all (his wish: cars never deform). Condition `e`: under 0.5 white hood smoke, 0 = black smoke and crawl ~10 km/h (`car.crawl`).
 - Steering: `side` = grip * 1.62, angle from speed (`lim`), full steer cuts gas. 50 km/h about 60 deg/s, 80 about 45. No rollover in bench.
 - Freeze at night (his video, dark crossing -> lamp street): each count of lamps/headlights on an object needs its own GPU pipeline (0, 1, more). `_warm_city` + `_warm_lights` draw all of them behind the loading bar. `p:roll` test: 88 new pipelines while driving -> 8. Not proven on the tablet yet; `rec.gd` now logs "freeze" with the real length and pipeline counts.
+- Hood smoke is shared: "p" packet has an extra `e` only under 0.5 (old clients ignore it); `game.hood_puff` draws it for everybody.

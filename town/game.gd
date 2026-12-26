@@ -1465,7 +1465,7 @@ func _sail(dt: float) -> void:
 	if absf(boat_v) > 1.0 and Engine.get_process_frames() % 3 == 0:
 		_puff(p - f * 2.2 + Vector3(0, 0.05, 0), -f * 3.0, 6.0)
 
-const PUFFS := 130
+const PUFFS := 240
 var sm_mm: MultiMesh
 var sm_p: Array = []
 var sm_i: int = 0
@@ -1515,24 +1515,30 @@ func _puff(at: Vector3, v: Vector3, slip: float) -> void:
 
 # دخان البنيد: أبيض من تنزل حالة السيارة عن النص ويكثر شوية شوية، وأسود كثيف من توصل صفر
 var hood_t: float = 0.0
+# الي نرسله للاعبين الباقين حتى يشوفون دخان سيارتي
+var hood_e: float = 1.0
 
 
 func _hood_smoke(dt: float, en: float) -> void:
-	if en >= 0.5 or not car.on or not bool(S["set"].get("fx", true)):
+	hood_e = clampf(en, 0.0, 1.0) if car.on else 1.0
+	if hood_e >= 0.5:
 		return
-	hood_t -= dt
-	if hood_t > 0.0:
-		return
+	hood_t = hood_puff(hood_t - dt, hood_e, car.kind, car.get_global_transform_interpolated(), car.linear_velocity, car.hull_y, 1.0)
+
+
+# نفس الدخان لسيارتي ولسيارات اللاعبين. ترجع الوقت لحد النفخة الجاية
+func hood_puff(wait: float, en: float, kind: String, ct: Transform3D, vel: Vector3, hy: float, thin: float) -> float:
+	if wait > 0.0 or not bool(S["set"].get("fx", true)):
+		return wait
 	var dead: bool = en <= 0.004
 	var bad: float = 1.0 if dead else 1.0 - en * 2.0
-	hood_t = 0.055 if dead else lerpf(0.20, 0.075, bad)
-	var h: Array = Cars.HOOD.get(car.kind, [0.62, 0.15])
-	var ct: Transform3D = car.get_global_transform_interpolated()
-	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not car.two else 0.0, float(h[0]) + car.hull_y * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
+	var h: Array = Cars.HOOD.get(kind, [0.62, 0.15])
+	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not Cars.TWO.has(kind) else 0.0, float(h[0]) + hy * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
 	# يطلع لفوگ ويتأخر عن السيارة ويه الهوا
-	var v: Vector3 = car.linear_velocity * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
+	var v: Vector3 = vel * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
 	sm_p[sm_i] = [p, v, 0.0, (2.3 if dead else lerpf(1.3, 2.1, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.38, 2.0 if dead else lerpf(1.3, 1.9, bad)]
 	sm_i = (sm_i + 1) % PUFFS
+	return (0.055 if dead else lerpf(0.20, 0.075, bad)) * thin
 
 
 func _clear_smoke() -> void:

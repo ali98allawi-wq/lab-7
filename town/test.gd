@@ -1589,6 +1589,11 @@ func p_worn(c0: Vector3, d: Vector3) -> void:
 		await wait(0.4)
 		await shot("hood_%d" % int(e * 100.0))
 		g.cy = atan2(d.x, d.z)
+	# الي ينرسل للباقين، والي يوصل منهم
+	say("smoke is sent", g.net._state()[0] == 1 and g.hood_e <= 0.004, g.hood_e)
+	await p_others(c0, d)
+	car_to(c0, atan2(d.x, d.z))
+	q["e"] = 0.0
 	g.bot = {"gas": 1.0}
 	await wait(4.0)
 	say("crawls at zero", g.car.v > 0.8 and g.car.v < 3.4, g.car.v * 3.6)
@@ -1605,6 +1610,45 @@ func p_worn(c0: Vector3, d: Vector3) -> void:
 	g.bot = {}
 	g.leave()
 	await wait(3.0)
+
+
+# ثلاث لاعبين بسيارات: سليمة، نص خربانة، خربانة. والنسخة القديمة الي ما ترسل الحالة
+func p_others(c0: Vector3, d: Vector3) -> void:
+	var N: Node = g.net
+	g.S["cars"][-1]["e"] = 1.0
+	await wait(2.2)
+	g._clear_smoke()
+	var side: Vector3 = d.cross(Vector3.UP)
+	var ids: Array = ["aabbccdd01", "aabbccdd02", "aabbccdd03", "aabbccdd04"]
+	var es: Array = [1.0, 0.25, 0.0, null]
+	var qt := Quaternion(Vector3.UP, atan2(d.x, d.z))
+	var at: Array = []
+	for i in 4:
+		at.append(c0 + d * (9.0 + 7.0 * (i / 2)) + side * (2.4 if i % 2 == 0 else -2.4))
+		N._hear("w", {"i": ids[i], "pid": "aabbccddee%02d" % i, "u": 1, "n": "لاعب %d" % i, "l": 1, "w": {"g": "m", "b": "m0", "top": "t2", "bot": "b1", "shoes": "h1"}, "c": {"k": "sedan", "c": "c9ced2", "m": {}}})
+	for f in 40:
+		for i in 4:
+			var pk: Dictionary = {"i": ids[i], "s": [1, at[i].x, at[i].y, at[i].z, 0.0, 0.0, qt.x, qt.y, qt.z, qt.w, 0.0, ""], "t": N.clock}
+			if es[i] != null:
+				pk["e"] = es[i]
+			N._hear("p", pk)
+		N._move(0.1)
+		await wait(0.1)
+	var n: Array = [0, 0, 0, 0]
+	var bad: int = 0
+	for z in g.sm_p:
+		if z[2] < 1.9 and float(z[6]) > 1.6:
+			var near: int = 0
+			for i in 4:
+				if at[i].distance_to(z[0]) < at[near].distance_to(z[0]):
+					near = i
+			n[near] += 1
+			if (float(z[5]) > 0.5) != (near == 1):
+				bad += 1
+	say("others see smoke", n[0] == 0 and n[3] == 0 and n[1] > 5 and n[2] > 12 and bad == 0, [n, bad])
+	await shot("others")
+	for i in ids:
+		N._gone(i)
 
 
 func p_bike() -> void:
