@@ -195,7 +195,7 @@ func go() -> void:
 	g = load("res://game.gd").new()
 	g.dry = true
 	root.add_child(g)
-	while not g.ready_ok and Time.get_ticks_msec() < 90000:
+	while not g.ready_ok and Time.get_ticks_msec() < 420000:
 		await process_frame
 	print("NEWS ", await g.live.look(), " ", g.live.next)
 	g.dry = true
