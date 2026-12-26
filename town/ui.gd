@@ -1244,12 +1244,40 @@ func mini_chat() -> void:
 		clist.add_child(p)
 
 
+# شلون تلعبون سوا بدون إنترنت
+func near_help() -> void:
+	var v := open("near", "اللعب بدون إنترنت", "user", 760.0, GOLD, func() -> void: settings("more"))
+	var st: Label = lab(v, game.net.status(), 21, Color("7ee2a0") if game.net.linked() else GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var tm := Timer.new()
+	tm.wait_time = 1.0
+	tm.autostart = true
+	tm.timeout.connect(func() -> void:
+		st.text = game.net.status()
+		st.add_theme_color_override("font_color", Color("7ee2a0") if game.net.linked() else GOLD))
+	v.add_child(tm)
+	var s := scroll(v, 10)
+	var l: Array = [
+		"واحد منكم بس يشغّل الهوتسبوت: إعدادات الجهاز، نقطة اتصال (Hotspot)، وشغلها",
+		"الباقين: إعدادات الجهاز، Wi-Fi، واختاروا اسم جهازه واكتبوا الرمز",
+		"إذا الجهاز گال ماكو إنترنت، اختاروا البقاء متصل",
+		"كلكم افتحوا اللعبة وادخلوا المدينة. تشوفون بعض وحدكم خلال ثواني",
+		"لازم كلكم بنفس نسخة اللعبة، وقريبين من بعض"]
+	for i in l.size():
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", sb(BOX, 14, Color.TRANSPARENT, 12))
+		s.add_child(p)
+		var r := row(p, 14)
+		lab(r, str(i + 1), 30, GOLD).custom_minimum_size.x = 34
+		var t := lab(r, l[i], 20)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
 func chat() -> void:
 	var N: Node = game.net
 	N.fresh_n = 0
 	var v := open("chat", "الدردشة", "chat", 600.0, Color("e056fd"))
-	var st: String = "أنت و%d لاعب بالمدينة" % N.others.size() if N.joined and not N.others.is_empty() else ("متصل. ماكو أحد غيرك هسه" if N.joined else ("اللعب أونلاين مطفي. شغله من الإعدادات، التحكم" if not bool(game.S["set"].get("net", true)) else "نحاول نتصل..."))
-	lab(v, st, 18, Color("7ee2a0") if N.joined else SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	lab(v, N.status(), 18, Color("7ee2a0") if N.linked() else SUB, HORIZONTAL_ALIGNMENT_CENTER)
 	var r := row(v, 10)
 	var e := LineEdit.new()
 	e.placeholder_text = "اكتب رسالة"

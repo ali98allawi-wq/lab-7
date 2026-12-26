@@ -106,6 +106,7 @@ func must() -> void:
 		game.save()
 	if game.net != null:
 		game.net.cast("x", {})
+		game.net.lan.stop()
 		game.net._drop()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	game.ui.process_mode = Node.PROCESS_MODE_ALWAYS

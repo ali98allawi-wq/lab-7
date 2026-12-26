@@ -9,6 +9,8 @@ const Account = preload("res://account.gd")
 const MAX := 14
 const LATE := 0.28
 const Crash = preload("res://crash.gd")
+const Lan = preload("res://lan.gd")
+var lan: RefCounted = Lan.new()
 var game: Node = null
 var ws: WebSocketPeer = null
 var room_n: String = "city1"
@@ -40,6 +42,33 @@ var inv: Dictionary = {}
 
 func _ready() -> void:
 	id = Crypto.new().generate_random_bytes(5).hex_encode()
+	lan.id = id
+	lan.ver = game.live.n
+	lan.hear = func(ev: String, d: Dictionary) -> void:
+		if ev != "up":
+			_hear(ev, d)
+	lan.note = func(k: String, v: int) -> void:
+		if k == "ver":
+			game.ui.toast("جهاز قريب نسخته غير نسختك. حدّثوا اللعبة حتى تلعبون سوا", true)
+		elif not joined:
+			game.ui.toast("لگينا جهاز قريب. تگدرون تلعبون سوا")
+
+
+# نگدر نرسل لأحد: بالنت أو بالهوتسبوت
+func linked() -> bool:
+	return joined or not lan.peers.is_empty()
+
+
+# سطر الحالة بالدردشة والإعدادات
+func status() -> String:
+	if not bool(game.S["set"].get("net", true)):
+		return "اللعب ويه الناس مطفي. شغله من الإعدادات، إضافات"
+	if not others.is_empty():
+		var k: int = lan.count()
+		return "أنت و%d لاعب بالمدينة" % others.size() + (" (%d قريب منك)" % k if k > 0 else "")
+	if joined:
+		return "متصل بالنت. ماكو أحد غيرك هسه"
+	return "ماكو نت. ندور على أجهزة قريبة بنفس الهوتسبوت" if lan.near() else "ماكو نت ولا هوتسبوت. تلعب لوحدك"
 
 
 func want() -> bool:
@@ -71,7 +100,8 @@ func _drop() -> void:
 	tries += 1
 	wait_t = minf(60.0, 2.0 * pow(1.7, tries))
 	for k in others.keys():
-		_gone(k)
+		if not lan.fresh(k):
+			_gone(k)
 
 
 func _tx(topic: String, ev: String, d: Dictionary) -> void:
@@ -80,6 +110,8 @@ func _tx(topic: String, ev: String, d: Dictionary) -> void:
 
 
 func cast(ev: String, d: Dictionary) -> void:
+	if not lan.peers.is_empty():
+		lan.cast(ev, d)
 	if joined:
 		d["i"] = id
 		_tx("realtime:" + room_n, "broadcast", {"type": "broadcast", "event": ev, "payload": d})
@@ -98,7 +130,27 @@ func step(_d: float) -> void:
 			_drop()
 			tries = 0
 			wait_t = 0.5
+		elif not lan.peers.is_empty():
+			cast("x", {})
+		if lan.udp != null:
+			lan.stop()
+			for k in others.keys():
+				_gone(k)
 		return
+	lan.step(dt)
+	_wire(dt)
+	if game.mode == "menu":
+		for i in others.keys():
+			if clock - float(others[i]["seen"]) > 9.0:
+				_gone(i)
+		return
+	if linked():
+		_send(dt)
+	_move(dt)
+
+
+# وصلة الإنترنت
+func _wire(dt: float) -> void:
 	if ws == null:
 		wait_t -= dt
 		if wait_t <= 0.0:
@@ -122,14 +174,6 @@ func step(_d: float) -> void:
 	if joined and beat <= 0.0:
 		beat = 25.0
 		_tx("phoenix", "heartbeat", {})
-	if game.mode == "menu":
-		for i in others.keys():
-			if clock - float(others[i]["seen"]) > 9.0:
-				_gone(i)
-		return
-	if joined:
-		_send(dt)
-	_move(dt)
 
 
 func _rx(t: String) -> void:
@@ -156,7 +200,8 @@ func _rx(t: String) -> void:
 		"phx_error", "phx_close":
 			_drop()
 		"broadcast":
-			if p.get("payload") is Dictionary:
+			# الي قريب مني يوصلني مباشرة وأسرع، فنسخة النت مالته ما نحتاجها
+			if p.get("payload") is Dictionary and not lan.fresh(str(p["payload"].get("i", ""))):
 				got += 1
 				_hear(str(p.get("event", "")), p["payload"])
 
@@ -231,7 +276,7 @@ func say(t: String) -> bool:
 	said_t = clock
 	cast("m", {"n": me_name().substr(0, 18), "t": t})
 	_log(me_name(), t, true)
-	return joined
+	return linked()
 
 
 # ============ الاستلام ============

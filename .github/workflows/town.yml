@@ -35,6 +35,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE=1 timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method gl_compatibility --rendering-driver opengl3 --fixed-fps 60 --disable-vsync --resolution 1280x720 -s test.gd > soft.log 2>&1 || true
           mv shots s2/gl; mv s2 shots
           fi
+          grep -qw lan $GITHUB_WORKSPACE/ci/want.txt && bash $GITHUB_WORKSPACE/town/tools/lan_test.sh ~/gd/godot $GITHUB_WORKSPACE > lan.log 2>&1 || true
           zip -qr $GITHUB_WORKSPACE/town.zip shots *.log
       - uses: actions/cache@v4
         if: contains(steps.w.outputs.w, 'apk')

@@ -1,1 +1,1 @@
-bld5 apk emu
+bld5 lan p:worn

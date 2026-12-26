@@ -1123,7 +1123,8 @@ func _fill(s: VBoxContainer, t: String) -> void:
 				_small(_line(s, "حذف البيانات. الفلوس والسيارات والملابس تنمسح"), "احذف", ui.wipe_ask, "wipe", RED)
 		_:
 			_part(s, "الأونلاين")
-			_check(s, "العب ويه الناس أونلاين", bool(S.get("net", true)), put.call("net"))
+			_check(s, "العب ويه الناس", bool(S.get("net", true)), put.call("net"))
+			_small(_line(s, "اللعب بدون إنترنت (هوتسبوت)"), "شلون؟", ui.near_help, "near")
 			_small(_line(s, "الأصدقاء والمحظورين"), "افتح", func() -> void: ui.pals.open(), "pals")
 			_part(s, "اللعبة")
 			_small(_line(s, "نسخة " + game.live.name_v()), "تحديث", func() -> void: game.live.press(), "update", GREEN if game.live.has() else Color.TRANSPARENT)
