@@ -1,1 +1,1 @@
-bld5 p:hurt p:pals p:walk p:folk
+bld5 p:hurt p:pals p:walk p:toss p:gate p:tale

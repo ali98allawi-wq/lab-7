@@ -19,7 +19,7 @@ if no:print('NEEDS APK:',no);sys.exit(1)
 b=io.BytesIO()
 with zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED,compresslevel=9) as z:
     for p in ch:z.write(os.path.join(d,p),p)
-    z.writestr('live.json',json.dumps(dict(n=n,note=note),ensure_ascii=False))
+    z.writestr('live.json',json.dumps(dict(n=n,v=int(os.environ.get("SHOW",n)),note=note),ensure_ascii=False))
 from cryptography.hazmat.primitives.ciphers import Cipher,algorithms,modes
 raw=b.getvalue();pad=16-len(raw)%16;raw+=bytes([pad])*pad;iv=os.urandom(16);e=Cipher(algorithms.AES(bytes.fromhex(K['aes'])),modes.CBC(iv)).encryptor();body=iv+e.update(raw)+e.finalize()
-os.makedirs(out,exist_ok=True);f=f'c{n}.bin';open(os.path.join(out,f),'wb').write(hmac.new(bytes.fromhex(K['mac']),body,hashlib.sha256).digest()+body);json.dump(dict(n=n,f=f,z=len(body)+32,t=note),open(os.path.join(out,'news.json'),'w'));print('patch',n,len(body)//1024,'KB',ch)
+os.makedirs(out,exist_ok=True);f=f'c{n}.bin';open(os.path.join(out,f),'wb').write(hmac.new(bytes.fromhex(K['mac']),body,hashlib.sha256).digest()+body);json.dump(dict(n=n,v=int(os.environ.get("SHOW",n)),f=f,z=len(body)+32,t=note),open(os.path.join(out,'news.json'),'w'));print('patch',n,len(body)//1024,'KB',ch)

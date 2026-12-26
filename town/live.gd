@@ -7,6 +7,8 @@ const BRANCH := "city"
 var game: Node = null
 var cfg: Dictionary = {}
 var n: int = 0
+# الرقم الي يشوفه اللاعب: التصليحات تبقى بنفس رقم التحديث
+var ver: int = 0
 var next: Dictionary = {}
 var busy: bool = false
 var t: float = 6.0
@@ -22,10 +24,11 @@ func _ready() -> void:
 		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://live.json"))
 		if v is Dictionary:
 			n = int(v["n"])
+			ver = int(v.get("v", n))
 
 
 func name_v() -> String:
-	return "5.0" if n == 0 else "5.0 تحديث %d" % n
+	return "5.0" if n == 0 else "5.0 تحديث %d" % ver
 
 
 # طلع من اللعبة وهي بعدها تحمّل: إذا الجهاز سدها، هذا مو خلل بالتحديث
@@ -112,7 +115,7 @@ func press() -> void:
 # شاشة كاملة: صورة، رقم التحديث، وشريط يمشي ويه التنزيل
 func _pull_all() -> void:
 	busy = true
-	var num: int = int(next["n"])
+	var num: int = int(next.get("v", next["n"]))
 	var all: float = float(next.get("z", 0.0))
 	var g: RefCounted = game.ui.gate
 	g.update_page(num, str(next.get("t", "")))
