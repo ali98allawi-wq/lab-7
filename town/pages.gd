@@ -3,6 +3,7 @@ extends RefCounted
 
 const Cars = preload("res://cars.gd")
 const Data = preload("res://goods.gd")
+const Folk = preload("res://folk.gd")
 const INK := Color("0e1217")
 const BOX := Color("1a2028")
 const BOX2 := Color("242c36")
@@ -19,6 +20,28 @@ var game: Node = null
 static var pj: Dictionary = {}
 static var pb := PackedByteArray()
 static var pt: Dictionary = {}
+static var pi: Dictionary = {}
+static var plk := Mutex.new()
+
+
+# صور القطع تنفك بخيط ثاني من بداية اللعبة
+static func warm() -> void:
+	tex("gem")
+	var l: Array = []
+	for o in Data.WEAR:
+		if not pt.has(o[1]):
+			l.append(o[1])
+	var j: Dictionary = pj
+	var b: PackedByteArray = pb
+	WorkerThreadPool.add_task(func() -> void:
+		for k in l:
+			if j.has(k):
+				var i := Image.new()
+				if i.load_webp_from_buffer(b.slice(int(j[k][0]), int(j[k][0]) + int(j[k][1]))) == OK:
+					i.generate_mipmaps()
+					plk.lock()
+					pi[k] = i
+					plk.unlock())
 
 
 # صورة من الملف المجمع
@@ -33,10 +56,15 @@ static func tex(k: String) -> Texture2D:
 		pb = f.get_buffer(f.get_length() - f.get_position())
 	if not pj.has(k):
 		return null
-	var i := Image.new()
-	if i.load_webp_from_buffer(pb.slice(int(pj[k][0]), int(pj[k][0]) + int(pj[k][1]))) != OK:
-		return null
-	i.generate_mipmaps()
+	plk.lock()
+	var i: Image = pi.get(k)
+	pi.erase(k)
+	plk.unlock()
+	if i == null:
+		i = Image.new()
+		if i.load_webp_from_buffer(pb.slice(int(pj[k][0]), int(pj[k][0]) + int(pj[k][1]))) != OK:
+			return null
+		i.generate_mipmaps()
 	pt[k] = ImageTexture.create_from_image(i)
 	return pt[k]
 
@@ -208,6 +236,13 @@ func _model() -> void:
 	shown = str(wr)
 	var l: Dictionary = game.look_of(wr)
 	l["mh"]["me"] = true
+	# القطعة الجديدة تنبني بخيط، والقديمة تبقى ظاهرة لحد ما تجهز
+	if game.stage != null:
+		var key: String = shown
+		while Folk.mesh(l["mh"], 0, false) == null:
+			await game.get_tree().process_frame
+			if shown != key or game.stage == null:
+				return
 	game.stage_show("man", {"look": l})
 
 
@@ -717,6 +752,7 @@ func hotel(tab: String = "", n: int = 0, page: int = -1) -> void:
 	if h_n == 0 or not h_n in all:
 		h_n = all[0]
 	game.net.eye(ui.spot_i * 1000 + h_n)
+	game.room.warm(1 if h_n < 300 else 2)
 	var pages: int = maxi(1, int(ceilf(l.size() / 12.0)))
 	h_page = clampi(h_page, 0, pages - 1)
 	var v := shell("hotel", ui._head()[0], "hotel", tint, 1.0)

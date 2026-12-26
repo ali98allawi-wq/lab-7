@@ -20,6 +20,7 @@ var dip_v: float = 0.0
 var fo: Array = [0.0, 0.0]
 var pel: float = 0.0
 var phase0: Dictionary = {}
+static var ph_all: Dictionary = {}
 var cap: CapsuleShape3D
 var cap_f: CapsuleShape3D
 # غرض خفيف صعد عليه: يثبت لحد ما ينزل منه
@@ -373,8 +374,10 @@ func ready_up() -> void:
 	cap_f.radius = 0.26
 	cap_f.height = 1.0
 	# وين القدم اليسار لگدام بكل حركة، حتى التبديل بين المشي والركض ما يكسر الخطوة
+	if ph_all.has(g):
+		phase0 = ph_all[g]
 	for c in ap.get_animation_list():
-		if not _loco(c):
+		if not _loco(c) or phase0.has(c):
 			continue
 		var l: float = ap.get_animation(c).length
 		var best: float = -9.0
@@ -385,6 +388,7 @@ func ready_up() -> void:
 			if z > best:
 				best = z
 				phase0[c] = i / 32.0
+	ph_all[g] = phase0
 	clip = ""
 	_play("idle_" + g, 0.0)
 

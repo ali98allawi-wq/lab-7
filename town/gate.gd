@@ -56,7 +56,7 @@ func scene(v: String) -> void:
 	if root == null:
 		root = Node3D.new()
 		game.add_child(root)
-		var c: Array = game.free_curb(game.home())
+		var c: Array = game.nav.curb(game.home())
 		ang = c[1]
 		# على الساحة يم الرصيف، والشارع والعمارات وراهم
 		at = c[0] + Vector3(-cos(ang), 0, sin(ang)) * 5.4
@@ -98,13 +98,13 @@ func _me() -> void:
 		mine.queue_free()
 	if ride != null:
 		ride.queue_free()
-	mine = _person(game.look(), 0.0 if view == "title" else -0.55, 0.45, 0.55 if view == "title" else 0.70)
+	mine = _person(game.look(), 0.0 if view == "title" else -0.15, 0.45, 0.55 if view == "title" else 0.45)
 	ride = game.cars.make_player({"k": c["k"], "c": c["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": c["m"]}, game.look(), 0 if int(S["set"]["q"]) > 0 else 1)
 	ride.get_meta("driver").visible = false
 	root.add_child(ride)
-	var x: float = -2.6 if view == "title" else 1.9
-	ride.global_position = _spot(x, -2.4 if view == "title" else -0.9)
-	ride.rotation.y = ang + (0.85 if view == "title" else -0.62)
+	var x: float = -2.6 if view == "title" else 1.85
+	ride.global_position = _spot(x, -2.4 if view == "title" else -1.9)
+	ride.rotation.y = ang + (0.85 if view == "title" else -0.50)
 
 
 func clear() -> void:
@@ -133,8 +133,8 @@ func step(dt: float) -> void:
 		t = Vector3(0.05, 1.42, 0)
 		game.cam.fov = 38.0
 	else:
-		c = Vector3(-0.4 + sw * 0.2, 1.45, 6.4 + 1.2 * (1.0 - e))
-		t = Vector3(0.95, 1.05, -0.4)
+		c = Vector3(0.1 + sw * 0.15, 1.40, 5.9 + 1.0 * (1.0 - e))
+		t = Vector3(0.45, 0.98, -0.4)
 		game.cam.fov = 40.0
 	game.cam.look_at_from_position(at + b * c, at + b * t)
 
@@ -518,115 +518,364 @@ func lobby() -> void:
 	scene("lobby")
 	var S: Dictionary = game.S
 	var w: Control = _win("lobby")
-	_shade(w, Vector2(1, 0), Vector2(0.52, 0), 0.80)
-	_shade(w, Vector2(0, 0), Vector2(0, 0.28), 0.50)
-	_shade(w, Vector2(0, 1), Vector2(0, 0.72), 0.62)
-	# بطاقة اللاعب
+	_shade(w, Vector2(0, 0), Vector2(0, 0.34), 0.55)
+	_shade(w, Vector2(0, 1), Vector2(0, 0.55), 0.80)
+	# فوگ يسار: المستوى والاسم والنقاط
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", ui.sb(Color(0.16, 0.18, 0.22, 0.52), 8, Color(1, 1, 1, 0.30), 10))
+	w.add_child(_at(pc, 0, 0, Rect2(28, 20, 330, 78)))
 	var c := HBoxContainer.new()
-	c.add_theme_constant_override("separation", 14)
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.add_child(_at(c, 0, 0, Rect2(36, 24, 560, 78)))
+	c.add_theme_constant_override("separation", 12)
+	pc.add_child(c)
 	var ring := Control.new()
-	ring.custom_minimum_size = Vector2(76, 76)
+	ring.custom_minimum_size = Vector2(56, 56)
 	c.add_child(ring)
 	ring.draw.connect(func() -> void:
-		var o := Vector2(38, 38)
-		ring.draw_circle(o, 34, Color(0.04, 0.05, 0.07, 0.65))
-		ring.draw_arc(o, 34, 0, TAU, 48, Color(1, 1, 1, 0.25), 5.0, true)
-		ring.draw_arc(o, 34, -PI / 2.0, -PI / 2.0 + TAU * clampf(float(S["xp"]) / float(game.need_xp()), 0.0, 1.0), 48, GOLD, 5.0, true)
-		game.pad.word(ring, o, str(int(S["lvl"])), 30))
+		ring.draw_circle(Vector2(28, 28), 28, Color(0.06, 0.07, 0.09, 0.8))
+		game.pad.word(ring, Vector2(28, 22), str(int(S["lvl"])), 24)
+		game.pad.word(ring, Vector2(28, 42), "المستوى", 11, SUB))
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 1)
 	c.add_child(v)
-	ui.lab(v, _name(), 27, TXT, HORIZONTAL_ALIGNMENT_LEFT)
+	ui.lab(v, _name(), 19, TXT, HORIZONTAL_ALIGNMENT_LEFT)
+	var xp := ProgressBar.new()
+	xp.show_percentage = false
+	xp.max_value = float(game.need_xp())
+	xp.value = float(S["xp"])
+	xp.custom_minimum_size.y = 9
+	xp.fill_mode = ProgressBar.FILL_BEGIN_TO_END
+	xp.add_theme_stylebox_override("background", ui.sb(Color(1, 1, 1, 0.18), 2, Color.TRANSPARENT, 0))
+	xp.add_theme_stylebox_override("fill", ui.sb(GOLD, 2, Color.TRANSPARENT, 0))
+	v.add_child(xp)
+	var xl: Label = ui.lab(v, "%d / %d" % [int(S["xp"]), game.need_xp()], 14, SUB, HORIZONTAL_ALIGNMENT_LEFT)
+	xl.text_direction = Control.TEXT_DIRECTION_LTR
+	var tm := Control.new()
+	w.add_child(_at(tm, 0, 0, Rect2(32, 104, 330, 30)))
+	var pl: int = int(S["play"])
+	var tl: Label = ui.lab(tm, "وقت اللعب  %02d:%02d" % [pl / 3600, pl / 60 % 60], 18, TXT, HORIZONTAL_ALIGNMENT_LEFT)
+	tl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# فوگ بالنص: الدردشة
+	_talk(w)
+	# فوگ يمين: الفلوس والرموز
 	var m := HBoxContainer.new()
-	m.add_theme_constant_override("separation", 8)
-	v.add_child(m)
-	m.add_child(ui.pic("cash", 24, Color("7ee2a0")))
-	ui.lab(m, Data.full(int(S["money"])), 21)
+	m.alignment = BoxContainer.ALIGNMENT_END
+	m.add_theme_constant_override("separation", 9)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(_at(m, 1, 0, Rect2(-440, 22, 408, 40)))
+	m.add_child(ui.pic("cash", 32, Color("7ee2a0")))
+	ui.lab(m, Data.full(int(S["money"])), 27)
 	var gp := Control.new()
-	gp.custom_minimum_size.x = 10
+	gp.custom_minimum_size.x = 12
 	m.add_child(gp)
-	m.add_child(ui.pg.gem(28))
-	ui.lab(m, str(int(S["gem"])), 21, Color("ffd45e"))
-	_corner(w)
-	# يمين: الدخول والأقسام
-	var r := VBoxContainer.new()
-	r.add_theme_constant_override("separation", 14)
-	r.alignment = BoxContainer.ALIGNMENT_END
-	w.add_child(_at(r, 1, 1, Rect2(-396, -620, 364, 584)))
-	var g: GridContainer = ui.grid(r, 2, 12)
+	m.add_child(ui.pg.gem(34))
+	ui.lab(m, str(int(S["gem"])), 27)
 	var gifts: int = ui.gifts()
-	for q in [["task", "المهمات", "task", tasks], ["pals", "الأصدقاء", "user", func() -> void: ui.pals.open()], ["news", "التحديثات", "bell", news], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
+	var ic := HBoxContainer.new()
+	ic.alignment = BoxContainer.ALIGNMENT_END
+	ic.add_theme_constant_override("separation", 10)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(_at(ic, 1, 0, Rect2(-440, 68, 412, 56)))
+	for q in [["task", "task", tasks, gifts], ["bug", "bug", func() -> void: game.rec.send(), 0], ["pals", "user", func() -> void: ui.pals.open(), 0], ["set", "gear", func() -> void: settings("screen"), 0], ["exit", "exit", quit, 0]]:
+		var b := Button.new()
+		b.flat = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.name = "l_" + q[0]
+		b.custom_minimum_size = Vector2(56, 56)
+		for z in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(z, ui.sb(Color(1, 1, 1, 0.22 if z == "pressed" else 0.0), 8, Color.TRANSPARENT, 0))
+		b.pressed.connect(func() -> void:
+			game.snd.hit("click", 1.0)
+			q[2].call())
+		ic.add_child(b)
+		_row(b).add_child(ui.pic(q[1], 38))
+		if int(q[3]) > 0:
+			_dot(b, str(q[3]), Vector2(34, -2))
+	# يمين: المهمات والأصدقاء والمدينة
+	var r := VBoxContainer.new()
+	r.add_theme_constant_override("separation", 12)
+	w.add_child(_at(r, 1, 0, Rect2(-346, 136, 318, 330)))
+	_banner(r, "lb_task", "المهمات", "خلص اليومية وخذ هديتك", "task", Color("6b4a24"), tasks, str(gifts) if gifts > 0 else "")
+	_banner(r, "lb_pals", "الأصدقاء", "أضف، اكتم، احظر", "shake", Color("2f6b45"), func() -> void: ui.pals.open())
+	_banner(r, "lb_city", "المدينة الجديدة", "اختار المدينة", "map", Color("28588a"), func() -> void: ui.cities(), "", "map")
+	# يسار: سياراتي وملابسي
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 12)
+	w.add_child(_at(l, 0, 0, Rect2(28, 146, 318, 330)))
+	_banner(l, "lb_wear", "شكلي وملابسي", "الي تملكها، بدّلها من هنا", "clothes", Color("5b3f8f"), closet)
+	_banner(l, "lb_acc", "حسابي", ("مسجّل بـ %s" % ("Google" if str(game.acc.tok.get("prov", "")) == "google" else "Discord")) if game.acc.on() else "سجّل حتى ينحفظ تقدمك", "key", Color("37424f"), func() -> void: settings("me"))
+	# تحت بالنص: أربع أزرار
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 12)
+	w.add_child(_at(g, 0.5, 1, Rect2(-262, -166, 524, 138)))
+	for q in [["update", "التحديثات", "update", func() -> void: game.live.press()], ["news", "الأخبار", "bell", news], ["guide", "شلون ألعب", "info", ui.welcome], ["snd", "الصوت", "sound", func() -> void: settings("snd")]]:
 		var b: Button = _glass(g, q[3])
 		b.name = "l_" + q[0]
-		b.custom_minimum_size = Vector2(0, 108)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var x := VBoxContainer.new()
-		x.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		x.alignment = BoxContainer.ALIGNMENT_CENTER
-		x.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		b.add_child(x)
-		var i: TextureRect = ui.pic(q[2], 44)
-		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		x.add_child(i)
-		ui.lab(x, q[1], 20, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-		if q[0] == "task" and gifts > 0:
-			var d := Panel.new()
-			d.add_theme_stylebox_override("panel", ui.sb(Color("5be06a"), 9, Color.TRANSPARENT, 0))
-			b.add_child(_at(d, 1, 0, Rect2(-28, 10, 18, 18)))
-	var ct: Button = _glass(r, func() -> void: ui.cities())
-	ct.custom_minimum_size.y = 84
-	ct.name = "l_city"
-	var cr: HBoxContainer = _row(ct, 14)
-	var im: TextureRect = ui.pg.photo("map", true)
-	im.custom_minimum_size = Vector2(104, 64)
-	im.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	im.clip_contents = true
-	cr.add_child(im)
-	var cv := VBoxContainer.new()
-	cv.alignment = BoxContainer.ALIGNMENT_CENTER
-	cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cv.add_theme_constant_override("separation", -4)
-	cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cr.add_child(cv)
-	ui.lab(cv, "المدينة الجديدة", 23, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
-	ui.lab(cv, "السيرفر مفتوح", 17, Color("7ee2a0"), HORIZONTAL_ALIGNMENT_RIGHT)
-	ui.btn(r, "ادخل المدينة", ui.play, GOLD, INK, "", 88.0, 34).name = "go"
-	# يسار: خروج
-	var ex: Button = _at(_glass(w, quit), 0, 1, Rect2(36, -100, 170, 64))
-	ex.name = "l_exit"
-	var er: HBoxContainer = _row(ex, 10)
-	er.add_child(ui.pic("exit", 32))
-	ui.lab(er, "خروج", 23)
-	# تحت بالنص: سيارتك وتبديلها
+		b.custom_minimum_size = Vector2(255, 63)
+		var br: HBoxContainer = _row(b, 14)
+		ui.lab(br, q[1], 23)
+		br.add_child(ui.pic(q[2], 34))
+		if q[0] == "update" and game.live.has():
+			_dot(b, "1", Vector2(238, -9))
+	# تحت يسار: السيارة الي تطلع بيها
 	if not S["cars"].is_empty():
 		var q: Dictionary = S["cars"][clampi(int(S["cur"]), 0, S["cars"].size() - 1)]
+		var bx := PanelContainer.new()
+		bx.add_theme_stylebox_override("panel", ui.sb(Color(0.05, 0.06, 0.08, 0.62), 8, Color(1, 1, 1, 0.22), 8))
+		w.add_child(_at(bx, 0, 1, Rect2(28, -108, 318, 80)))
 		var b := HBoxContainer.new()
-		b.alignment = BoxContainer.ALIGNMENT_CENTER
-		b.add_theme_constant_override("separation", 14)
-		b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		w.add_child(_at(b, 0.42, 1, Rect2(-250, -100, 500, 64)))
+		b.add_theme_constant_override("separation", 8)
+		bx.add_child(b)
 		for i in 3:
 			if i == 1:
-				var bx := PanelContainer.new()
-				bx.add_theme_stylebox_override("panel", ui.sb(Color(0.05, 0.06, 0.08, 0.6), 8, Color.TRANSPARENT, 10))
-				bx.custom_minimum_size.x = 300
-				b.add_child(bx)
 				var bv := VBoxContainer.new()
-				bv.add_theme_constant_override("separation", -4)
+				bv.add_theme_constant_override("separation", -3)
 				bv.alignment = BoxContainer.ALIGNMENT_CENTER
-				bx.add_child(bv)
-				ui.lab(bv, str(game.Cars.DATA[q["k"]].get("n", "سيارتك")), 21, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+				bv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				b.add_child(bv)
+				ui.lab(bv, "سيارة أبو الليل" if q.get("lent", false) else str(game.Cars.DATA[q["k"]].get("n", "سيارتك")), 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 				ui.lab(bv, "%d من %d   بانزين %d%%" % [int(S["cur"]) + 1, S["cars"].size(), int(float(q["f"]) * 100.0)], 16, SUB, HORIZONTAL_ALIGNMENT_CENTER)
-			elif S["cars"].size() > 1:
+			else:
 				var d: int = -1 if i == 0 else 1
-				var n: Button = _glass(b, func() -> void:
+				var n: Button = ui.btn(b, "", func() -> void:
 					S["cur"] = posmod(int(S["cur"]) + d, S["cars"].size())
-					lobby())
-				n.custom_minimum_size = Vector2(64, 64)
-				_row(n).add_child(ui.pic("left" if i == 0 else "right", 34))
+					lobby(), Color(1, 1, 1, 0.10), TXT, "left" if i == 0 else "right", 60.0)
+				n.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+				n.custom_minimum_size.x = 56
+				n.disabled = S["cars"].size() < 2
+	# تحت يمين: لعب
+	var go := Button.new()
+	go.name = "go"
+	go.focus_mode = Control.FOCUS_NONE
+	for z in [["normal", Color("ffd92e")], ["hover", Color("ffd92e")], ["pressed", Color("fff08a")]]:
+		go.add_theme_stylebox_override(z[0], ui.sb(z[1], 8, Color(1, 1, 1, 0.55), 6))
+	go.pressed.connect(func() -> void:
+		game.snd.hit("click", 1.0)
+		ui.play())
+	w.add_child(_at(go, 1, 1, Rect2(-346, -108, 318, 80)))
+	var gr: HBoxContainer = _row(go, 18)
+	ui.lab(gr, "لعب", 36, INK)
+	var tri := Control.new()
+	tri.custom_minimum_size = Vector2(30, 34)
+	tri.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tri.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tri.draw.connect(func() -> void: tri.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(30, 17), Vector2(0, 34)]), INK))
+	gr.add_child(tri)
+	if gifts > 0:
+		var gb: Button = ui.btn(w, "عندك هدايا، خذها", tasks, Color("ffd92e"), INK, "gift", 56.0, 21)
+		gb.name = "l_gift"
+		_at(gb, 1, 1, Rect2(-346, -178, 318, 58))
+
+
+func _dot(b: Control, t: String, p: Vector2) -> void:
+	var d := Control.new()
+	d.position = p
+	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	d.draw.connect(func() -> void:
+		d.draw_circle(Vector2(12, 12), 12, Color("3fcf83"))
+		game.pad.word(d, Vector2(12, 12), t, 15))
+	b.add_child(d)
+
+
+# بطاقة ملونة: اسم وسطر وأيقونة كبيرة
+func _banner(p: Node, nm: String, a1: String, b1: String, k1: String, c: Color, cb: Callable, dot: String = "", pic: String = "") -> void:
+	var b := Button.new()
+	b.name = nm
+	b.focus_mode = Control.FOCUS_NONE
+	b.clip_contents = false
+	b.custom_minimum_size.y = 96
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for z in ["normal", "hover", "pressed"]:
+		b.add_theme_stylebox_override(z, ui.sb(Color(c.lightened(0.15) if z == "pressed" else c, 0.88), 6, Color(1, 1, 1, 0.34), 0))
+	b.pressed.connect(func() -> void:
+		game.snd.hit("click", 1.0)
+		cb.call())
+	p.add_child(b)
+	if pic != "":
+		var im: TextureRect = ui.pg.photo(pic, true)
+		im.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		im.offset_left = 2
+		im.offset_top = 2
+		im.offset_right = -2
+		im.offset_bottom = -2
+		im.modulate = Color(0.55, 0.6, 0.66)
+		im.clip_contents = true
+		b.add_child(im)
+	var r: HBoxContainer = _row(b, 14)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", -2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.add_child(v)
+	ui.lab(v, a1, 24, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	ui.lab(v, b1, 15, Color(1, 1, 1, 0.78), HORIZONTAL_ALIGNMENT_RIGHT)
+	r.add_child(ui.pic(k1, 50))
+	if dot != "":
+		_dot(b, dot, Vector2(-8, -8))
+
+
+# الدردشة قبل الدخول: نفس دردشة المدينة
+var tlist: VBoxContainer = null
+
+
+func _talk(w: Control) -> void:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(_at(v, 0.5, 0, Rect2(-240, 26, 480, 150)))
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", 6)
+	v.add_child(r)
+	var e := LineEdit.new()
+	e.name = "tline"
+	e.placeholder_text = "اكتب رسالتك"
+	e.max_length = 90
+	e.custom_minimum_size.y = 50
+	e.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	e.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	e.text_direction = Control.TEXT_DIRECTION_RTL
+	e.add_theme_font_size_override("font_size", 19)
+	for z in ["normal", "focus"]:
+		e.add_theme_stylebox_override(z, ui.sb(Color(0.08, 0.09, 0.11, 0.78), 5, LITE if z == "focus" else Color.TRANSPARENT, 10))
+	r.add_child(e)
+	var send := func(t: String) -> void:
+		if t.strip_edges() == "":
+			return
+		if not game.net.joined:
+			ui.toast("بعدنا ما اتصلنا. انتظر ثانية", true)
+		elif game.net.say(t):
+			e.text = ""
+			e.release_focus()
+		else:
+			ui.toast("شوية شوية، انتظر ثانية")
+	e.text_submitted.connect(send)
+	var b: Button = _glass(r, func() -> void: send.call(e.text))
+	b.custom_minimum_size = Vector2(62, 50)
+	var ar := TextureRect.new()
+	ar.texture = ui.Pages.tex("ic_send")
+	ar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ar.custom_minimum_size = Vector2(30, 30)
+	ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_row(b).add_child(ar)
+	tlist = VBoxContainer.new()
+	tlist.add_theme_constant_override("separation", 3)
+	tlist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(tlist)
+	talk_fill()
+
+
+func talk_fill() -> void:
+	if tlist == null or not is_instance_valid(tlist):
+		return
+	for c in tlist.get_children():
+		tlist.remove_child(c)
+		c.queue_free()
+	var l: Array = game.net.log_l
+	for i in range(maxi(0, l.size() - 2), l.size()):
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", ui.sb(Color(0.06, 0.07, 0.09, 0.62), 5, Color.TRANSPARENT, 6))
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tlist.add_child(p)
+		var t: Label = ui.lab(p, "%s: %s" % [l[i][0], l[i][1]], 18, Color("ffe08a"), HORIZONTAL_ALIGNMENT_RIGHT)
+		t.clip_text = true
+
+
+# خزانة اللاعب: الي يملكها بس
+func closet() -> void:
+	for s in game.world.J["spot"]:
+		if s["k"] == "clothes":
+			ui.spot = s
+			break
+	ui.pg.wear_open()
+	ui.pg.mine = true
+	ui.pg.wear()
+
+
+# ============ شاشة الصورة: التحميل والتحديث ============
+
+func art(kind: String) -> Control:
+	var w: Control = _win(kind)
+	var bg := ColorRect.new()
+	bg.color = Color("0c1016")
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	w.add_child(bg)
+	var im: TextureRect = ui.pg.photo("hero", true)
+	im.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	w.add_child(im)
+	_shade(w, Vector2(0, 1), Vector2(0, 0.45), 0.94)
+	_shade(w, Vector2(0, 0), Vector2(0, 0.25), 0.45)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.anchor_right = 1.0
+	v.anchor_top = 1.0
+	v.anchor_bottom = 1.0
+	v.offset_left = 60
+	v.offset_right = -60
+	v.offset_top = -176
+	v.offset_bottom = -34
+	w.add_child(v)
+	var r1 := HBoxContainer.new()
+	v.add_child(r1)
+	var num: Label = ui.lab(r1, "", 20, SUB, HORIZONTAL_ALIGNMENT_LEFT)
+	num.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	num.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	var head: Label = ui.lab(r1, "", 44, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.001
+	b.custom_minimum_size.y = 14
+	b.add_theme_stylebox_override("background", ui.sb(Color(1, 1, 1, 0.18), 3, Color.TRANSPARENT, 0))
+	b.add_theme_stylebox_override("fill", ui.sb(GOLD, 3, Color.TRANSPARENT, 0))
+	v.add_child(b)
+	var r2 := HBoxContainer.new()
+	r2.add_theme_constant_override("separation", 14)
+	v.add_child(r2)
+	var pc: Label = ui.lab(r2, "", 20, TXT, HORIZONTAL_ALIGNMENT_LEFT)
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var line: Label = ui.lab(r2, "", 21, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
+	for q in [["bar", b], ["head", head], ["num", num], ["pc", pc], ["line", line], ["v", v]]:
+		w.set_meta(q[0], q[1])
+	return w
+
+
+func update_page(n: int, t: String) -> void:
+	var was: String = ui.kind
+	if game.stage != null:
+		game.stage_clear()
+	var w: Control = art("update")
+	w.set_meta("was", was)
+	(w.get_meta("head") as Label).text = "تحديث %d" % n
+	(w.get_meta("num") as Label).text = "عندك " + game.live.name_v()
+	(w.get_meta("line") as Label).text = t if t != "" else "ننزل التحديث"
+
+
+func update_bar(x: float, t: String) -> void:
+	if ui.kind != "update":
+		return
+	(ui.win.get_meta("bar") as ProgressBar).value = x
+	(ui.win.get_meta("pc") as Label).text = "%d%%   %s" % [int(x * 100.0), t]
+
+
+func update_fail(again: Callable) -> void:
+	if ui.kind != "update":
+		return
+	(ui.win.get_meta("line") as Label).text = "انقطع النت والتحديث ما كمل"
+	var r := HBoxContainer.new()
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_theme_constant_override("separation", 14)
+	ui.win.add_child(_at(r, 0.5, 1, Rect2(-240, -250, 480, 60)))
+	ui.btn(r, "جرّب مرة ثانية", again, GOLD, INK, "update", 58.0, 21).name = "again"
+	ui.btn(r, "رجوع", func() -> void:
+		if game.mode == "menu":
+			title()
+		else:
+			ui.close(), STEEL, TXT, "", 58.0, 21).name = "no"
 
 
 func quit() -> void:

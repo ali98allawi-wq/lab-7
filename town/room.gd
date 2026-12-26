@@ -51,23 +51,52 @@ func _build(kind: int) -> void:
 
 
 # الغرفة الجاهزة room.bin: مجسم وخاماته بملف واحد
-func _from_file(kind: int) -> bool:
-	var f := FileAccess.open(src % kind, FileAccess.READ)
+# القراءة وفك الصور بخيط ثاني، تبدي من تنفتح صفحة الفندق
+var jobs: Dictionary = {}
+
+
+func warm(kind: int) -> void:
+	if jobs.has(kind) or built == kind:
+		return
+	var o: Dictionary = {}
+	var p: String = src % kind
+	jobs[kind] = [WorkerThreadPool.add_task(func() -> void: _read(p, o)), o]
+
+
+static func _read(p: String, o: Dictionary) -> void:
+	var f := FileAccess.open(p, FileAccess.READ)
 	if f == null:
-		return false
+		return
 	var hl: int = f.get_32()
 	var h: Variant = JSON.parse_string(f.get_buffer(hl).get_string_from_utf8())
 	if not (h is Dictionary):
-		return false
+		return
 	var b: PackedByteArray = f.get_buffer(int(h["z"])).decompress(int(h["r"]), FileAccess.COMPRESSION_DEFLATE)
 	var im: Array[Image] = []
 	for q in h["img"]:
 		var i := Image.new()
 		if i.load_webp_from_buffer(b.slice(int(q[0]), int(q[0]) + int(q[1]))) != OK:
-			return false
+			return
 		i.convert(Image.FORMAT_RGBA8)
 		i.generate_mipmaps()
 		im.append(i)
+	o["h"] = h
+	o["b"] = b
+	o["im"] = im
+
+
+func _from_file(kind: int) -> bool:
+	built = -1
+	warm(kind)
+	var w: Array = jobs[kind]
+	WorkerThreadPool.wait_for_task_completion(w[0])
+	jobs.erase(kind)
+	built = kind
+	if not w[1].has("im"):
+		return false
+	var h: Dictionary = w[1]["h"]
+	var b: PackedByteArray = w[1]["b"]
+	var im: Array[Image] = w[1]["im"]
 	var ta := Texture2DArray.new()
 	if ta.create_from_images(im) != OK:
 		return false

@@ -92,26 +92,58 @@ func press() -> void:
 	game.rec.ev("update", "press")
 	game.ui.toast("ندور على تحديث")
 	var ok: bool = await look()
+	busy = false
 	if not ok:
-		busy = false
 		game.ui.toast("ماكو اتصال. جرّب مرة ثانية", true)
-		return
-	if not has():
-		busy = false
+	elif not has():
 		game.ui.toast("نسختك هي الأحدث")
-		return
-	game.ui.toast("ننزل التحديث %d" % int(next["n"]))
+	else:
+		_pull_all()
+
+
+# شاشة كاملة: صورة، رقم التحديث، وشريط يمشي ويه التنزيل
+func _pull_all() -> void:
+	busy = true
+	var num: int = int(next["n"])
+	var all: float = float(next.get("z", 0.0))
+	var g: RefCounted = game.ui.gate
+	g.update_page(num, str(next.get("t", "")))
 	var z := PackedByteArray()
 	for u in _urls(str(next["f"]), str(next.get("ref", BRANCH))):
-		var b: PackedByteArray = await _pull(u[0], u[1], 90.0)
-		if not b.is_empty():
-			z = _open(b)
+		var h := HTTPRequest.new()
+		h.timeout = 0.0
+		h.use_threads = true
+		add_child(h)
+		var got: Array = []
+		h.request_completed.connect(func(r: int, c: int, _hd: PackedStringArray, b: PackedByteArray) -> void: got.append([r, c, b]))
+		if h.request(u[0], u[1]) == OK:
+			var was: int = 0
+			var idle: float = 0.0
+			while got.is_empty():
+				await get_tree().process_frame
+				var n0: int = h.get_downloaded_bytes()
+				idle = 0.0 if n0 > was else idle + get_process_delta_time()
+				was = n0
+				var full: float = float(h.get_body_size()) if h.get_body_size() > 0 else all
+				g.update_bar(clampf(float(n0) / maxf(full, 1.0), 0.0, 1.0) * 0.96, "%.1f من %.1f ميگا" % [n0 / 1048576.0, full / 1048576.0] if full > 0.0 else "%.1f ميگا" % (n0 / 1048576.0))
+				# نص دقيقة بدون ولا بايت: النت واگف
+				if idle > 30.0:
+					h.cancel_request()
+					break
+		h.queue_free()
+		if not got.is_empty() and got[0][0] == HTTPRequest.RESULT_SUCCESS and got[0][1] == 200:
+			g.update_bar(0.97, "نتأكد من الملف")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			z = _open(got[0][2])
 			if not z.is_empty():
 				break
 	busy = false
 	if z.is_empty():
-		game.ui.toast("التحديث ما نزل كامل. جرّب مرة ثانية", true)
+		g.update_fail(_pull_all)
 		return
+	g.update_bar(0.99, "نركّب التحديث")
+	await get_tree().process_frame
 	var f := FileAccess.open("user://live/new.zip", FileAccess.WRITE)
 	f.store_buffer(z)
 	f.close()
@@ -122,9 +154,12 @@ func press() -> void:
 	f = FileAccess.open("user://live/app", FileAccess.WRITE)
 	f.store_string(str(ProjectSettings.get_setting("application/config/version", "")))
 	f.close()
-	game.save()
+	if game.mode != "menu":
+		game.save()
 	game.rec.keep(false)
-	game.ui.dark("نشغّل التحديث", restart)
+	g.update_bar(1.0, "خلص. ندخل للعبة")
+	await get_tree().create_timer(0.9).timeout
+	restart()
 
 
 # الملف: 32 توقيع + 16 بداية + المشفر

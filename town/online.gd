@@ -43,7 +43,7 @@ func _ready() -> void:
 
 
 func want() -> bool:
-	return bool(game.S["set"].get("net", true)) and game.mode != "menu" and game.ready_ok and (not game.dry or on)
+	return bool(game.S["set"].get("net", true)) and (game.mode != "menu" or game.ui.gate.view == "lobby" and game.ui.gate.root != null) and game.ready_ok and (not game.dry or on)
 
 
 func me_name() -> String:
@@ -122,6 +122,11 @@ func step(_d: float) -> void:
 	if joined and beat <= 0.0:
 		beat = 25.0
 		_tx("phoenix", "heartbeat", {})
+	if game.mode == "menu":
+		for i in others.keys():
+			if clock - float(others[i]["seen"]) > 9.0:
+				_gone(i)
+		return
 	if joined:
 		_send(dt)
 	_move(dt)
@@ -360,6 +365,7 @@ func _log(n: String, t: String, mine: bool) -> void:
 		game.ui.chat_fill()
 	else:
 		game.ui.mini_chat()
+	game.ui.gate.talk_fill()
 	game.pad.queue_redraw()
 
 

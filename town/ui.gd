@@ -196,6 +196,8 @@ func close() -> void:
 		var c: Callable = on_close
 		on_close = Callable()
 		c.call()
+	elif game.mode == "menu" and gate.view == "lobby" and gate.root != null:
+		gate.lobby()
 	if game.mode != "menu":
 		game.pad.visible = true
 		game.pad.clear()
@@ -450,31 +452,11 @@ func ask(a: String, b: String, yes: String, cb: Callable, no: Callable = Callabl
 
 func loading(k: float) -> void:
 	if bar == null:
-		win = Control.new()
-		win.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		win.mouse_filter = Control.MOUSE_FILTER_STOP
-		add_child(win)
-		var bg := ColorRect.new()
-		bg.color = Color("0c1016")
-		bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		win.add_child(bg)
-		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		v.offset_left = -240
-		v.offset_right = 240
-		v.offset_top = -70
-		v.offset_bottom = 70
-		v.add_theme_constant_override("separation", 18)
-		win.add_child(v)
-		lab(v, "مزاد السيارات", 52, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-		bar = ProgressBar.new()
-		bar.show_percentage = false
-		bar.max_value = 1.0
-		bar.custom_minimum_size.y = 12
-		bar.add_theme_stylebox_override("background", sb(BOX2, 6, Color.TRANSPARENT, 0))
-		bar.add_theme_stylebox_override("fill", sb(GOLD, 6, Color.TRANSPARENT, 0))
-		v.add_child(bar)
-		lab(v, "نجهز المدينة", 21, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		win = gate.art("load")
+		bar = win.get_meta("bar")
+		(win.get_meta("head") as Label).text = "مزاد السيارات"
+		(win.get_meta("line") as Label).text = "نجهز المدينة"
+		(win.get_meta("num") as Label).text = "نسخة " + game.live.name_v()
 	bar.value = k
 
 

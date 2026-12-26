@@ -90,10 +90,17 @@ func _floor(z: Vector2, a: String, b: String, cell: float) -> void:
 	_put(p, Vector3.ZERO)
 
 
+var got: Dictionary = {}
+
+
 func _build(k: String) -> void:
-	kind = k
 	if n != null:
-		n.queue_free()
+		n.visible = false
+	kind = k
+	if got.has(k):
+		n = got[k][0]
+		env = got[k][1]
+		return
 	n = Node3D.new()
 	add_child(n)
 	env = Environment.new()
@@ -115,6 +122,7 @@ func _build(k: String) -> void:
 	rp.update_mode = ReflectionProbe.UPDATE_ONCE
 	rp.intensity = 0.75
 	n.add_child(rp)
+	got[k] = [n, env]
 
 
 func _garage() -> void:

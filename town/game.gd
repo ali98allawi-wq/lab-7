@@ -96,7 +96,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1}, "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -107,6 +107,7 @@ func _notification(w: int) -> void:
 
 # فلوس رجعت لأن الملابس القديمة انشالت
 var back_k: int = 0
+var play_t: float = 0.0
 
 
 func load_state() -> void:
@@ -162,6 +163,8 @@ func save() -> void:
 		if p.y > -1.5:
 			S["at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1), snappedf(me.yaw, 0.01)]
 	S["hour"] = snappedf(world.hour, 0.01)
+	S["play"] = int(S["play"]) + int((t - play_t))
+	play_t = t
 	_keep_cars()
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -270,6 +273,21 @@ func _ready() -> void:
 	life.setup()
 	_boats_up()
 	apply_settings()
+	ui.loading(0.94)
+	# الستوديو ينبني ويترسم مرة ورا شاشة التحميل، حتى أول فتحة للملابس ما تقطع
+	studio = Studio.new()
+	studio.game = self
+	add_child(studio)
+	Ui.Pages.warm()
+	for k in ["garage", "ward"]:
+		studio.show_kind(k)
+		me.visible = k == "ward"
+		me.global_position = Studio.DEEP + Vector3(0, 0.1, 0)
+		cam.look_at_from_position(Studio.DEEP + Vector3(0, 1.35, 3.5), Studio.DEEP + Vector3(0, 0.95, 0))
+		await _tick()
+	studio.hide_all()
+	me.global_position = home()
+	me.visible = false
 	ui.loading(1.0)
 	await _tick()
 	ready_ok = true
@@ -384,6 +402,7 @@ func begin() -> void:
 	pad.driving = false
 	if ui.cbox == null:
 		ui.chat_box()
+	play_t = t
 	call_deferred("_first_car")
 	snd.level("menu", 0.0, 1.0)
 	if int(S["tale"]) >= 0:
@@ -1962,7 +1981,10 @@ func _process(dt: float) -> void:
 		return
 	net.step(dt)
 	if mode == "menu":
-		ui.menu_cam(dt)
+		if stage != null:
+			_stage_cam(dt)
+		else:
+			ui.menu_cam(dt)
 		_sky(dt * 0.2)
 		life.step(dt)
 		return
