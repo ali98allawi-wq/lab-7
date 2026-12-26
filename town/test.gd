@@ -1679,7 +1679,7 @@ func p_mock() -> void:
 			await wait(0.1)
 	N._hear("w", {"i": id, "pid": "aabbccddee01", "u": 1, "n": "علاوي", "l": 3, "w": {"g": "m", "b": "m1", "skin": 2, "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "top": "t1", "bot": "b1", "shoes": "h1"}, "c": {}})
 	g.pad.only = ["menu", "map", "bag", "task", "bug", "update", "chat", "jump", "hit"]
-	for q in [["m_wheel", 5.5, 2.3, "", 9], ["m_dance", 4.0, 2.0, "dn_hip", 9], ["m_dance2", 4.0, 2.0, "dn_hip", 15], ["m_shake", 3.0, 1.5, "shake1", 9], ["m_shake2", 3.0, 1.5, "shake1", 13], ["m_shake3", 3.0, 1.5, "shake1", 17]]:
+	for q in [["m_wheel", 2.6, 1.5, "", 9], ["m_dance", 1.9, 1.5, "dn_hip", 9], ["m_dance2", 1.9, 1.5, "dn_hip", 15], ["m_shake2", 1.0, 1.1, "shake1", 13], ["m_shake3", 1.0, 1.1, "shake1", 17]]:
 		g.put_me(c0 + Vector3(0, 0.1, 0), yw)
 		g.cy = yw
 		await say_p.call(c0 + d * q[1] + side * q[2], yw + PI + 0.35, "", 14)
@@ -1687,6 +1687,9 @@ func p_mock() -> void:
 		g._near_step() if g.has_method("_near_step") else null
 		g.pad.near = []
 		await shot(q[0])
+		g.pad.visible = false
+		await shot(q[0] + "_c")
+		g.pad.visible = true
 	N._gone(id)
 	# الجنطة من ورا: هسه، وبدون حمالات
 	var Fk: GDScript = load("res://folk.gd")
@@ -1729,6 +1732,9 @@ func p_mock() -> void:
 	await wait(2.0)
 	g.bot = {}
 	await shot("m_drive")
+	g.pad.visible = false
+	await shot("m_drive_c")
+	g.pad.visible = true
 
 
 func p_bike() -> void:
