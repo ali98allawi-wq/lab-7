@@ -305,6 +305,7 @@ func _ready() -> void:
 		cam.look_at_from_position(Studio.DEEP + Vector3(0, 1.35, 3.5), Studio.DEEP + Vector3(0, 0.95, 0))
 		await _tick()
 	studio.hide_all()
+	await _warm_city()
 	me.global_position = home()
 	me.visible = false
 	ui.loading(1.0)
@@ -321,6 +322,85 @@ func _ready() -> void:
 func ui_map() -> Texture2D:
 	var t: Texture2D = Ui.Pages.tex("map")
 	return t if t != null else load("res://data/map.jpg")
+
+
+# أول ما ينرسم شي جديد (باص، ناس بالليل، ضوا السيارة، دخان) كرت الشاشة يجهزه وتوگف اللعبة.
+# فندور بالمدينة كلها مرة بالنهار ومرة بالليل ورا شاشة التحميل، ويه كل أنواع السيارات والدخان والأضوية
+func _warm_city() -> void:
+	var t0: int = Time.get_ticks_msec()
+	var was_h: float = world.hour
+	var show := Node3D.new()
+	add_child(show)
+	var x: float = -10.0
+	var seen: Dictionary = {}
+	for k in Life.KINDS:
+		if not seen.has(k[0]):
+			seen[k[0]] = true
+			var n: Node3D = cars.make(k[0], k[1])
+			n.position = Vector3(x, 0, 6.0)
+			show.add_child(n)
+			x += 3.2
+	x = -11.0
+	for b in Life.BIG:
+		var mi := MeshInstance3D.new()
+		mi.mesh = world.mesh(b[0])
+		mi.position = Vector3(x, 0, 16.0)
+		show.add_child(mi)
+		x += 4.4
+	var c: Dictionary = card()
+	if not c.is_empty():
+		for lv in 2:
+			var own: Node3D = cars.make_player({"k": c["k"], "c": c["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": c["m"]}, look(), lv)
+			own.position = Vector3(-2.0 + lv * 4.0, 0, 0)
+			show.add_child(own)
+	# نقاط متباعدة: كل مرة أبعد مكان عن اللي شفناه
+	var all: Array = []
+	for e in nav.edges:
+		all.append([e["p"][0], e["p"][e["p"].size() - 1]])
+	var spots: Array = [all[0]]
+	while spots.size() < 12:
+		var far: Array = all[0]
+		var fd: float = -1.0
+		for a in all:
+			var d: float = INF
+			for s in spots:
+				d = minf(d, Vector3(a[0]).distance_squared_to(s[0]))
+			if d > fd:
+				fd = d
+				far = a
+		spots.append(far)
+	me.visible = true
+	cam.fov = 62.0
+	var i: int = 0
+	for h in [12.5, 22.0]:
+		world.set_hour(h)
+		for s in spots:
+			var dir: Vector3 = (Vector3(s[1]) - Vector3(s[0])) * Vector3(1, 0, 1)
+			dir = dir.normalized() if dir.length() > 0.5 else Vector3.BACK
+			var at: Vector3 = s[0]
+			show.global_transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.z)), at + dir * 9.0)
+			me.global_position = at + dir * 5.0 + dir.cross(Vector3.UP) * 1.6
+			cam.look_at_from_position(at + Vector3(0, 2.2, 0), at + dir * 10.0 + Vector3(0, 1.0, 0))
+			world.bulb_t = 0.0
+			world.step(0.0, at)
+			_beams(false)
+			for l in beams:
+				l.visible = h > 20.0 and i % 2 == 0
+				l.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), at + Vector3(0, 0.7, 0))
+			for z in 3:
+				_puff(at + dir * 7.0, Vector3.ZERO, 9.0)
+				_smoke(0.016)
+				await get_tree().process_frame
+			i += 1
+			ui.loading(0.94 + 0.05 * i / 24.0)
+	for l in beams:
+		l.visible = false
+	for q in sm_p:
+		q[2] = 9.0
+	_smoke(0.016)
+	show.queue_free()
+	world.set_hour(was_h)
+	print("INFO warm ms ", Time.get_ticks_msec() - t0)
 
 
 func _tick() -> void:
@@ -459,8 +539,7 @@ func spawn_car(q: Dictionary, at: Vector3, yw: float) -> Car:
 	_tuned(c, q)
 	c.puffs = _puff
 	c.set_meta("card", q)
-	if q.get("dn") is Array:
-		c.dents = q["dn"]
+	q.erase("dn")
 	c.global_transform = Transform3D(Basis(Vector3.UP, yw), at)
 	c.reset_physics_interpolation()
 	fleet.append(c)
@@ -1327,7 +1406,7 @@ func _sail(dt: float) -> void:
 	if absf(boat_v) > 1.0 and Engine.get_process_frames() % 3 == 0:
 		_puff(p - f * 2.2 + Vector3(0, 0.05, 0), -f * 3.0, 6.0)
 
-const PUFFS := 90
+const PUFFS := 130
 var sm_mm: MultiMesh
 var sm_p: Array = []
 var sm_i: int = 0
@@ -1346,7 +1425,7 @@ func _smoke_up() -> void:
 	sm_mm.use_colors = true
 	var qm := QuadMesh.new()
 	var sh := Shader.new()
-	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(0.62, 0.62, 0.63); ALPHA = texture(tex, UV).a * COLOR.a; }"
+	sh.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_never, cull_disabled, shadows_disabled;\nuniform sampler2D tex : filter_linear_mipmap;\nvoid vertex() { float s = length(MODEL_MATRIX[0].xyz); float a = COLOR.r * 6.28; vec2 p = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a))) * VERTEX.xy; MODELVIEW_MATRIX = VIEW_MATRIX * mat4(vec4(INV_VIEW_MATRIX[0].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[1].xyz * s, 0.0), vec4(INV_VIEW_MATRIX[2].xyz * s, 0.0), MODEL_MATRIX[3]); VERTEX.xy = p; }\nvoid fragment() { ALBEDO = vec3(COLOR.g); ALPHA = texture(tex, UV).a * COLOR.a; }"
 	var m := ShaderMaterial.new()
 	m.shader = sh
 	m.set_shader_parameter("tex", load("res://tex/puff.png"))
@@ -1355,7 +1434,7 @@ func _smoke_up() -> void:
 	sm_mm.instance_count = PUFFS
 	sm_mm.custom_aabb = AABB(Vector3(-1000, -10, -1100), Vector3(2000, 160, 2000))
 	for i in PUFFS:
-		sm_p.append([Vector3(0, -9, 0), Vector3.ZERO, 9.0, 1.0, randf()])
+		sm_p.append([Vector3(0, -9, 0), Vector3.ZERO, 9.0, 1.0, randf(), 0.62, 1.5, 0.5, 1.9])
 		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
 		sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
 	var n := MultiMeshInstance3D.new()
@@ -1371,25 +1450,47 @@ func _puff(at: Vector3, v: Vector3, slip: float) -> void:
 	if t - sm_t < 0.022:
 		return
 	sm_t = t
-	sm_p[sm_i] = [at + Vector3(randf_range(-0.1, 0.1), 0.10, randf_range(-0.1, 0.1)), v * 0.10 + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 0.8), randf_range(-0.4, 0.4)), 0.0, clampf(slip / 14.0, 0.3, 1.0), randf()]
+	sm_p[sm_i] = [at + Vector3(randf_range(-0.1, 0.1), 0.10, randf_range(-0.1, 0.1)), v * 0.10 + Vector3(randf_range(-0.4, 0.4), randf_range(0.3, 0.8), randf_range(-0.4, 0.4)), 0.0, clampf(slip / 14.0, 0.3, 1.0), randf(), 0.62, 1.5, 0.5, 1.9]
+	sm_i = (sm_i + 1) % PUFFS
+
+
+# دخان البنيد: أبيض من تنزل حالة السيارة عن النص ويكثر شوية شوية، وأسود كثيف من توصل صفر
+var hood_t: float = 0.0
+
+
+func _hood_smoke(dt: float, en: float) -> void:
+	if en >= 0.5 or not car.on or not bool(S["set"].get("fx", true)):
+		return
+	hood_t -= dt
+	if hood_t > 0.0:
+		return
+	var dead: bool = en <= 0.004
+	var bad: float = 1.0 if dead else 1.0 - en * 2.0
+	hood_t = 0.055 if dead else lerpf(0.20, 0.075, bad)
+	var h: Array = Cars.HOOD.get(car.kind, [0.62, 0.15])
+	var ct: Transform3D = car.get_global_transform_interpolated()
+	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not car.two else 0.0, float(h[0]) + car.hull_y * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
+	# يطلع لفوگ ويتأخر عن السيارة ويه الهوا
+	var v: Vector3 = car.linear_velocity * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
+	sm_p[sm_i] = [p, v, 0.0, (1.75 if dead else lerpf(0.55, 1.25, bad)), randf(), 0.035 if dead else 0.86, 1.9, 0.28, 1.7 if dead else lerpf(1.0, 1.5, bad)]
 	sm_i = (sm_i + 1) % PUFFS
 
 
 func _smoke(dt: float) -> void:
 	for i in PUFFS:
 		var q: Array = sm_p[i]
-		if q[2] > 1.5:
+		if q[2] > float(q[6]):
 			continue
 		q[2] += dt
 		q[0] += q[1] * dt
 		q[1] *= 1.0 - dt * 1.4
-		var k: float = q[2] / 1.5
+		var k: float = q[2] / float(q[6])
 		if k >= 1.0:
 			sm_mm.set_instance_color(i, Color(0, 0, 0, 0))
 			sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -9, 0)))
 			continue
-		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (0.5 + 1.9 * sqrt(k))), q[0]))
-		sm_mm.set_instance_color(i, Color(q[4], 0, 0, 0.42 * q[3] * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4)))
+		sm_mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * (float(q[7]) + float(q[8]) * sqrt(k))), q[0]))
+		sm_mm.set_instance_color(i, Color(q[4], q[5], 0, 0.42 * q[3] * smoothstep(0.0, 0.10, k) * pow(1.0 - k, 1.4)))
 
 
 func near_car() -> Car:
@@ -2128,7 +2229,11 @@ func _drive(dt: float, ok: bool) -> void:
 		if car.on:
 			q["f"] = maxf(0.0, float(q["f"]) - km * 5.0 / 75.0 - dt * 0.00002)
 		q["d"] = maxf(0.0, float(q["d"]) - km * 0.03 * (3.0 if wet_t > 0.4 else 1.0))
-		car.tired = 0.42 if float(q["e"]) < 0.12 else 1.0
+		# فوگ النص سليمة، وتحته تضعف شوي، وبالصفر تزحف زحف لحد ما تتصلح
+		var en: float = float(q["e"])
+		car.tired = lerpf(0.72, 1.0, smoothstep(0.0, 0.5, en))
+		car.crawl = en <= 0.004
+		_hood_smoke(dt, en)
 		fuel_warn -= dt
 		if float(q["f"]) <= 0.0 and car.on:
 			car.on = false
@@ -2139,7 +2244,6 @@ func _drive(dt: float, ok: bool) -> void:
 			fuel_warn = 60.0
 			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
 	if car.hit > 1.6 and not q.is_empty():
-		q["dn"] = car.dents
 		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
 		if car.hit > 7.0:
 			hurt((car.hit - 6.0) * 2.2)

@@ -53,10 +53,6 @@ float fn(vec3 x) {
 		mix(mix(fh(i + vec3(0,0,1)), fh(i + vec3(1,0,1)), f.x), mix(fh(i + vec3(0,1,1)), fh(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 // طعجات: مكان كل وحدة بالعالم وعمقها، ومركز السيارة
-uniform int dent_n = 0;
-uniform vec4 dent[6];
-uniform vec3 dent_c;
-varying float dk;
 // كم رغوة بهذي النقطة: الجهة المرشوشة، وتسيل لجوّه بخطوط
 float foam_of(vec3 p, out float puff) {
 	vec3 q = abs(p) / foam_z;
@@ -73,19 +69,6 @@ float foam_of(vec3 p, out float puff) {
 	return max(smoothstep(need - 0.10, need + 0.10, v * 1.12 - 0.05), smoothstep(0.0, 0.5, v) * (0.5 + 0.2 * fine));
 }
 void vertex() {
-	dk = 0.0;
-	if (dent_n > 0) {
-		vec3 dw = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-		vec3 mv = vec3(0.0);
-		for (int di = 0; di < dent_n; di++) {
-			float dr = 0.42 + dent[di].w * 1.8;
-			float a = smoothstep(dr, dr * 0.15, distance(dw, dent[di].xyz)) * dent[di].w;
-			a *= 0.55 + 0.9 * fn(VERTEX * 8.0);
-			mv += normalize(dent_c - dw + vec3(0.0, 0.0001, 0.0)) * a;
-			dk = max(dk, a * 6.0);
-		}
-		VERTEX += inverse(mat3(MODEL_MATRIX)) * mv;
-	}
 	if (foam_on > 0.5) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
 		fp = vec3(w.x * foam_h.y - w.z * foam_h.x, w.y, w.x * foam_h.x + w.z * foam_h.y);
@@ -133,11 +116,7 @@ void fragment() {
 			EMISSION = mix(EMISSION, fc * 0.10, k);
 		}
 	}
-	// خدوش حوالين الطعجة
-	if (dk > 0.05) {
-		float sc = smoothstep(0.42, 0.62, fn(lp * vec3(34.0, 9.0, 34.0))) * clamp(dk, 0.0, 1.0);
-		ALBEDO = mix(ALBEDO, vec3(0.11, 0.115, 0.12), sc * 0.8);
-	}
+
 }
 "
 const GLASS_SHADER := "

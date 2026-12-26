@@ -970,5 +970,7 @@ func set_quality(q: int, cut: int = 0) -> void:
 		r[0].visibility_range_end = r[2] * k
 		r[1].visibility_range_begin = r[2] * k
 	sun.directional_shadow_max_distance = [34.0, 48.0, 62.0][q] * [1.0, 0.85, 0.70, 0.60][cut]
-	sun.shadow_enabled = true
+	# التخفيف وقت اللعب ما يشغّل ظل اللاعب مطفيه
+	if cut == 0:
+		sun.shadow_enabled = true
 	get_viewport().mesh_lod_threshold = [4.0, 3.0, 2.0][q] + cut * 0.7

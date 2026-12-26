@@ -101,6 +101,10 @@ func oops(k: String, s: String, gap: float = 8.0) -> void:
 		bad.pop_front()
 
 
+var was_ms: int = 0
+var was_pl: Array = []
+
+
 func state() -> Dictionary:
 	var p: Vector3 = game.here() if game.mode != "menu" else Vector3.ZERO
 	return {"mode": game.mode, "me": game.me.mode if game.me != null else "", "act": game.me.act_on if game.me != null else "", "lock": game.me.lock if game.me != null else "", "ui": game.ui.kind, "p": [snappedf(p.x, 0.1), snappedf(p.y, 0.1), snappedf(p.z, 0.1)], "money": game.S["money"], "av": game.S["av"], "room": game.room.num if game.mode == "room" else 0, "spot": game.spot_in}
@@ -121,8 +125,19 @@ func _process(dt: float) -> void:
 	ri = (ri + 1) % LEN
 	sec.append(dt * 1000.0)
 	sec_t += dt
-	if dt > 0.06 and skip_t < 0.0 and game.mode != "menu":
-		oops("hitch", "%d ms" % int(dt * 1000.0), 3.0)
+	# الوقت الحقيقي بين فريمين (dt مقصوص وما يبين الوگفات الطويلة)، وشگد تجهيز رسم صار بيه
+	var ms: int = Time.get_ticks_msec()
+	var gap_ms: int = ms - was_ms if was_ms > 0 else 0
+	was_ms = ms
+	var pl: Array = []
+	for m in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
+		pl.append(int(Performance.get_monitor(m)))
+	if gap_ms > 60 and skip_t < 0.0 and game.mode != "menu":
+		var df: Array = []
+		for i in pl.size():
+			df.append(pl[i] - int(was_pl[i]) if was_pl.size() == pl.size() else 0)
+		oops("hitch" if gap_ms < 400 else "freeze", "%d ms رسم %s كود %d ناس %d سيارات %d" % [gap_ms, df, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), game.life.folk.size(), game.life.tr.size()], 3.0)
+	was_pl = pl
 	if sec_t >= 5.0:
 		sec.sort()
 		var vr: RID = get_viewport().get_viewport_rid()

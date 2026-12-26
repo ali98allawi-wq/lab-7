@@ -139,9 +139,6 @@ func _bang(q: Dictionary, o: Node) -> void:
 	var far: float = b.global_position.distance_to(game.here())
 	if q["hits"] < 4 and far < 40.0:
 		game.snd.hit("stone", randf_range(0.93, 1.08), clampf(1.0 - far / 45.0, 0.1, 1.0) / float(q["hits"]))
-	if q["hits"] == 1 and o in game.fleet and o.has_method("add_dent") and not o.two:
-		# خدش خفيف، بدون كلفة تصليح
-		o.add_dent((b.global_position - o.global_position).normalized(), 0.022)
 
 
 func _physics_process(dt: float) -> void:

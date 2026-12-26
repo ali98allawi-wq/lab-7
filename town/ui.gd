@@ -795,11 +795,9 @@ func fix() -> void:
 		if game.pay(p):
 			q["e"] = 1.0
 			q["b"] = 1.0
-			q["dn"] = []
-			game.car.dents.clear()
 			game.snd.hit("weld", 1.0)
 			fix()
-			toast("سيارتك صارت مثل الجديدة"), Color("ffb020"), need > 0.01 or not game.car.dents.is_empty()).name = "fix"
+			toast("سيارتك صارت مثل الجديدة"), Color("ffb020"), need > 0.01).name = "fix"
 
 
 func wash() -> void:

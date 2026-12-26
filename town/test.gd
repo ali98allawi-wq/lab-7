@@ -1537,7 +1537,61 @@ func p_drive() -> void:
 		g.bot = {}
 		g.leave()
 		await wait(3.5)
+	await p_worn(best[0] + d * 6.0, d)
 	g.life.add_t = 0.0
+
+
+# اللفة قوية بدون انقلاب، وما تنعوج، ودخان البنيد حسب الحالة، وبالصفر تزحف
+func p_worn(c0: Vector3, d: Vector3) -> void:
+	var q: Dictionary = {"k": "sedan", "c": "24435f", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "dn": [[0, 0, 1, 0.2]], "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"].append(q)
+	g.world.stream(c0, true)
+	var b: Node3D = g.spawn_car(q, c0 + Vector3(0, 0.3, 0), atan2(d.x, d.z))
+	await wait(0.8)
+	g.put_me(b.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	say("old dents gone", not q.has("dn"))
+	for e in [1.0, 0.45, 0.2, 0.0]:
+		car_to(c0, atan2(d.x, d.z))
+		for z in g.sm_p:
+			z[2] = 9.0
+		q["e"] = e
+		g.bot = {"gas": 0.0}
+		await wait(2.2)
+		var white: int = 0
+		var black: int = 0
+		for z in g.sm_p:
+			if z[2] < 1.9 and float(z[6]) > 1.6:
+				if float(z[5]) > 0.5:
+					white += 1
+				else:
+					black += 1
+		say("hood smoke %.2f" % e, (white == 0 and black == 0) if e == 1.0 else (white > 5 and black == 0 if e > 0.0 else black > 15 and white == 0), [white, black])
+		g.cy = atan2(-d.x, -d.z) + 0.5
+		await wait(0.4)
+		await shot("hood_%d" % int(e * 100.0))
+		g.cy = atan2(d.x, d.z)
+	g.bot = {"gas": 1.0}
+	await wait(4.0)
+	say("crawls at zero", g.car.v > 0.8 and g.car.v < 3.4, g.car.v * 3.6)
+	await shot("crawl")
+	q["e"] = 1.0
+	car_to(c0, atan2(d.x, d.z))
+	await wait(0.3)
+	g.car.linear_velocity = d * 14.0
+	var y0: float = g.car.global_rotation.y
+	g.bot = {"gas": 0.0, "steer": 1.0}
+	await wait(1.0)
+	var yaw: float = rad_to_deg(absf(angle_difference(y0, g.car.global_rotation.y)))
+	say("turns into street", yaw > 45.0 and g.car.global_basis.y.y > 0.97, [yaw, g.car.global_basis.y.y])
+	g.bot = {}
+	g.leave()
+	await wait(3.0)
 
 
 func p_bike() -> void:
@@ -1612,17 +1666,6 @@ func p_dent() -> void:
 	var b: Node3D = g.spawn_car(q0, c[0] + Vector3(0, 0.2, 0), c[1])
 	await wait(0.8)
 	g.put_me(c[0] + Vector3(3.2, 0.1, 0), 0.0)
-	b.add_dent(b.global_basis.z, 0.17)
-	b.add_dent(b.global_basis.x, 0.14)
-	await wait(0.6)
-	var f: Vector3 = b.global_basis.z
-	g.cy = atan2(-f.x, -f.z) - 0.5
-	g.put_me(b.global_position + f * 3.6 + b.global_basis.x * 1.6 + Vector3(0, 0.1, 0), 0.0)
-	g.me.visible = false
-	g.cy = atan2(-f.x, -f.z) + 0.35
-	await wait(0.8)
-	await shot("88_dent")
-	g.me.visible = true
 	b.queue_free()
 	g.fleet.erase(b)
 	await wait(0.2)
@@ -2200,7 +2243,6 @@ func p_toss() -> void:
 	print("CARHIT car ", b.global_position, " aim ", g.stones.aim(), " me ", g.me.global_position)
 	g._tap("hit")
 	await wait(1.6)
-	say("stone scratches car", b.dents.size() > 0, b.dents)
 	g._tap("h_")
 
 

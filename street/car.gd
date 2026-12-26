@@ -53,6 +53,8 @@ var spec: Dictionary = {}
 var lamp: float = 0.0
 # نسبة القوة: 1 سليمة، والتعبانة أضعف
 var tired: float = 1.0
+# حالتها صفر: تزحف زحف
+var crawl: bool = false
 
 
 func setup(cars: Cars, k: String, hex: String, look: Dictionary, mk: MultiMesh) -> void:
@@ -218,16 +220,17 @@ func _physics_process(dt: float) -> void:
 	var dv: float = (linear_velocity - last_v).length()
 	if dv > 3.0:
 		pre_v = last_v
-	if get_contact_count() > 0 and dv > 2.4 and not two:
-		add_dent((last_v - linear_velocity).normalized(), clampf(dv * 0.016, 0.035, 0.19))
 	last_v = linear_velocity
 	if get_contact_count() > 0 and dv > 0.25:
 		hit = maxf(hit, dv)
 	# الستيرن: أسرع بالبطيء وأضيق بالسريع، ويعدل شوي إذا المؤخرة طلعت
+	# السيارة: زاوية التاير تنحسب من السرعة حتى تلف بأقوى لفة تتحملها المسكة، لا أقل ولا تزحلق گدام
 	var lim: float = lerpf(0.62, 0.105, smoothstep(2.0, 36.0, absf(v)))
+	if not two:
+		lim = minf(0.66, atan(base * 17.0 / maxf(v * v, 4.0)) + 0.115)
 	var slip: float = atan2(side_v, maxf(absf(v), 4.0)) if v > 3.0 else 0.0
 	var goal: float = clampf(steer_in * lim + slip * 0.55, -0.62, 0.62)
-	var rate: float = 2.6 if absf(goal) > absf(steer) else 4.2
+	var rate: float = (2.6 if two else 3.4) if absf(goal) > absf(steer) else (4.2 if two else 5.0)
 	steer = move_toward(steer, goal, rate * dt * lerpf(1.0, 0.55, smoothstep(5.0, 30.0, absf(v))))
 	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var m4: float = mass / 4.0
@@ -244,7 +247,13 @@ func _physics_process(dt: float) -> void:
 		if v < -0.8:
 			br = maxf(br, g)
 		else:
-			want = minf(push, power / maxf(absf(v), 3.0)) * g * (1.0 - smoothstep(vmax * 0.93, vmax * 1.01, v))
+			var top_v: float = vmax if not crawl else 2.6
+			want = minf(push, power / maxf(absf(v), 3.0)) * g * (1.0 - smoothstep(top_v * 0.93, top_v * 1.01, v))
+			if crawl:
+				want = minf(want, mass * 1.5)
+			if not two:
+				# الستيرن للأخير وية الغاز: السرعة تثبت تقريباً وما تكبر اللفة
+				want *= 1.0 - 0.72 * steer_in * steer_in * smoothstep(7.0, 14.0, v)
 	elif br > 0.02 and on and v < 0.8 and brake > 0.02:
 		want = -minf(4600.0, power * 0.3 / maxf(absf(v), 3.0)) * brake * (1.0 - smoothstep(9.0, 12.0, -v))
 		br = 0.0
@@ -324,9 +333,13 @@ func _physics_process(dt: float) -> void:
 		var room: float = sqrt(maxf(0.0, 1.0 - pow(minf(absf(fx) / maxf(grip, 1.0), 1.0), 2.0)))
 		# نظام ثبات: حتى والبريك قافل يبقى شوية مسكة جانبية
 		room = maxf(room, 0.62 if not hand or q["front"] else 0.34)
-		var fy: float = -signf(vs) * minf(grip * cur * room, absf(vs) * m4 / dt * 0.45)
+		# مسكة اللفة أقوى من مسكة الدفع: يدخل الشارع بدون هاند بريك
+		var side: float = grip * (1.0 if two else (1.62 if not hand or q["front"] else 1.05))
+		var fy: float = -signf(vs) * minf(side * cur * room, absf(vs) * m4 / dt * 0.45)
 		# القوة ترتفع شوي فوگ الگاع: ميلان واضح بدون انقلاب بالشارع العادي
-		apply_force(d * fx + s * fy, arm + up * -0.02)
+		# قوة اللفة تنحط قريب من مركز الثقل حتى ما تنقلب السيارة العالية
+		apply_force(d * fx, arm + up * -0.02)
+		apply_force(s * fy, arm + up * (-0.02 if two else maxf(0.0, up.dot(com - Vector3(q["p"])) * 0.62)))
 		scrub -= (s * fy).dot(go)
 		var free_w: float = vl / r
 		if lock:
@@ -336,7 +349,7 @@ func _physics_process(dt: float) -> void:
 		else:
 			q["w"] = lerpf(q["w"], free_w, minf(1.0, dt * 18.0))
 		q["spin"] = fposmod(q["spin"] + q["w"] * dt, TAU)
-		var sl: float = absf(q["w"] * r - vl) * 0.8 + maxf(0.0, absf(vs) - 1.8) * 1.1 * smoothstep(5.0, 10.0, absf(v))
+		var sl: float = absf(q["w"] * r - vl) * 0.8 + maxf(0.0, absf(vs) - (1.8 if two else maxf(1.8, absf(vl) * 0.21))) * 1.1 * smoothstep(5.0, 10.0, absf(v))
 		q["slip"] = sl
 		skid = maxf(skid, sl)
 		if spinup:
@@ -393,7 +406,6 @@ func _process(dt: float) -> void:
 	if model == null:
 		return
 	# التايرات تصعد وتنزل وحدها، والبدي يميل ويه الجسم الحقيقي
-	_show_dents()
 	if two:
 		var su2: float = 0.0
 		for q in wh:
@@ -450,50 +462,3 @@ func _process(dt: float) -> void:
 
 func kmh() -> int:
 	return int(roundf(absf(v) * 3.6))
-
-
-# الطعجات بمكان السيارة: [x, y, z, العمق]
-var dents: Array = []
-
-
-# d: اتجاه الشي الي ضربها
-func add_dent(d: Vector3, k: float) -> void:
-	var l: Vector3 = global_transform.basis.inverse() * d
-	l.y = 0.0
-	if l.length() < 0.2:
-		return
-	var dt2: Dictionary = Cars.DATA[kind]
-	var hw: float = float(dt2["w"]) * 0.96
-	var hl: float = float(dt2["l"]) * 0.97
-	var t: float = minf(hw / maxf(absf(l.x), 0.001), hl / maxf(absf(l.z), 0.001))
-	var p: Vector3 = l * t
-	if absf(p.z) > hl * 0.9:
-		p.x += randf_range(-0.45, 0.45)
-	else:
-		p.z += randf_range(-0.6, 0.6)
-	p.x = clampf(p.x, -hw, hw)
-	p.y = randf_range(0.5, 0.8) + hull_y
-	# قريبة من وحدة قديمة: تزيد عمقها
-	for q in dents:
-		if Vector3(q[0], q[1], q[2]).distance_to(p) < 0.55:
-			q[3] = minf(0.24, float(q[3]) + k * 0.6)
-			return
-	dents.append([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(k, 0.001)])
-	if dents.size() > 6:
-		dents.pop_front()
-
-
-func _show_dents() -> void:
-	var m: ShaderMaterial = model.get_meta("mat")
-	m.set_shader_parameter("dent_n", dents.size())
-	if dents.is_empty():
-		return
-	var t: Transform3D = get_global_transform_interpolated()
-	var a: PackedVector4Array = []
-	for q in dents:
-		var p: Vector3 = t * Vector3(q[0], q[1], q[2])
-		a.append(Vector4(p.x, p.y, p.z, q[3]))
-	while a.size() < 6:
-		a.append(Vector4.ZERO)
-	m.set_shader_parameter("dent", a)
-	m.set_shader_parameter("dent_c", t * Vector3(0, 0.55 + hull_y, 0))
