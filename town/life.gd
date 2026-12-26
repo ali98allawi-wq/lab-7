@@ -174,7 +174,17 @@ func _next(q: Dictionary) -> void:
 	q["bend"] = d0.angle_to(db)
 
 
+# شارع فارغ: لدرس السياقة
+func clear(at: Vector3, r: float) -> void:
+	for q in tr.duplicate():
+		if q["n"].global_position.distance_to(at) < r:
+			q["n"].queue_free()
+			tr.erase(q)
+
+
 func _spawn_car() -> void:
+	if game.tale.on == "lesson":
+		return
 	var at: Vector3 = game.here()
 	var l: Array = []
 	for i in game.nav.edges.size():

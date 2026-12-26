@@ -334,6 +334,7 @@ func lesson() -> void:
 		var c: Array = game.free_curb(game.home())
 		c0 = c[0]
 		cyaw = c[1]
+	game.life.clear(c0, 80.0)
 	var car: Node3D = game.spawn_car(q, c0 + Vector3(0, 0.12, 0), cyaw)
 	game.S["cur"] = game.S["cars"].find(q)
 	game.me.visible = false
@@ -434,6 +435,11 @@ func _teach(dt: float) -> void:
 	match k:
 		"gas":
 			done = c.global_position.distance_to(from) > 13.0
+			# داعس وما يمشي: شي گدامه سد الطريق
+			held = held + dt if absf(c.v) < 0.4 and (h.has("gas") or float(game.bot.get("gas", 0.0)) > 0.3) else 0.0
+			if held > 1.5:
+				held = 0.0
+				game.life.clear(c.global_position, 40.0)
 		"left", "right":
 			var w: float = game.pad.steer
 			if h.has(k) or (w > 0.4 if k == "right" else w < -0.4) or game.bot.get("teach", "") == k:
