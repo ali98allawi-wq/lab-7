@@ -1979,9 +1979,7 @@ func p_gate() -> void:
 	g.ui.gate.update_fail(func() -> void: pass)
 	await wait(0.2)
 	await shot("90_updfail")
-	press("no")
-	await wait(0.3)
-	say("update back", g.ui.kind == "title", g.ui.kind)
+	g.live.next = {}
 	g.ui.bar = null
 	g.ui.loading(0.6)
 	await wait(0.2)

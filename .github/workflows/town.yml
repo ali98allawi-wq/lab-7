@@ -64,6 +64,7 @@ jobs:
         run: |
           set +e; sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup; df -h / | tail -1
           cd /tmp/s; sed -i 's/architectures\/x86_64=false/architectures\/x86_64=true/; s/arm64-v8a=true/arm64-v8a=false/' export_presets.cfg
+          sed -i '0,/<application/s//<application android:usesCleartextTraffic="true"/' $(ls android/build/src/main/AndroidManifest.xml android/build/AndroidManifest.xml 2>/dev/null | head -1)
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$HOME/ks/k.p12 GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
           ~/gd/godot --headless --path . --export-release Android out/x.apk > emu.log 2>&1 || true
           python3 -c "import json,secrets;json.dump(dict(url='http://10.0.2.2:8000/',code='x',aes=secrets.token_hex(32),mac=secrets.token_hex(32)),open('/tmp/lk.json','w'))"
@@ -78,7 +79,8 @@ jobs:
           $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 5000 -cores 4 -accel on -no-snapshot -dns-server 8.8.8.8 > emu2.log 2>&1 &
           sleep 45; tail -20 emu2.log; A=$ANDROID_HOME/platform-tools/adb; timeout 120 $A wait-for-device; timeout 240 bash -c "until [ \"\$($A shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 3; done"
           timeout 200 $A install out/x2.apk >> emu.log 2>&1; sleep 75; timeout 20 $A logcat -c; timeout 20 $A shell settings put secure immersive_mode_confirmations confirmed; timeout 20 $A shell settings put system accelerometer_rotation 0; timeout 40 $A shell am start -n com.ali.mazad.city/com.godot.game.GodotAppLauncher >> emu.log 2>&1; $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2 dump xmltree --file AndroidManifest.xml out/x2.apk > emu_man.txt
-          mkdir -p emu; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14; do sleep 25; timeout 60 $A exec-out screencap -p > emu/s$(printf %02d $i).png; [ $i = 4 ] && timeout 20 $A shell input tap 1124 553; [ $i = 10 ] && timeout 20 $A shell input tap 910 553; done; cat /tmp/http.log >> emu.log
+          bash $GITHUB_WORKSPACE/town/droid/emu.sh $A >> emu.log 2>&1
+          cat /tmp/http.log >> emu.log
           timeout 60 $A logcat -d | grep -iE "godot|mazad|AndroidRuntime|FATAL|DEBUG  |config|relaunch" | head -900 > emu/cat.log; timeout 20 $A shell pidof com.ali.mazad.city >> emu.log; timeout 20 $A emu kill || true
           zip -qr $GITHUB_WORKSPACE/town.zip emu emu.log emu2.log emu_man.txt
       - name: Upload

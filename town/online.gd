@@ -268,6 +268,9 @@ static func fix_car(c: Variant) -> Dictionary:
 
 
 func _hear(ev: String, d: Dictionary) -> void:
+	if ev == "up":
+		game.live.hint(int(num(d.get("n", 0), 0.0, 1e6)))
+		return
 	var i: String = str(d.get("i", ""))
 	if i == id or i.length() != 10 or not i.is_valid_hex_number():
 		return

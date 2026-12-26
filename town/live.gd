@@ -33,6 +33,8 @@ func name_v() -> String:
 
 # طلع من اللعبة وهي بعدها تحمّل: إذا الجهاز سدها، هذا مو خلل بالتحديث
 func _notification(w: int) -> void:
+	if w == NOTIFICATION_APPLICATION_RESUMED:
+		t = minf(t, 0.5)
 	if w == NOTIFICATION_APPLICATION_PAUSED and game != null and not game.ready_ok and FileAccess.file_exists("user://live/try"):
 		var f := FileAccess.open("user://live/try", FileAccess.WRITE)
 		if f != null:
@@ -51,15 +53,84 @@ func has() -> bool:
 	return int(next.get("n", 0)) > n
 
 
+# نسخة وحدة تشتغل: القديمة ما تدخل ولا تكمل لعب
+var must_on: bool = false
+var hint_t: float = -60.0
+
+
 func _process(dt: float) -> void:
 	t -= dt
-	if t < 0.0 and not busy and game.ready_ok:
+	if t < 0.0 and not busy and not must_on and game.ready_ok:
 		t = 150.0
-		var was: bool = has()
 		await look()
-		if has() and not was:
-			game.ui.toast("نزل تحديث جديد. اضغط زر التحديث")
-			changed.emit()
+		if has():
+			must()
+
+
+# أول ما تفتح اللعبة وقبل التحميل الطويل. صح = النسخة قديمة وطلعت الشاشة
+func first() -> bool:
+	if not cfg.has("aes"):
+		return false
+	var done: Array = []
+	var ask := func() -> void:
+		done.append(await look())
+	ask.call()
+	var t0: int = Time.get_ticks_msec()
+	while done.is_empty() and Time.get_ticks_msec() - t0 < 6000:
+		await get_tree().process_frame
+	# بدون نت: إذا كنا ندري أكو أجدد منها، تبقى مسدودة
+	if not has() and FileAccess.file_exists("user://live/need"):
+		var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("user://live/need"))
+		if d is Dictionary and int(d.get("n", 0)) > n and d.has("f"):
+			next = d
+		else:
+			DirAccess.remove_absolute("user://live/need")
+	if has():
+		must()
+	return must_on
+
+
+# نوگف اللعبة، نحفظ، ونطلع شاشة التحديث. ما بيها رجوع
+func must() -> void:
+	if must_on or not cfg.has("aes"):
+		return
+	must_on = true
+	game.rec.ev("update", "must %d" % int(next["n"]))
+	var f := FileAccess.open("user://live/need", FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(next))
+		f.close()
+	# النسخة اشتغلت ووصلت للشاشة، فهي مو خربانة
+	DirAccess.remove_absolute("user://live/try")
+	if game.ready_ok and game.mode != "menu":
+		game.save()
+	if game.net != null:
+		game.net.cast("x", {})
+		game.net._drop()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	game.ui.process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().paused = true
+	game.ui.gate.must_page(int(next.get("v", next["n"])), str(next.get("t", "")), _pull_all)
+
+
+# السيرفر يگول نزل تحديث: ما نصدگه، نسأل بنفسنا
+func hint(k: int) -> void:
+	var now: float = Time.get_ticks_msec() / 1000.0
+	if k > n and now - hint_t > 20.0 and not must_on:
+		hint_t = now
+		t = randf_range(0.2, 3.0)
+		await get_tree().create_timer(75.0).timeout
+		t = minf(t, 0.0)
+
+
+# إشعارات الجهاز: التطبيق يسأل وحده حتى واللعبة مسدودة
+func bell() -> void:
+	if not Engine.has_singleton("MazadNews") or not cfg.has("aes"):
+		return
+	var l: PackedStringArray = []
+	for u in _urls("news.json", BRANCH):
+		l.append(u[0])
+	Engine.get_singleton("MazadNews").call("watch", n, "\n".join(l))
 
 
 func _pull(u: String, hd: PackedStringArray, sec: float) -> PackedByteArray:
@@ -109,7 +180,7 @@ func press() -> void:
 	elif not has():
 		game.ui.toast("نسختك هي الأحدث")
 	else:
-		_pull_all()
+		must()
 
 
 # شاشة كاملة: صورة، رقم التحديث، وشريط يمشي ويه التنزيل
@@ -165,7 +236,8 @@ func _pull_all() -> void:
 	f = FileAccess.open("user://live/app", FileAccess.WRITE)
 	f.store_string(str(ProjectSettings.get_setting("application/config/version", "")))
 	f.close()
-	if game.mode != "menu":
+	DirAccess.remove_absolute("user://live/need")
+	if game.ready_ok and game.mode != "menu":
 		game.save()
 	game.rec.keep(false)
 	g.update_bar(1.0, "خلص. ندخل للعبة")

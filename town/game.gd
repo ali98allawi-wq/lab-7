@@ -236,6 +236,11 @@ func _ready() -> void:
 	acc.game = self
 	add_child(acc)
 	acc.setup()
+	ui.loading(0.02)
+	await _tick()
+	live.bell()
+	if await live.first():
+		return
 	ui.loading(0.05)
 	await _tick()
 	world = World.new()
@@ -282,6 +287,9 @@ func _ready() -> void:
 	add_child(tale)
 	net = Online.new()
 	net.game = self
+	# كل نسخة إلها غرفتها: القديمة ما تختلط ويه الجديدة
+	if live.n > 0:
+		net.room_n = "city1-%d" % live.n
 	add_child(net)
 	_rain_up()
 	ui.loading(0.75)

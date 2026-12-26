@@ -862,20 +862,32 @@ func update_bar(x: float, t: String) -> void:
 	(ui.win.get_meta("pc") as Label).text = "%d%%   %s" % [int(x * 100.0), t]
 
 
+# نسخة قديمة: لازم ينزل التحديث حتى يدخل
+func must_page(n: int, t: String, go: Callable) -> void:
+	update_page(n, t)
+	var w: Control = ui.win
+	(w.get_meta("bar") as ProgressBar).visible = false
+	(w.get_meta("head") as Label).text = "لازم تنزل التحديث"
+	(w.get_meta("num") as Label).text = "عندك %s، والجديد تحديث %d" % [game.live.name_v(), n]
+	var l: Label = w.get_meta("line")
+	l.text = (t + "\n" if t != "" else "") + "النسخة القديمة ما تشتغل بعد. تقدمك محفوظ"
+	_two(w, "نزّل التحديث", go)
+
+
+func _two(w: Control, a: String, go: Callable) -> void:
+	var r := HBoxContainer.new()
+	r.alignment = BoxContainer.ALIGNMENT_CENTER
+	r.add_theme_constant_override("separation", 14)
+	w.add_child(_at(r, 0.5, 1, Rect2(-260, -262, 520, 62)))
+	ui.btn(r, a, go, GOLD, INK, "update", 60.0, 22).name = "again"
+	ui.btn(r, "اطلع من اللعبة", func() -> void: game.get_tree().quit(), STEEL, TXT, "", 60.0, 21).name = "no"
+
+
 func update_fail(again: Callable) -> void:
 	if ui.kind != "update":
 		return
 	(ui.win.get_meta("line") as Label).text = "انقطع النت والتحديث ما كمل"
-	var r := HBoxContainer.new()
-	r.alignment = BoxContainer.ALIGNMENT_CENTER
-	r.add_theme_constant_override("separation", 14)
-	ui.win.add_child(_at(r, 0.5, 1, Rect2(-240, -250, 480, 60)))
-	ui.btn(r, "جرّب مرة ثانية", again, GOLD, INK, "update", 58.0, 21).name = "again"
-	ui.btn(r, "رجوع", func() -> void:
-		if game.mode == "menu":
-			title()
-		else:
-			ui.close(), STEEL, TXT, "", 58.0, 21).name = "no"
+	_two(ui.win, "جرّب مرة ثانية", again)
 
 
 func quit() -> void:
