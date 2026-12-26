@@ -265,7 +265,7 @@ func title() -> void:
 	logo.add_theme_constant_override("separation", -8)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.add_child(_at(logo, 0, 0, Rect2(44, 18, 460, 130)))
-	var l1: Label = ui.lab(logo, "مزاد السيارات", 60, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	var l1: Label = ui.lab(logo, "Akkr Start", 60, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	l1.add_theme_constant_override("shadow_offset_y", 3)
 	l1.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
 	ui.lab(logo, "المدينة الجديدة", 24, TXT, HORIZONTAL_ALIGNMENT_LEFT)

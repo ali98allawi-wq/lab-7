@@ -51,8 +51,8 @@ public class NewsJob extends JobService {
             Log.i("MazadNews", "news " + n + " mine " + mine + " told " + told + " front " + MazadNews.front);
             if (n > mine) {
                 // وهو يلعب: شاشة اللعبة نفسها تكفي
-                if (n > told && !MazadNews.front && show("مزاد السيارات: نزل تحديث جديد", t)) s.edit().putInt("told", n).apply();
-            } else if (told == 0 && show("مزاد السيارات: عندك آخر تحديث", t)) s.edit().putInt("told", n).apply();
+                if (n > told && !MazadNews.front && show("نزل تحديث جديد في Akkr Start", t)) s.edit().putInt("told", n).apply();
+            } else if (told == 0 && show("عندك آخر تحديث من Akkr Start", t)) s.edit().putInt("told", n).apply();
             return;
         }
     }

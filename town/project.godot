@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="مزاد السيارات"
+config/name="Akkr Start"
 config/version="5.0.3"
 run/main_scene="res://boot.tscn"
 config/icon="res://icon.svg"

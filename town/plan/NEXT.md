@@ -98,3 +98,4 @@ Publishing: keys come from data/link.bin inside his city APK (never commit them)
 - Notifications: `town/droid/MazadNews.java` + `NewsJob.java` (JobScheduler, every 15 min, no Google services, works with the game closed). Needs APK 5.0.3+. Phone test: want.txt `bld5 apk emu`, script `town/droid/emu.sh`.
 - APK: want.txt `bld5 apk`, set `town/droid/live.json` to the current n first, then `sign.py` locally with his key (repo mazad, ci/) and link.bin/room1.bin from his last APK. Never commit those.
 - Loading/update/notification picture = his own picture (`hero` in pics.bin, `droid/res/mz_news.jpg`).
+- Game name since 26 Dec evening: Akkr Start (package id unchanged, so saves stay).
