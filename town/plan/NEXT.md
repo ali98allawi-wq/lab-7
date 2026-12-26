@@ -99,3 +99,4 @@ Publishing: keys come from data/link.bin inside his city APK (never commit them)
 - APK: want.txt `bld5 apk`, set `town/droid/live.json` to the current n first, then `sign.py` locally with his key (repo mazad, ci/) and link.bin/room1.bin from his last APK. Never commit those.
 - Loading/update/notification picture = his own picture (`hero` in pics.bin, `droid/res/mz_news.jpg`).
 - Game name since 26 Dec evening: Akkr Start (package id unchanged, so saves stay).
+- Hotspot play (city n13): `town/lan.gd`, UDP 47811, every device talks to every other, the middle one relays when two cannot reach each other. Test with three network namespaces: want.txt `lan`, `town/tools/lan_test.sh`. A new script file must be added to the update zip by hand.
