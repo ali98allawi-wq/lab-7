@@ -1,1 +1,1 @@
-bld5 p:gate
+bld5
