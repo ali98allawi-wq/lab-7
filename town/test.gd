@@ -1925,6 +1925,11 @@ func p_hurt() -> void:
 	say("punch once", h.act_on == "", h.act_on)
 	p = await run.call(p, side, 3.0, "", 1.0)
 	say("runs after punch", h._loco(h.clip), h.clip)
+	h.toss()
+	p = await run.call(p, -f, 0.0, "", 0.30)
+	await shot("98_hurt_toss")
+	p = await run.call(p, -f, 0.0, "", 0.9)
+	say("throw ends", h.toss_t < 0.0, h.toss_t)
 	N._gone(id)
 	# واحد من الشارع
 	if g.life.folk.is_empty():
