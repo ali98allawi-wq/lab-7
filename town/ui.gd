@@ -744,8 +744,8 @@ func seats() -> void:
 		var c: Color = GOLD if mine else (Color("55606e") if used else Color("2fbf71"))
 		for q in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(q, sb(Color(c, 0.95 if q != "pressed" else 0.7), 14, Color(1, 1, 1, 0.5), 4))
-		b.size = Vector2(60, 60)
-		b.position = mid + Vector2(-x * k * (1.05 if not two else 1.0), -(z - off) * k) - Vector2(30, 30)
+		b.size = Vector2(56, 56)
+		b.position = mid + Vector2(-x * k * (1.05 if not two else 1.0), -(z - off) * k) - Vector2(28, 28)
 		bx.add_child(b)
 		var p := pic("seat", 36, INK if mine else Color.WHITE)
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
@@ -757,7 +757,7 @@ func seats() -> void:
 			seats())
 	add.call(-1, float(d["seat"][0]), float(d["seat"][2]))
 	for s in l.size():
-		var p: Vector3 = l[s].position
+		var p: Vector3 = l[s].position - Cars.Human.seat_off(false) * l[s].scale.x
 		add.call(s, p.x, p.z)
 	var names: Array = []
 	for s in t:

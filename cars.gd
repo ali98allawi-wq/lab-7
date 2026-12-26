@@ -107,8 +107,8 @@ void fragment() {
 		// الإشارة: الجهة الي برّه من كل مصباح
 		float tk = abs(lp.x) < 0.12 ? max(turn.x, turn.y) : (lp.x > 0.0 ? turn.x : turn.y);
 		tk *= abs(lp.x) < 0.12 ? 1.0 : smoothstep(0.30, 0.52, abs(lp.x));
-		ALBEDO = mix(ALBEDO, vec3(1.0, 0.36, 0.0), tk);
-		EMISSION = mix(EMISSION, vec3(3.4, 1.15, 0.04), tk);
+		ALBEDO = mix(ALBEDO, vec3(0.8, 0.22, 0.0), tk);
+		EMISSION = mix(EMISSION, vec3(1.9, 0.52, 0.0), tk);
 	}
 	if (foam_on > 0.5) {
 		float pf;

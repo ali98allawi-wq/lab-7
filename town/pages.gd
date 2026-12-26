@@ -240,7 +240,7 @@ func _model() -> void:
 	if game.stage != null:
 		var key: String = shown
 		var n: int = 0
-		while n < 45 and Folk.mesh(l["mh"], 0, false) == null:
+		while n < 600 and Folk.mesh(l["mh"], 0, false) == null:
 			n += 1
 			await game.get_tree().process_frame
 			if shown != key or game.stage == null:

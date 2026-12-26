@@ -41,8 +41,15 @@ var seen: Dictionary = {}
 var sending: bool = false
 
 
+# وين راح الوقت بالوگفة: كود، تجهيز الرسم، أو انتظار الشاشة
+var tm: Array = [0, 0, 0, 0]
+
+
 func _ready() -> void:
 	process_priority = 100
+	get_tree().process_frame.connect(func() -> void: tm[0] = Time.get_ticks_msec())
+	RenderingServer.frame_pre_draw.connect(func() -> void: tm[2] = Time.get_ticks_msec())
+	RenderingServer.frame_post_draw.connect(func() -> void: tm[3] = Time.get_ticks_msec())
 	ear = Ear.new()
 	OS.add_logger(ear)
 	ring.resize(LEN)
@@ -128,6 +135,8 @@ func _process(dt: float) -> void:
 	# الوقت الحقيقي بين فريمين (dt مقصوص وما يبين الوگفات الطويلة)، وشگد تجهيز رسم صار بيه
 	var ms: int = Time.get_ticks_msec()
 	var gap_ms: int = ms - was_ms if was_ms > 0 else 0
+	# [كود هالفريم، باقي الفريم الي قبله، تجهيز رسمه، انتظار وفيزياء]
+	var cut: Array = [ms - int(tm[0]), int(tm[2]) - was_ms, int(tm[3]) - int(tm[2]), int(tm[0]) - int(tm[3])]
 	was_ms = ms
 	var pl: Array = []
 	for m in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
@@ -136,7 +145,7 @@ func _process(dt: float) -> void:
 		var df: Array = []
 		for i in pl.size():
 			df.append(pl[i] - int(was_pl[i]) if was_pl.size() == pl.size() else 0)
-		oops("hitch" if gap_ms < 400 else "freeze", "%d ms رسم %s كود %d ناس %d سيارات %d" % [gap_ms, df, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), game.life.folk.size(), game.life.tr.size()], 3.0)
+		oops("hitch" if gap_ms < 400 else "freeze", "%d ms رسم %s وقت %s ذاكرة %d صور %d ناس %d سيارات %d" % [gap_ms, df, cut, int(OS.get_static_memory_usage() / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), game.life.folk.size(), game.life.tr.size()], 3.0)
 	was_pl = pl
 	if sec_t >= 5.0:
 		sec.sort()

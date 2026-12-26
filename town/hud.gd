@@ -328,10 +328,14 @@ func _spots() -> Dictionary:
 		d["exit"] = [_r(1214, 536), 38.0 * b]
 		d["radio"] = [_l(50, 552), 23.0]
 		return d
-	d["hit"] = [_r(1062, 520), 62.0 * b]
-	d["jump"] = [_r(1210, 588), 44.0 * b]
+	# البوكس كبير بالزاوية، والقفز صغير فوگه
+	d["hit"] = [_r(1172, 596), 66.0 * b]
+	d["jump"] = [_r(1186, 472), 40.0 * b]
+	d["dots"] = [_r(1086, 446), 33.0 * b]
+	if d.has("mic"):
+		d["mic"] = [_r(1212, 384), 32.0 * b]
 	if can_ride or can_boat or can_climb:
-		d["ride"] = [_r(1214, 484), 38.0 * b]
+		d["ride"] = [_r(1040, 584), 44.0 * b]
 	return d
 
 
@@ -340,7 +344,7 @@ func pills() -> Array:
 	var o: Array = []
 	if driving or room or riding or not only.is_empty() or wheel != "":
 		return o
-	var e: Vector2 = _r(1064, 392)
+	var e: Vector2 = _r(1040, 446)
 	for i in mini(near.size(), 3):
 		var w: float = font.get_string_size(str(near[i][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 72.0
 		o.append([near[i], Rect2(e.x - w, e.y - 24.0 - 56.0 * i, w, 48.0)])
@@ -677,7 +681,7 @@ func _draw() -> void:
 			_box(c, r, k, lit)
 		else:
 			_ring(c, r, k, lit)
-		var nm: String = {"act": "smile", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car"), "dots": "close" if wheel != "" else "dots"}.get(k, k)
+		var nm: String = {"act": "smile", "jump": "leap", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car"), "dots": "close" if wheel != "" else "dots"}.get(k, k)
 		if k == "hit":
 			nm = "stone" if game.held_k == "stone" else "fist"
 		icon(self, nm, c, r * (1.22 if not k in SQ else 1.34))

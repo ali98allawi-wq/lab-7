@@ -52,3 +52,7 @@ night={
 "type": "float",
 "value": 0.0
 }
+
+[audio]
+
+driver/enable_input=true

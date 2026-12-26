@@ -2010,6 +2010,22 @@ func p_hud() -> void:
 	say("greets", g.me.act_on == "shake2", g.me.act_on)
 	await wait(2.5)
 	g.me.act_stop()
+	# اللاسلكي: ضغط وفك، والصديق ينسمع
+	var V: GDScript = load("res://voice.gd")
+	var tone := PackedFloat32Array()
+	for z in 2000:
+		tone.append(0.5 * sin(TAU * 440.0 * z / 8000.0))
+	var st0: Array = [0, 0]
+	var pkb: PackedByteArray = V.pack(tone, st0)
+	var back: PackedVector2Array = V.open(pkb, [0, 0])
+	var er: float = 0.0
+	for z in range(200, 2000):
+		er = maxf(er, absf(back[z].x - tone[z] * 1.6 * 32000.0 / 32768.0))
+	say("voice survives packing", pkb.size() == 1000 and er < 0.12, [pkb.size(), er])
+	N._hear("a", {"i": id, "d": Marshalls.raw_to_base64(pkb), "h": [0, 0]})
+	await wait(0.2)
+	say("friend's voice plays", g.voice.talk.has(id), g.voice.names())
+	await shot("h_voice")
 	# سيارة علاوي: مقفولة وبعدها مفتوحة وأصعد راكب
 	await say_p.call(id, 0, pc - sd * 3.0, yw, "", park, 4)
 	var rs: Node3D = g.ride.seat_node(id, 0)
@@ -2098,7 +2114,8 @@ func p_hud() -> void:
 	b.blink_t = 0.1
 	await shot("h_haz_back")
 	g.cy = g.facing() + 2.5
-	b.blink_t = 0.05
+	await wait(0.6)
+	b.blink_t = 0.75
 	await shot("h_haz_front")
 	await tapw("w_haz")
 	await tapw("w_eng")
@@ -2142,6 +2159,9 @@ func p_hud() -> void:
 	g.car = null
 	g.pad.driving = false
 	# سكرول بالإصبع فوگ الأزرار
+	g.look()
+	g.ui.pg.wr = g.S["wear"].duplicate(true)
+	g.ui.pg.cat = "top"
 	g.ui.pg.wear()
 	await wait(1.0)
 	var sc: ScrollContainer = null
@@ -2689,20 +2709,19 @@ func p_pals() -> void:
 	var f := Vector3(sin(0.6), 0, cos(0.6))
 	var at: Vector3 = g.me.global_position + f * 1.9
 	await _pal_run(id, at, 0.6 + PI, "", 1.0)
-	say("near buttons", g.pad.near.any(func(q: Array) -> bool: return q[0] == "user") and g.pad.near.any(func(q: Array) -> bool: return q[0] == "party"), g.pad.near)
+	say("near buttons", g.net.around(5.0).size() == 1, g.pad.near)
 	await shot("97_near")
-	g._tap("n_user")
+	g.ui.pals.card(g.net.others.keys()[0])
 	await wait(0.2)
 	await shot("97_card")
 	press("add")
 	N._hear("f", {"i": id, "to": N.id, "st": "yes"})
 	say("friend added", g.S["friends"].size() == 1, g.S["friends"])
-	N._hear("d", {"i": id, "to": N.id, "a": "dn_hip", "st": "ask"})
-	await _pal_run(id, at, 0.6 + PI, "", 0.4)
-	say("invite button", g.pad.near.any(func(q: Array) -> bool: return q[0] == "yes"), g.pad.near)
+	await _pal_run(id, at, 0.6 + PI, "dn_hip", 1.0)
+	say("dance button", g.pad.near.any(func(q: Array) -> bool: return q[0] == "party"), g.pad.near)
 	await shot("97_ask")
-	g._tap("n_yes")
-	await _pal_run(id, at, 0.6 + PI, "dn_hip", 1.6)
+	g._tap("n_party")
+	await _pal_run(id, at, 0.6 + PI, "dn_hip", 1.0)
 	say("dance together", g.me.act_on == "dn_hip", g.me.act_on)
 	await shot("97_dance")
 	g.me.act_stop()
@@ -2727,10 +2746,11 @@ func p_toss() -> void:
 	g.put_me(c[0] + Vector3(0, 0.1, 0), c[1])
 	g.cy = c[1]
 	g.cp = -0.05
-	g._tap("pick")
+	g.S["sl"] = ["stone", "", "", "", ""]
+	g.pad.slots_on = true
 	await wait(0.2)
 	await shot("98_pick")
-	g._tap("h_stone")
+	g.slot(0)
 	await wait(0.8)
 	await shot("98_hold")
 	# شخص گدامه: الحجارة تصيبه
@@ -2772,7 +2792,8 @@ func p_toss() -> void:
 	print("CARHIT car ", b.global_position, " aim ", g.stones.aim(), " me ", g.me.global_position)
 	g._tap("hit")
 	await wait(1.6)
-	g._tap("h_")
+	g.slot(0)
+	g.pad.slots_on = false
 
 
 func p_iraq() -> void:

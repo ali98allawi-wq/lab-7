@@ -554,7 +554,8 @@ static func _image(t: String, k: int) -> void:
 	lk.lock()
 	raw.erase(int(H["t"][t][0]))
 	lk.unlock()
-	if k == 1 and im.get_width() > 512:
+	# 2048 غير مضغوطة تاكل 22 ميگا للقطعة. الجلد مالتك بس يبقى كامل
+	if k == 1 and im.get_width() > 512 or k == 0 and im.get_width() > 1024 and not t.begins_with("skin"):
 		im.shrink_x2()
 	im.generate_mipmaps()
 	lk.lock()
@@ -563,8 +564,35 @@ static func _image(t: String, k: int) -> void:
 	lk.unlock()
 
 
+static var used: Dictionary = {}
+static var use_n: int = 0
+
+
+# الصور الي بعد محد يستعملها تنشال من الذاكرة. الي ملبوسة هسه تبقى لأن صاحبها ماسكها
+static func trim() -> void:
+	if texs.size() <= 34:
+		return
+	var l: Array = used.keys()
+	l.sort_custom(func(a: String, b: String) -> bool: return used[a] < used[b])
+	lk.lock()
+	for key in l:
+		if texs.size() <= 24:
+			break
+		if use_n - int(used[key]) < 14:
+			break
+		texs.erase(key)
+		used.erase(key)
+		var p: PackedStringArray = key.split("|")
+		for m in mats.keys():
+			if m.begins_with(p[0] + "|") and m.split("|")[2] == p[1]:
+				mats.erase(m)
+	lk.unlock()
+
+
 static func _tex(t: String, k: int) -> Texture2D:
 	var key: String = "%s|%d" % [t, k]
+	use_n += 1
+	used[key] = use_n
 	_image(t, k)
 	lk.lock()
 	if texs[key] is Image:
@@ -581,6 +609,8 @@ static func _mat(q: Array, t: String, p: Dictionary, w: Dictionary, k: int) -> S
 	var ba: float = {"full": 0.92, "stub": 0.42, "beard_goatee": 0.25, "beard_short": 0.7}.get(bd, 0.0)
 	var key: String = "%s|%s|%d|%s" % [t, q[1], k, (bd + hc) if slot == "skin" else slot]
 	if mats.has(key):
+		use_n += 1
+		used["%s|%d" % [t, k]] = use_n
 		return mats[key]
 	var kind: String = "skin" if slot == "skin" else ("cut" if p["cut"] else "cloth")
 	if not sh.has(kind):
@@ -686,8 +716,9 @@ static func mesh(w: Dictionary, lv: int, now: bool) -> ArrayMesh:
 	var m: ArrayMesh = _make(w, lv, r)
 	meshes[key] = m
 	order.append(key)
-	if order.size() > 60:
+	if order.size() > 26:
 		meshes.erase(order.pop_front())
+	trim()
 	return m
 
 

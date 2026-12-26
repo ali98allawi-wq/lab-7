@@ -1,1 +1,1 @@
-bld5 p:hud k:tipper,bike,race,scooter p:kinds p:cut
+bld5 p:hud p:cut p:pals p:toss p:tale p:gate p:worn p:drive p:room

@@ -120,6 +120,31 @@ func _w(x: float, z: float) -> Vector3:
 	return c0 + f * z + o * x
 
 
+# نختار مكان بالرصيف ما بي شجرة ولا عمود، حتى المشهد يبين كامل
+func _clear_spot() -> void:
+	var f := Vector3(sin(cyaw), 0, cos(cyaw))
+	var a: Vector3 = c0
+	var best: float = -1.0
+	var to: Vector3 = c0
+	for k in [0.0, 5.0, -5.0, 10.0, -10.0, 15.0, -15.0, 20.0, -20.0]:
+		var r: Array = game.nav.curb(a + f * k)
+		if absf(angle_difference(r[1], cyaw)) > 0.05 or absf(r[0].y - a.y) > 0.3:
+			continue
+		c0 = r[0]
+		var m := Vector2(_w(2.4, 2.6).x, _w(2.4, 2.6).z)
+		var near: float = 99.0
+		for q in game.world.J["trees"]:
+			near = minf(near, m.distance_to(Vector2(q[1], q[2])))
+		for q in game.world.J["lamps"]:
+			near = minf(near, m.distance_to(Vector2(q[0], q[1])))
+		if near > best + 0.3:
+			best = near
+			to = r[0]
+		if near > 6.0:
+			break
+	c0 = to
+
+
 func _actor(l: Dictionary) -> Man:
 	var m := Man.new()
 	m.lite = true
@@ -149,6 +174,7 @@ func cut() -> void:
 	var c: Array = game.free_curb(game.home())
 	c0 = c[0]
 	cyaw = c[1]
+	_clear_spot()
 	game.world.hour = 17.3
 	game.me.visible = false
 	act = _actor(game.look())
@@ -313,7 +339,9 @@ func _rush(dt: float) -> void:
 			for z in [1.45, -1.40]:
 				var p: Vector3 = _w(x, zc + z) + up * 0.02
 				if z < 0.0:
-					game._puff(p, auto.global_basis.z * v, 13.0)
+					for h in 2:
+						game.sm_t = -1.0
+						game._puff(p + Vector3(randf_range(-0.2, 0.2), 0.05 * h, randf_range(-0.3, 0.3)), auto.global_basis.z * v * 0.6, 15.0)
 				var k: int = (0 if x > 0.0 else 1) + (0 if z > 0.0 else 2)
 				while lay.size() < 4:
 					lay.append(Vector3.INF)
