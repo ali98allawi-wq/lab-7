@@ -1566,11 +1566,11 @@ func p_box() -> void:
 	# شكلي: الشعر واللحية تبين قبل الحفظ
 	g.ui.pg.face()
 	await wait(0.4)
-	for q in [["hair", "afro01"], ["hair", ""], ["beard", g.Data.BEARDS[1][0]]]:
-		g.ui.pg.wr[q[0]] = q[1]
+	for z in [["hair", "afro01"], ["hair", ""], ["beard", g.Data.BEARDS[1][0]]]:
+		g.ui.pg.wr[z[0]] = z[1]
 		g.ui.pg._redo()
 		await wait(1.2)
-		await shot("87_face_%s_%s" % q)
+		await shot("87_face_%s_%s" % z)
 	g.ui.close()
 
 
