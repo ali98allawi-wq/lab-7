@@ -108,3 +108,10 @@ Order (he said mask FIRST), one per update: 1 mask + bag, 2 boat seen by others 
 - Scrolling: list items take the touch, the ScrollContainer never sees the drag (reports show "dead_button" on clothes).
 - Pistol source he should download: Glock by 4NIK4 (Sketchfab, CC-BY, separate slide/trigger/magazine).
 - `tools/pub.py` packs updates; it needs lk.json made from the APK's link.bin (never commit it).
+
+### His notes 27 Dec 01:04 (pictures v2 in plan/look2 replace look/1-9; still wait for "بلش")
+- Wheel: person icon with "إضافة صديق", never a name. Press -> list of nearby players, press a name -> invite goes to them.
+- Distances: friend list 5 m, dance together 3 m, greet 2 m (he said 5 m or less).
+- Small bag button sits under the menu icon (top right); the 5 slots stay bottom middle, above the speed in the car.
+- Whole HUD arranged like One State (map corner, chat top middle, small square icons, small speed with fuel/repair rings beside it). He may send more reference shots.
+- After building: take real in-game shots and send them to him.
