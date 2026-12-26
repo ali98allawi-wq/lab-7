@@ -1511,7 +1511,19 @@ func p_ui() -> void:
 	g.ui.close()
 
 
+var punch_gap: Array = []
+
+
 func p_box() -> void:
+	g.me.punched.connect(func() -> void:
+		if g.life.folk.is_empty():
+			return
+		var m: Node3D = g.me
+		var o: Vector3 = g.life.folk[0]["n"].global_position
+		punch_gap = [snappedf((o - m.global_position).length(), 0.01)]
+		for a in [m.ARM_L, m.ARM_R]:
+			var h: Vector3 = (m.sk.global_transform * m.sk.get_bone_global_pose(a + 2)).origin
+			punch_gap.append(snappedf((h - m.global_position).dot(m.fwd()), 0.01)))
 	g.ui.close()
 	var c: Array = g.free_curb(g.home())
 	var o := Vector3(-cos(c[1]), 0, sin(c[1]))
@@ -1533,6 +1545,7 @@ func p_box() -> void:
 		for i in 6:
 			await wait(0.08)
 			await shot("86_box%d%d" % [n, i])
+		say("fist gap %d" % n, true, [punch_gap])
 		say("hit lands %d" % n, int(q["hits"]) == n + 1 or n == 2 and q["n"].mode != "walk", [q["hits"], g.me.act_on])
 	await wait(1.4)
 	say("back to idle", g.me.act_on == "" and g.me.lock == "", g.me.act_on)
@@ -1550,6 +1563,14 @@ func p_box() -> void:
 		var m: Node = g.stage.get_child(0)
 		say("shows " + k, str(m.look["mh"]["top"]) == str(g.Data.piece(k)[6]), m.look["mh"]["top"])
 		await shot("86_try_" + k)
+	# شكلي: الشعر واللحية تبين قبل الحفظ
+	g.ui.pg.face()
+	await wait(0.4)
+	for q in [["hair", "afro01"], ["hair", ""], ["beard", g.Data.BEARDS[1][0]]]:
+		g.ui.pg.wr[q[0]] = q[1]
+		g.ui.pg._redo()
+		await wait(1.2)
+		await shot("87_face_%s_%s" % q)
 	g.ui.close()
 
 

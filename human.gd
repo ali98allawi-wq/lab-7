@@ -508,9 +508,15 @@ func _grip(a: int, c1: float, c2: float, th: float) -> void:
 	fg_to[0 if a == ARM_L else 1] = Vector3(c1, c2, th) + (Vector3(0.42, 0.40, 0.10) if av != "" else Vector3.ZERO)
 
 
+var fist: Array[float] = [0.0, 0.0]
+var fist_to: Array[float] = [0.0, 0.0]
+
+
 func _curl(dt: float) -> void:
 	var on: bool = false
 	for i in 2:
+		if fist[i] > 0.0 or fist_to[i] > 0.0:
+			on = true
 		fg[i] = fg[i].lerp(fg_to[i], minf(1.0, dt * 9.0))
 		if fg[i].length_squared() < 0.0004 and fg_to[i] == Vector3.ZERO:
 			fg[i] = Vector3.ZERO
@@ -520,9 +526,23 @@ func _curl(dt: float) -> void:
 	if not on and not fg_on:
 		return
 	fg_on = on
+	var mh: bool = look.has("mh")
 	for i in 2:
 		var s: float = -1.0 if i == 0 else 1.0
 		var c: Vector3 = fg[i]
+		if mh:
+			# محور الطي على خط أصول الصوابع، والقبضة تنسد والإبهام فوگها
+			fist[i] = move_toward(fist[i], fist_to[i], dt * 9.0)
+			fist_to[i] = 0.0
+			var w: float = smoothstep(0.0, 1.0, fist[i])
+			var ax := Vector3(-0.167, 0.307 * -s, 0.937 * s).normalized()
+			var th := Quaternion(0.34, 0.282 * -s, 0.105 * -s, 0.891).normalized()
+			sk.set_bone_pose_rotation(FING + i * 3, Quaternion(ax, lerpf(c.x, 1.25, w)))
+			sk.set_bone_pose_rotation(FING + i * 3 + 1, Quaternion(ax, lerpf(c.y, 1.5, w)))
+			sk.set_bone_pose_rotation(FING + i * 3 + 2, Quaternion(Vector3.BACK, c.z * s).slerp(th, w))
+			sk.set_bone_pose_scale(FING + i * 3, Vector3(1, 1, lerpf(1.0, 0.9, w)))
+			sk.set_bone_pose_scale(FING + i * 3 + 1, Vector3(1, 1, lerpf(1.0, 0.8, w)))
+			continue
 		for k in 3:
 			sk.set_bone_pose_rotation(FING + i * 3 + k, Quaternion(Vector3.BACK, c[k] * s))
 

@@ -1447,8 +1447,8 @@ func _punch_pose(dt: float) -> void:
 		# خطوة لگدام ويه الضربة
 		if lunge != Vector3.ZERO and p < h:
 			global_position = _slide(global_position + lunge * minf(1.0, dt / h))
-		for q in [ARM_L, ARM_R]:
-			_grip(q, 1.5, 1.6, 0.8)
+		fist_to[0] = 1.0
+		fist_to[1] = 1.0
 		if hit_was < h and p >= h:
 			punched.emit()
 		hit_was = p

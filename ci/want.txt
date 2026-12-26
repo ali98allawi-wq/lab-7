@@ -1,1 +1,1 @@
-bld5 p:box p:folk p:walk p:online
+bld5 p:box p:cloth p:bike
