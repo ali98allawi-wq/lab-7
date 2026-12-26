@@ -502,6 +502,8 @@ func _move(dt: float) -> void:
 					h.clip = ""
 					h._play(w, 0.35)
 				h.state("walk")
+			elif str(h.act_on).begins_with("hurt"):
+				h.vel = 0.0
 			elif act != "" and (act in Data.ACT_NET or Data.ACTS.any(func(z: Array) -> bool: return z[0] == act)):
 				h.vel = 0.0
 				if h.act_on != act:

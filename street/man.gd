@@ -290,15 +290,20 @@ static var got3: bool = false
 
 # الحركات الإضافية: رقص وسباحة وگعدة وسلام
 func _extra3() -> void:
-	if not M3d.has("anim3"):
-		return
-	var h: Dictionary = M3d.head("anim3")
+	var first: bool = not (got3 and lib.has_animation("swim_m"))
+	got3 = true
+	for f in ["anim3", "anim4"]:
+		if M3d.has(f):
+			_pack(f, first or not lib.has_animation(str(M3d.head(f).keys()[0])))
+
+
+func _pack(file: String, load_it: bool) -> void:
+	var h: Dictionary = M3d.head(file)
 	for k in h:
 		moves[k] = h[k]
-	if got3 and lib.has_animation("swim_m"):
+	if not load_it:
 		return
-	got3 = true
-	var b: PackedByteArray = M3d.blob("anim3")
+	var b: PackedByteArray = M3d.blob(file)
 	var bn: Array = M3d.head("hum_m")["bones"]
 	var ba := Vector3(bn[0][2], bn[0][3], bn[0][4])
 	for k in h:
@@ -339,11 +344,11 @@ func act(k: String) -> void:
 	stop_t = -1.0
 	lock = k
 	clip = ""
-	_play(k, 0.3)
+	_play(k, 0.09 if k.begins_with("box_") and k != "box_m" else (0.05 if k.begins_with("hurt") else 0.3))
 
 
 func act_step(moving: bool) -> void:
-	if act_on == "":
+	if act_on == "" or box_on():
 		return
 	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")
 	if moving:
@@ -1346,8 +1351,11 @@ var ouch_d := Vector3.ZERO
 func ouch(from_d: Vector3, k: float) -> void:
 	ouch_t = 0.0
 	ouch_d = (from_d * Vector3(1, 0, 1)).normalized() * k
+	hurt_n = 1 - hurt_n
 	if act_on != "":
 		act_stop()
+	if mode == "walk" and not fly and moves.has("hurt1"):
+		act("hurt%d" % (hurt_n + 1))
 
 
 func _ouch_pose(dt: float) -> void:
@@ -1363,19 +1371,32 @@ func _ouch_pose(dt: float) -> void:
 	_twist(HEAD, Quaternion(Vector3.RIGHT, 0.45 * k * l.z), 1.0)
 
 
-# بوكس: يسحب إيده، يضرب، ويرجعها
-var hit_t: float = -1.0
-var hit_r: bool = true
+# بوكس: يسرى، يمنى، وبعدها خطاف. كل ضغطة تكمل على الي قبلها
+const COMBO := ["box_j", "box_c", "box_h"]
+var hit_n: int = 0
+var hit_was: float = 0.0
+var hurt_n: int = 0
+var lunge := Vector3.ZERO
 signal punched
 
 
-func punch() -> bool:
-	if hit_t >= 0.0 or mode != "walk" or fly:
+func box_on() -> bool:
+	return act_on in COMBO or act_on.begins_with("hurt")
+
+
+# الضربة خلص شغلها ويگدر يبدي الي بعدها
+func box_free() -> bool:
+	return not act_on in COMBO or ap.current_animation == act_on and ap.current_animation_position > float(moves[act_on]["hit"]) + 0.24
+
+
+# step: كم يتقدم حتى إيده توصل
+func punch(step: Vector3 = Vector3.ZERO) -> bool:
+	if mode != "walk" or fly or not box_free():
 		return false
-	hit_t = 0.0
-	hit_r = not hit_r
-	if act_on != "":
-		act_stop()
+	hit_n = (hit_n + 1) % 3 if act_on in COMBO else 0
+	hit_was = 0.0
+	lunge = step
+	act(COMBO[hit_n])
 	return true
 
 
@@ -1386,7 +1407,7 @@ signal tossed
 
 
 func toss() -> bool:
-	if toss_t >= 0.0 or hit_t >= 0.0 or mode != "walk" or fly:
+	if toss_t >= 0.0 or act_on in COMBO or mode != "walk" or fly:
 		return false
 	toss_t = 0.0
 	if act_on != "":
@@ -1417,26 +1438,25 @@ func _toss_pose(dt: float) -> void:
 
 
 func _punch_pose(dt: float) -> void:
-	if hit_t < 0.0:
+	if act_on == "" or not box_on() or ap.current_animation != act_on:
 		return
-	var was: float = hit_t
-	hit_t += dt / 0.52
-	if was < 0.42 and hit_t >= 0.42:
-		punched.emit()
-	if hit_t >= 1.0:
-		hit_t = -1.0
-		return
-	var out: float = smoothstep(0.22, 0.42, hit_t) * (1.0 - smoothstep(0.52, 0.95, hit_t))
-	var back: float = smoothstep(0.0, 0.2, hit_t) * (1.0 - smoothstep(0.24, 0.40, hit_t))
-	var w: float = smoothstep(0.0, 0.12, hit_t) * (1.0 - smoothstep(0.75, 1.0, hit_t))
-	var sx: float = -1.0 if hit_r else 1.0
-	_twist(SPINE, Quaternion(Vector3.UP, sx * (0.35 * back - 0.55 * out)) * Quaternion(Vector3.RIGHT, 0.16 * out), 1.0)
-	var a: Vector3 = Vector3(0.24 * sx, 1.22, 0.16).lerp(Vector3(0.05 * sx, 1.42, 0.70), out) - Vector3(0, 0, 0.14) * back
-	var b: Vector3 = Vector3(-0.20 * sx, 1.32, 0.28)
-	_ik(ARM_R if hit_r else ARM_L, a, a + Vector3(0.5 * sx, -0.7, -0.6), w, false)
-	_ik(ARM_L if hit_r else ARM_R, b, b + Vector3(-0.6 * sx, -0.8, -0.2), w * 0.85, false)
-	for q in [ARM_L, ARM_R]:
-		_grip(q, 1.5 * w, 1.6 * w, 0.8 * w)
+	var p: float = ap.current_animation_position
+	var l: float = ap.current_animation_length
+	if act_on in COMBO:
+		var h: float = moves[act_on]["hit"]
+		# خطوة لگدام ويه الضربة
+		if lunge != Vector3.ZERO and p < h:
+			global_position = _slide(global_position + lunge * minf(1.0, dt / h))
+		for q in [ARM_L, ARM_R]:
+			_grip(q, 1.5, 1.6, 0.8)
+		if hit_was < h and p >= h:
+			punched.emit()
+		hit_was = p
+	if p > l - 0.04:
+		act_on = ""
+		lock = ""
+		clip = ""
+		_play("idle_" + g, 0.32)
 
 
 # گعدة على كرسي أو مسطبة: الحوض فوگ الخشب والرجلين على الگاع

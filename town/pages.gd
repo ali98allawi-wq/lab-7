@@ -239,7 +239,9 @@ func _model() -> void:
 	# القطعة الجديدة تنبني بخيط، والقديمة تبقى ظاهرة لحد ما تجهز
 	if game.stage != null:
 		var key: String = shown
-		while Folk.mesh(l["mh"], 0, false) == null:
+		var n: int = 0
+		while n < 45 and Folk.mesh(l["mh"], 0, false) == null:
+			n += 1
 			await game.get_tree().process_frame
 			if shown != key or game.stage == null:
 				return

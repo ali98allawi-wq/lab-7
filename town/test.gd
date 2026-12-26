@@ -1177,6 +1177,8 @@ func cloth() -> void:
 
 func part(k: String) -> void:
 	match k:
+		"box":
+			await p_box()
 		"room":
 			await p_room()
 		"gate":
@@ -1506,6 +1508,48 @@ func p_ui() -> void:
 	g.ui.cities()
 	await wait(0.3)
 	await shot("89_city")
+	g.ui.close()
+
+
+func p_box() -> void:
+	g.ui.close()
+	var c: Array = g.free_curb(g.home())
+	var o := Vector3(-cos(c[1]), 0, sin(c[1]))
+	g.put_me(c[0] + o * 9.0 + Vector3(0, 0.1, 0), c[1])
+	if g.life.folk.is_empty():
+		g.life._spawn_folk()
+	var q: Dictionary = g.life.folk[0]
+	q["n"].global_position = g.me.global_position + g.me.fwd() * 1.7
+	q["hits"] = 0
+	q["on"] = "stand"
+	q["t"] = 9.0
+	g.cy = c[1] + PI / 2.0
+	g.cp = -0.05
+	await wait(1.0)
+	for n in 3:
+		q["on"] = "stand"
+		q["t"] = 9.0
+		g._tap("hit")
+		for i in 6:
+			await wait(0.08)
+			await shot("86_box%d%d" % [n, i])
+		say("hit lands %d" % n, int(q["hits"]) == n + 1 or n == 2 and q["n"].mode != "walk", [q["hits"], g.me.act_on])
+	await wait(1.4)
+	say("back to idle", g.me.act_on == "" and g.me.lock == "", g.me.act_on)
+	# الملابس: تتغير على الجسم من يختارها، حتى لو الدور مسدود
+	g.put_me(g.home(), 0.0)
+	g.ui.gate.closet()
+	await wait(0.6)
+	var F: GDScript = load("res://folk.gd")
+	for i in 3:
+		F.mesh(F.anyone(900 + i), 0, false)
+	g.ui.pg.mine = false
+	for k in ["j2", "iq1"]:
+		g.ui.pg.choose(k)
+		await wait(1.6)
+		var m: Node = g.stage.get_child(0)
+		say("shows " + k, str(m.look["mh"]["top"]) == str(g.Data.piece(k)[6]), m.look["mh"]["top"])
+		await shot("86_try_" + k)
 	g.ui.close()
 
 

@@ -8,7 +8,7 @@ def walk(d):
     for r,_,F in os.walk(d):
         for f in F:
             p=os.path.relpath(os.path.join(r,f),d)
-            if p.startswith(('.godot','shots','out','android','droid','.git')) or p in SKIP or p.endswith(('.import','.uid','.log','.cfg','.zip','.sh','.gdignore')):continue
+            if p.startswith(('.godot','shots','out','android','droid','plan','tools','.git')) or p in SKIP or p.endswith(('.import','.uid','.log','.cfg','.zip','.sh','.gdignore')):continue
             o[p]=hashlib.sha256(open(os.path.join(d,p),'rb').read()).hexdigest()
     return o
 if sys.argv[1]=='manifest':

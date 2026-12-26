@@ -71,3 +71,6 @@ Part 2: story+tutorial (start 10 thousand, man «أبو الليل»), punch (3 
 29. Settings: full screen, slim icon rail on one side (graphics, controls, sound, profile, extras), steel grey-blue background, chosen option = light block, rows: label / segmented choices / slider with % / check box; preset cards with pictures.
 30. After "press to play": lobby screen with player, his car, a view, buttons enter / exit / missions / everything arranged. His picture of that screen did NOT arrive (only the title picture came) -> asked him to send it in this same chat, not another one.
 Progress: motorbikes, dents, chat, login page, cities page, sit/drink, pier, stairs tested OK (CI 02:07). Iraqi clothes baked (robe.py), picture sent for his approval.
+
+### 26 Dec 04:10: update 5 PUBLISHED to the city test app (28 MB)
+Lobby follows his picture (play button bottom right), update screen with picture/number/bar, hitches: studio warmed behind the loading screen, wardrobe pictures and hotel rooms decoded on threads. Next: his GLB files (sandal first, one dishdasha as trial), cloth movement (hem, shemagh, shawl), then bugs he reports. Update 5 is still fetched by the OLD updater (90 s limit); from 6 on the new screen is used.

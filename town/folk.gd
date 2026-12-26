@@ -389,7 +389,13 @@ static func mesh(w: Dictionary, lv: int, now: bool) -> ArrayMesh:
 	elif now:
 		r = _work(w, lv)
 	else:
-		if wait.size() >= 2:
+		# الي خلص وما رجع صاحبه عليه ينشال، حتى ما يسد الدور على الباقين
+		for z in wait.keys():
+			if WorkerThreadPool.is_task_completed(wait[z]["id"]):
+				WorkerThreadPool.wait_for_task_completion(wait[z]["id"])
+				wait.erase(z)
+				break
+		if wait.size() >= 2 and not w.has("me"):
 			return null
 		var j: Dictionary = {"r": {}}
 		var c: Dictionary = w.duplicate(true)

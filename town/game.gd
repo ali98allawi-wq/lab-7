@@ -2386,18 +2386,44 @@ var hit_last: float = -9.0
 
 
 func _hit() -> void:
-	if mode != "walk" or swim_on or lad_on or t - hit_last < 0.9 or spot_in >= 0 or tale.busy():
+	if mode != "walk" or swim_on or lad_on or spot_in >= 0 or tale.busy():
 		return
 	if held_k != "":
+		if t - hit_last < 0.9:
+			return
 		if me.toss():
 			hit_last = t + 0.1
 			me.yaw = cy
 			me.rotation.y = cy
 			snd.hit("whoosh", 0.8)
 		return
-	if me.punch():
+	if not me.box_free():
+		return
+	# يتوجه لأقرب واحد گدامه ويتقدم خطوة حتى إيده توصله
+	var p: Vector3 = me.global_position
+	var step: Vector3 = me.fwd() * 0.10
+	var at: Vector3 = _foe(2.3, 0.35)
+	if at.x < INF:
+		var d: Vector3 = (at - p) * Vector3(1, 0, 1)
+		me.yaw = atan2(d.x, d.z)
+		me.rotation.y = me.yaw
+		step = d.normalized() * clampf(d.length() - 0.80, -0.25, 1.1)
+	if me.punch(step):
 		hit_last = t
-		snd.hit("whoosh", 0.7)
+		snd.hit("whoosh", randf_range(0.92, 1.12), 0.8)
+
+
+# أقرب شخص أو لاعب گدامه
+func _foe(r: float, wide: float) -> Vector3:
+	var p: Vector3 = me.global_position
+	var f: Vector3 = me.fwd()
+	var b := Vector3.INF
+	for q in stones._people():
+		var d: Vector3 = (q[0] - p) * Vector3(1, 0, 1)
+		if d.length() < r and d.length() > 0.05 and d.normalized().dot(f) > wide and absf(q[0].y - p.y) < 1.0:
+			r = d.length()
+			b = q[0]
+	return b
 
 
 func _punch_land() -> void:
@@ -2413,11 +2439,13 @@ func _punch_land() -> void:
 	var o: String = net.near_front(p, f, bd)
 	if o != "":
 		net.strike(o, 3.0, f)
-		snd.hit("punch", 1.0)
+		snd.hit("punch", randf_range(0.92, 1.08))
+		shake = maxf(shake, 0.18)
 		return
 	if not best.is_empty():
 		life.struck(best, f, 1.0)
-		snd.hit("punch", 1.0)
+		snd.hit("punch", randf_range(0.92, 1.08))
+		shake = maxf(shake, 0.18)
 
 
 # واحد ضربني: ينقص شوية وما يخليه يموت
