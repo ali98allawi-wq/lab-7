@@ -115,3 +115,19 @@ Order (he said mask FIRST), one per update: 1 mask + bag, 2 boat seen by others 
 - Small bag button sits under the menu icon (top right); the 5 slots stay bottom middle, above the speed in the car.
 - Whole HUD arranged like One State (map corner, chat top middle, small square icons, small speed with fuel/repair rings beside it). He may send more reference shots.
 - After building: take real in-game shots and send them to him.
+
+## Work order 27 Dec 01:39: EVERYTHING in one update, same number (v 6), push each finished part here
+Mask first. Includes all of the two lists above plus:
+1. «أبو الليل» is called «رجل الظل» everywhere, wears the new mask, his car gets all car fixes.
+2. Shirt collar broken at the back, gap between neck and jacket while walking (video 1000165704). Check all clothes.
+3. Girl's start outfit differs from the boy's.
+4. Glass: one even tint, no holes, whole interior visible, all cars.
+5. Prices: الرافد 100k, taxi 500k, جبّار 1M, ليالي بغداد 1.5M, تحفة 2.2M, الحصان 3.5M, الملكية 5M, tipper 6M, trailer 7M, شهاب 8M. Bicycle 25k, motorbikes graded up to 1.2M for الريح.
+6. Shadow man scene: comes fast, brakes with sound + smoke + tyre marks, stops beside the player without hitting; player turns, is shocked, falls, gets up.
+7. Dots wheel, car icon: inside = hazards, lock, engine off, lamps, left/right indicator. On foot only lock/unlock.
+8. Lock: from 10 m, sound + hazard flash. Locked = nobody gets in, not even the owner; people inside may leave.
+9. Indicator stops by itself after the turn, hazards cancel it. Everyone sees the lights.
+10. Seats: top view of the car, own seat yellow, choose a free one.
+11. Radio: stations with own names + free music, device music stays. Walkie-talkie = voice between friends.
+12. English names for all cars, bikes, bicycle. Player names smaller with a circle holding the level; friends see each other's name in green.
+### Progress
