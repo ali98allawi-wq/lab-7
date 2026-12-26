@@ -1639,6 +1639,8 @@ func p_gate() -> void:
 	g.acc._wait_keep(false)
 	g.acc.st = was
 	g.acc._keep()
+	g.ui.close()
+	g.mode = "walk"
 	var c: Array = g.S["cars"]
 	g.mode = "menu"
 	g.S["cars"] = c.slice(0, 1) + [{"k": "race", "c": "1f5e3a", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.5, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}]
