@@ -140,3 +140,4 @@ Mask first. Includes all of the two lists above plus:
 - 13 done: town/tools/map_col.py recolours pics.bin map (run once on the old one only), black plates _plate() in cars.gd, map button own car. online.gd: adaptive delay, curve, order, soft fix. test p:net
 - Ali 23:16: no numbers on plates, only yellow AKKR START on black with yellow frame
 - all of p:hud passes; p:moto on CI: car null after race, look
+- 14: film.gd (scene player, voice.bin via /home/claude/work/pack_vo.py), anim5 (work/anim5.py), mouth.bin, tale _cut_boy/_cut_girl/_after. tests p:tale p:girl (film_run)

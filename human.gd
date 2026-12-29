@@ -785,6 +785,30 @@ func step(dt: float) -> void:
 	_dust(dt)
 	_fall(dt)
 	_pack()
+	_say(dt)
+
+
+# الكلام: say_a قوة الصوت هسه (0..1). الحلگ يفتح، والراس يتحرك وقت الكلام بس
+var say_a: float = 0.0
+var say_s: float = 0.0
+var say_e: float = 0.0
+var say_big: float = 1.0
+var jaw_on: bool = false
+
+
+func _say(dt: float) -> void:
+	say_s = lerpf(say_s, say_a, 1.0 - exp(-dt * (26.0 if say_a > say_s else 16.0)))
+	say_e = lerpf(say_e, 1.0 if say_a > 0.06 else 0.0, 1.0 - exp(-dt * 5.0))
+	if say_s < 0.004 and say_e < 0.01:
+		if jaw_on:
+			jaw_on = false
+			mi.set_instance_shader_parameter("jaw", Vector3.ZERO)
+		return
+	jaw_on = true
+	var q := Quaternion.from_euler(Vector3((say_s * 0.10 + sin(tm * 3.1) * 0.045) * say_big, sin(tm * 1.7 + 1.0) * 0.09 * say_big, sin(tm * 2.3) * 0.035 * say_big) * say_e)
+	sk.set_bone_pose_rotation(HEAD, sk.get_bone_pose_rotation(HEAD) * q)
+	if fk_on and lod < 2:
+		mi.set_instance_shader_parameter("jaw", sk.get_bone_global_pose(HEAD).basis * Vector3(0, -0.0125, -0.003) * say_s)
 
 
 var dk: float = 0.0

@@ -469,6 +469,14 @@ func _resume(q: Dictionary) -> bool:
 	return true
 
 
+# الناس القريبين يختفون حتى المشهد ما يصير بيه أحد غريب
+func calm(p: Vector3, r: float) -> void:
+	for q in folk.duplicate():
+		if q["n"].global_position.distance_to(p) < r:
+			q["n"].queue_free()
+			folk.erase(q)
+
+
 func honk() -> void:
 	for q in tr:
 		var d: Vector3 = q["n"].global_position - game.here()

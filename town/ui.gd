@@ -845,7 +845,7 @@ func garage() -> void:
 		for c in game.fleet:
 			if c.has_meta("card") and c.get_meta("card") == q:
 				here = true
-		item(s, "car", "سيارة رجل الظل" if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
+		item(s, "car", "سيارة " + game.tale.gn() if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
 			if here:
 				for c in game.fleet:
 					if c.has_meta("card") and c.get_meta("card") == q:
@@ -1203,7 +1203,7 @@ func map() -> void:
 			return
 		# الشغل يبقى مثل ما هو: من توصل لسيارتك يرجع السهم لمكان الشغل
 		var lt: bool = bool(c.get_meta("card").get("lent", false))
-		game.nav.go(c.global_position, "سيارة رجل الظل" if lt else "سيارتك", "car")
+		game.nav.go(c.global_position, "سيارة " + game.tale.gn() if lt else "سيارتك", "car")
 		game.nav.step(0.0)
 		mo = mv.size / 2.0 - _uv(c.global_position.x, c.global_position.z) * mz
 		_map_fix()

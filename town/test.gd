@@ -1191,6 +1191,10 @@ func part(k: String) -> void:
 			await p_hud()
 		"net":
 			await p_net()
+		"girl":
+			g.look()
+			g.S["wear"] = {"g": "f", "b": "f1", "skin": 1, "hair": "ponytail01", "hc": "241a14", "brow": "eyebrow008", "eye": "brown", "top": "fw1", "bot": "fj2", "shoes": "h1", "mask": ""}
+			await p_tale()
 		"fix":
 			await p_fix()
 		"long":
@@ -3036,6 +3040,39 @@ func p_gate() -> void:
 		g.apply_settings()
 
 
+# يمشي بالمشهد جملة جملة: صورة بنص كل خطوة، والحلگ لازم يتحرك وقت الكلام ويوگف بعده
+func film_run(pre: String) -> void:
+	var f: Node3D = g.tale.film
+	var n: int = 0
+	var mute: Array = []
+	while f != null and f.on and n < 60:
+		var k: int = f.i
+		var s: Dictionary = f.steps[k]
+		var mx: float = 0.0
+		var half: bool = false
+		var fr: int = 0
+		RenderingServer.render_loop_enabled = false
+		while f.on and f.i == k and fr < 900:
+			await process_frame
+			fr += 1
+			var m: Node3D = f.cast.get(f.talker)
+			if m != null and s.has("say"):
+				mx = maxf(mx, m.say_s)
+			var at: Array = [0.55] if s.has("say") else [0.3, 0.62, 0.93]
+			for z in at.size():
+				if not half and fr == int(float(at[z]) * f.len_s * 60.0):
+					RenderingServer.render_loop_enabled = true
+					await shot("%s_%02d%s" % [pre, k, "abc"[z]])
+					RenderingServer.render_loop_enabled = false
+			if f.said and f.go != null and f.go.visible:
+				f.tap()
+		if s.has("say") and mx < 0.2:
+			mute.append([s["say"], mx])
+		n += 1
+	RenderingServer.render_loop_enabled = true
+	say("film %s all talk" % pre, mute.is_empty() and n > 2, [n, mute])
+
+
 func p_tale() -> void:
 	g.ui.close()
 	g.S["cars"] = []
@@ -3060,12 +3097,7 @@ func p_tale() -> void:
 	press("ok")
 	await wait(1.4)
 	say("cut starts", g.tale.on == "cut", g.tale.on)
-	for i in 8:
-		g.tale._line(i)
-		for z in 12:
-			await wait(0.12)
-		await shot("93_cut%d" % i)
-	press("skip")
+	await film_run("93")
 	await wait(1.6)
 	say("lesson", g.tale.on == "lesson" and g.mode == "drive", [g.tale.on, g.mode])
 	await shot("94_gas")
@@ -3095,8 +3127,9 @@ func p_tale() -> void:
 	g._tap("horn")
 	await wait(0.6)
 	say("lesson done", int(g.S["tale"]) == 2 and int(g.S["money"]) == 20, [g.S["tale"], g.S["money"]])
-	await shot("94_done")
-	await wait(6.5)
+	await wait(1.0)
+	await film_run("94")
+	await wait(1.6)
 	say("tour starts", g.tale.on == "" and not g.nav.goal.is_empty(), [g.tale.on, g.nav.goal])
 	await shot("95_tour")
 	g.leave()

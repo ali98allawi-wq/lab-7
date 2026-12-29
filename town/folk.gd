@@ -21,8 +21,11 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D hairy : filter_linear_mipmap;
 uniform vec4 beard = vec4(0.02, 0.015, 0.01, 0.0);
+// الفك السفلي: اتجاه وشگد مفتوح. COLOR.r شگد تتحرك النقطة، و COLOR.g صفر جوّه الحلگ
+instance uniform vec3 jaw = vec3(0.0);
+void vertex() { VERTEX += jaw * COLOR.r; }
 void fragment() {
-	vec3 c = texture(tex, UV).rgb;
+	vec3 c = texture(tex, UV).rgb * mix(vec3(0.16, 0.05, 0.05), vec3(1.0), COLOR.g);
 	float b = texture(hairy, UV).r * beard.a;
 	ALBEDO = mix(c, beard.rgb, b);
 	ROUGHNESS = mix(0.58, 0.85, b);
@@ -122,7 +125,23 @@ static func list(w: Dictionary, lv: int) -> Array:
 			l.append([w[k], str(w.get(k + "c", ""))])
 	if hat in ["shem_r", "shem_b", "ghutra"]:
 		l.append(["egal", "141416"])
-	return l.filter(func(q: Array) -> bool: return H["p"].has(str(q[0])))
+	# قطعة مال ولد على بنت (أو العكس) من لاعب ثاني: تنترك بدل ما تخرب الشخصية كلها
+	var b: String = str(w["b"])
+	return l.filter(func(q: Array) -> bool: return H["p"].has(str(q[0])) and (H["p"][str(q[0])]["v"].has(b) or H["p"][str(q[0])]["v"].has(b.left(1) + "0")))
+
+
+# وزن الفك لكل نقطة بالجلد
+static var mw := PackedByteArray()
+
+
+static func _mouth() -> PackedByteArray:
+	if mw.is_empty():
+		var f := FileAccess.open("res://data/mouth.bin", FileAccess.READ)
+		if f != null:
+			var a: int = f.get_32()
+			var b: int = f.get_32()
+			mw = f.get_buffer(a).decompress(b, FileAccess.COMPRESSION_DEFLATE)
+	return mw
 
 
 static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: PackedByteArray, dh: Vector3, lim: float) -> Array:
@@ -184,6 +203,8 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 				v[i] = Vector3(v[i].x * 0.84, lim + (v[i].y - lim) * 0.6, (v[i].z - 0.02) * 0.84 + 0.02)
 	var arr: Array = []
 	arr.resize(Mesh.ARRAY_MAX)
+	var cl := PackedColorArray()
+	var mo: PackedByteArray = _mouth() if k == "skin" and lv < 2 else PackedByteArray()
 	if k == "skin" or lv > 0 or lim < 90.0:
 		var mp := PackedInt32Array()
 		mp.resize(v.size())
@@ -200,6 +221,8 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 				v2.append(v[q])
 				n2.append(n[q])
 				u2.append(u[q])
+				if not mo.is_empty():
+					cl.append(Color(mo[q * 2] / 255.0, mo[q * 2 + 1] / 255.0, 1.0))
 				for j in range(q * 4, q * 4 + 4):
 					b2.append(bi[j])
 					w2.append(bw[j])
@@ -212,6 +235,8 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 	arr[Mesh.ARRAY_VERTEX] = v
 	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_TEX_UV] = u
+	if not cl.is_empty():
+		arr[Mesh.ARRAY_COLOR] = cl
 	arr[Mesh.ARRAY_BONES] = bi
 	arr[Mesh.ARRAY_WEIGHTS] = bw
 	arr[Mesh.ARRAY_INDEX] = ix

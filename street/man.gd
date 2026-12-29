@@ -292,7 +292,7 @@ static var got3: bool = false
 func _extra3() -> void:
 	var first: bool = not (got3 and lib.has_animation("swim_m"))
 	got3 = true
-	for f in ["anim3", "anim4"]:
+	for f in ["anim3", "anim4", "anim5"]:
 		if M3d.has(f):
 			_moves_from(f, first or not lib.has_animation(str(M3d.head(f).keys()[0])))
 
@@ -350,6 +350,29 @@ func act(k: String) -> void:
 	lock = k
 	clip = ""
 	_play(k, 0.09 if k.begins_with("box_") and k != "box_m" else (0.05 if k.begins_with("hurt") else 0.3))
+
+
+# حركة تتنقل (يوگع لورا، يگوم): الشخص نفسه يتحرك وياها
+var root0 := Transform3D()
+var root_k: String = ""
+
+
+func act_root(k: String) -> void:
+	act(k)
+	if act_on == k:
+		root_k = k
+		root0 = Transform3D(Basis(Vector3.UP, yaw), global_position)
+
+
+func root_step() -> void:
+	if root_k == "" or act_on != root_k or not moves[root_k].has("m"):
+		return
+	var m: Array = moves[root_k]["m"]
+	var f: float = clampf(ap.current_animation_position / ap.current_animation_length, 0.0, 1.0) * (m.size() - 1)
+	var i: int = mini(int(f), m.size() - 2)
+	var p := Vector2(m[i][0], m[i][1]).lerp(Vector2(m[i + 1][0], m[i + 1][1]), f - i)
+	var w: Vector3 = root0 * Vector3(p.x, 0, p.y)
+	global_position = Vector3(w.x, global_position.y, w.z)
 
 
 func act_step(moving: bool) -> void:
