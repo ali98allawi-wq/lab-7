@@ -133,3 +133,4 @@ Mask first. Includes all of the two lists above plus:
 ### Progress
 - DONE part 1: mask (`folk._mask`), collar (`_neck/_collar/_edge`, checked on all 16 kinds of tops), bag, girl start outfit.
 - DONE part 2: glass (one layer, windows only), prices, English names, trucks + bicycle for sale and drivable, «رجل الظل» name, arrival scene (`tale._rush`, test p:cut), repair price now follows the car price.
+- PUBLISHED city 14 (v 6): everything of the 27 Dec list + big fist/small jump. New files ride.gd, tunes.gd, voice.gd. Voice + microphone need the new APK (same version 5.0.3). Tests: p:hud p:cut p:kinds p:drive p:toss p:pals p:tale p:gate p:room lan. Open: pistol (waits for his GLB), freezes (clothes pictures now freed; read the new 'وقت' numbers in reports).
