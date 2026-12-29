@@ -1,1 +1,1 @@
-bld5 p:sky p:hud p:tale p:room lan apk
+bld5 p:sky apk
