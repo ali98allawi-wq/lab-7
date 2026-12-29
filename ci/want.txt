@@ -1,1 +1,1 @@
-bld5 p:toss p:drive p:tale p:gate p:room
+bld5 p:tale p:gate p:room
