@@ -136,3 +136,4 @@ Mask first. Includes all of the two lists above plus:
 - PUBLISHED city 14 (v 6): everything of the 27 Dec list + big fist/small jump. New files ride.gd, tunes.gd, voice.gd. Voice + microphone need the new APK (same version 5.0.3). Tests: p:hud p:cut p:kinds p:drive p:toss p:pals p:tale p:gate p:room lan. Open: pistol (waits for his GLB), freezes (clothes pictures now freed; read the new 'وقت' numbers in reports).
 - city 15 published 29 Dec: shared clock/weather from server time (now_s), rain hidden indoors, label ارقص مع; notified city1-1..14
 - after 29 Dec: bike _balance(), Cars.bars(), camera higher; test p:moto runs locally in 3 min with /tmp/run.sh
+- freeze = own mesh evicted from Folk.meshes and rebuilt sync when LOD flipped at 7 m (driver). Fixed in human.gd/_set_lod + folk.gd LRU. Report now lists section ms. save() writes in worker. tunes.gd = one radio with reach. tests p:long p:fix

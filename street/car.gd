@@ -248,6 +248,9 @@ func _physics_process(dt: float) -> void:
 	var lim: float = lerpf(0.62, 0.105, smoothstep(2.0, 36.0, absf(v)))
 	if not two:
 		lim = minf(0.66, atan(base * 17.0 / maxf(v * v, 4.0)) + 0.115)
+	else:
+		# الماطور: ما يلف أكثر من مسكة تايراته، فما ينزلق ولا يوگف باللفة
+		lim = minf(0.60, atan(base * 9.0 / maxf(v * v, 4.0)) + 0.035)
 	var slip: float = atan2(side_v, maxf(absf(v), 4.0)) if v > 3.0 else 0.0
 	var goal: float = clampf(steer_in * lim + slip * 0.55, -0.62, 0.62)
 	var rate: float = (2.6 if two else 3.4) if absf(goal) > absf(steer) else (4.2 if two else 5.0)
@@ -376,7 +379,7 @@ func _physics_process(dt: float) -> void:
 		if spinup:
 			wheelspin = maxf(wheelspin, over)
 	# اللفة وحدها ما تبطّي السيارة: السرعة تنزل بس من البريك أو الهاند بريك أو الزحلقة
-	if scrub > 0.0 and not two and not hand and br < 0.02 and on and v > 1.5:
+	if scrub > 0.0 and not hand and br < 0.02 and on and v > 1.5:
 		apply_central_force(go * scrub * 0.94 * (1.0 - smoothstep(0.20, 0.45, absf(slip))))
 	# هوا ومقاومة، وضغط خفيف لجوّه بالسرعة
 	apply_central_force(-linear_velocity * linear_velocity.length() * 0.48 - fwd * v * 14.0 * (1.0 if ground > 0 else 0.0))
@@ -385,10 +388,48 @@ func _physics_process(dt: float) -> void:
 	# بالهوا: يعدل نفسه شوي حتى ينزل على تايراته
 	if ground == 0:
 		apply_torque(-angular_velocity * mass * 0.35 + up.cross(Vector3.UP) * mass * 2.2)
+	if two:
+		_balance(dt, ground)
 	flat_t = flat_t + dt if up.y < 0.3 and linear_velocity.length() < 1.5 else 0.0
 	if flat_t > 2.5:
 		flip()
 	_marks()
+
+
+# توازن الماطور: ما ينقلب على جنبه ولا يرفع گدامه. الميلان باللفة شكل بس، والطلعة والنزلة من تايراته
+func _balance(dt: float, ground: int) -> void:
+	var f := Vector3.ZERO
+	var b := Vector3.ZERO
+	var nf: float = 0.0
+	var nb: float = 0.0
+	for q in wh:
+		if q["on"]:
+			if q["front"]:
+				f += Vector3(q["p"])
+				nf += 1.0
+			else:
+				b += Vector3(q["p"])
+				nb += 1.0
+	var fwd: Vector3 = global_transform.basis.z
+	var z: Vector3 = (fwd * Vector3(1, 0, 1))
+	if z.length() < 0.2:
+		z = global_transform.basis.y * Vector3(-1, 0, -1)
+	z = z.normalized()
+	if nf > 0.0 and nb > 0.0:
+		var s: Vector3 = f / nf - b / nb
+		z = (z + Vector3.UP * clampf(s.y / maxf((s * Vector3(1, 0, 1)).length(), 0.3), -0.7, 0.7)).normalized()
+	elif ground == 0:
+		# بالهوا يبقى على اتجاه طيرانه شوية
+		z = (z + Vector3.UP * clampf(linear_velocity.y * 0.03, -0.35, 0.25)).normalized()
+	var n: Vector3 = z.cross(Vector3.UP.cross(z)).normalized()
+	var up: Vector3 = global_transform.basis.y
+	var ax: Vector3 = up.cross(n)
+	if up.dot(n) < 0.0:
+		ax = ax.normalized() if ax.length() > 0.01 else fwd
+	var yaw: Vector3 = up * angular_velocity.dot(up)
+	var w: Vector3 = angular_velocity - yaw
+	yaw = yaw.limit_length(3.2)
+	angular_velocity = yaw + w.lerp(ax * (9.0 if ground > 0 else 5.0), minf(1.0, dt * 18.0))
 
 
 func flip() -> void:
@@ -442,6 +483,8 @@ func _process(dt: float) -> void:
 		if model.has_meta("fork"):
 			var fk: Array = model.get_meta("fork")
 			fk[0].quaternion = fk[1] * Quaternion(Vector3.UP, -steer * 0.8)
+			if at_seat < 0:
+				Cars.bars(model)
 		if on and bool(model.get_meta("pedal", false)):
 			# رجليه تلف ويه الدواسات
 			var rd: Node3D = model.get_meta("driver")
@@ -459,7 +502,7 @@ func _process(dt: float) -> void:
 		q["node"].rotation.y = -steer if q["front"] else 0.0
 	if model.has_meta("sw"):
 		var sw: Array = model.get_meta("sw")
-		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 5.0)
+		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 2.4)
 	var man: Node3D = model.get_meta("driver")
 	man.visible = on
 	_signs(dt)
@@ -470,7 +513,7 @@ func _process(dt: float) -> void:
 	elif on:
 		man.turn = steer * 1.6
 		var c: Vector3 = ((man.get_meta("h")[0] + man.get_meta("h")[1]) * 0.5 - man.position) / man.scale.x
-		var a: float = clampf(steer * 3.0, -1.2, 1.2)
+		var a: float = steer * 2.4
 		for i in 2:
 			var s: float = 0.16 if i == 0 else -0.16
 			man.grips[i] = c + Vector3(cos(a) * s, -sin(a) * s, 0)

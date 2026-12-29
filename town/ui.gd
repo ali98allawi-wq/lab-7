@@ -765,40 +765,72 @@ func seats() -> void:
 	lab(v, "بالسيارة: " + "، ".join(names) if not names.is_empty() else "السيارة فارغة", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
+# زر مربع بأيقونة بس: مثلث يشغّل، ومربع أحمر يطفي
+func _play_btn(p: Node, lit: bool, cb: Callable) -> Button:
+	var b := btn(p, "", cb, Color("e5484d") if lit else GREEN, Color.WHITE, "stop" if lit else "play", 54.0)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(58, 54)
+	return b
+
+
 # الراديو: محطاتنا، وموسيقى الجهاز
 func radio() -> void:
 	var v := open("radio", "الراديو", "radio", 600.0)
-	var s := scroll(v, 10)
-	var on: bool = game.fm >= 0
+	var s := scroll(v, 8)
+	var line := func(k: String, nm: String, desc: String, lit: bool, cb: Callable) -> Array:
+		var bx := PanelContainer.new()
+		bx.add_theme_stylebox_override("panel", sb(Color("24303d") if lit else BOX, 16, GOLD if lit else Color.TRANSPARENT, 10))
+		bx.mouse_filter = Control.MOUSE_FILTER_PASS
+		s.add_child(bx)
+		var r := row(bx, 12)
+		r.mouse_filter = Control.MOUSE_FILTER_PASS
+		r.add_child(pic(k, 36, GOLD if lit else SUB))
+		var w := col(r, 0)
+		w.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		w.mouse_filter = Control.MOUSE_FILTER_PASS
+		var a := lab(w, nm, 21, GOLD if lit else TXT)
+		a.clip_text = true
+		a.custom_minimum_size.x = 120
+		if desc != "":
+			lab(w, desc, 16, SUB)
+		return [r, _play_btn(r, lit, cb)]
 	for i in game.Sounds.FM.size():
 		var f: Array = game.Sounds.FM[i]
 		var lit: bool = game.fm == i and not game.tunes.on
-		item(s, "radio", f[3], "%s FM   %s" % [f[1], f[4]], "شغالة" if lit else "شغّل", func() -> void:
-			game.tunes.stop()
-			game.set_fm(-1 if lit else i)
-			radio(), GOLD if lit else GREEN, true, GOLD if lit else GREEN).name = "fm_%d" % i
-	lab(s, "موسيقى جهازك", 21, GOLD)
+		var z: Array = line.call("radio", f[3], "%s FM   %s" % [f[1], f[4]], lit, func() -> void:
+			if lit:
+				game.tunes.off()
+			else:
+				game.set_fm(i)
+			radio())
+		z[1].name = "fm_%d" % i
+	# موسيقى الجهاز، ويمها أيقونة التلفون تضيف أغنية
+	var hd := row(s, 10)
+	hd.mouse_filter = Control.MOUSE_FILTER_PASS
+	var ht := lab(hd, "موسيقى جهازك", 21, GOLD)
+	ht.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var add := btn(hd, "", game.tunes.pick, GREEN, Color.WHITE, "addsong", 54.0)
+	add.name = "add"
+	add.size_flags_horizontal = Control.SIZE_SHRINK_END
+	add.custom_minimum_size = Vector2(58, 54)
+	if game.tunes.songs.is_empty():
+		lab(s, "ماكو أغاني بعد", 17, SUB)
 	for i in game.tunes.songs.size():
 		var lit: bool = game.tunes.on and game.tunes.cur == i
-		var r := row(s, 8)
-		btn(r, str(game.tunes.songs[i]["n"]), func() -> void:
-			game.set_fm(-1)
+		var z: Array = line.call("note", str(game.tunes.songs[i]["n"]), "", lit, func() -> void:
 			if lit:
-				game.tunes.stop()
+				game.tunes.off()
 			else:
 				game.tunes.play(i)
-			radio(), GOLD if lit else BOX2, INK if lit else TXT, "note", 56.0, 19)
-		var x := btn(r, "", func() -> void:
+			radio())
+		z[1].name = "song_%d" % i
+		var x := btn(z[0], "", func() -> void:
 			game.tunes.drop(i)
-			radio(), BOX2, SUB, "close", 56.0)
+			radio(), BOX2, SUB, "close", 54.0)
 		x.size_flags_horizontal = Control.SIZE_SHRINK_END
-		x.custom_minimum_size.x = 60
-	btn(s, "ضيف أغاني من جهازك", game.tunes.pick, GREEN, Color.WHITE, "plus", 56.0, 20).name = "add"
-	if on or game.tunes.on:
-		btn(v, "اطفي الراديو", func() -> void:
-			game.tunes.stop()
-			game.set_fm(-1)
-			radio(), BOX2, TXT, "mute", 52.0, 20).name = "off"
+		x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		x.custom_minimum_size = Vector2(50, 54)
 
 
 # ============ سياراتي ============

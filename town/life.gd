@@ -218,6 +218,7 @@ func _spawn_car() -> void:
 	n.mass = 1400.0
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	var z: Vector3
+	hot = "سيارة %.1f" % game.t
 	if big:
 		var b: Array = BIG.pick_random()
 		if e["hw"] < 7.0 and b[3] > 6.0:
@@ -477,6 +478,10 @@ func honk() -> void:
 
 
 # ---------- الناس ----------
+# آخر شي انبنى، يطلع بالتقرير إذا وگفت اللعبة
+var hot: String = ""
+
+
 func _spawn_folk() -> void:
 	var at: Vector3 = game.here()
 	var l: Array = []
@@ -495,6 +500,7 @@ func _spawn_folk() -> void:
 	if cam != null and cam.is_position_in_frustum(pos + Vector3(0, 1, 0)) and pos.distance_to(at) < 45.0:
 		return
 	look_i += 1
+	hot = "شخص %d %.1f" % [look_i % 40, game.t]
 	var m: Man = person(look_i % 40, self)
 	m.global_position = pos
 	folk.append({"n": m, "l": c[0], "i": c[1], "d": 1 if randf() < 0.5 else -1, "v": randf_range(1.15, 1.55), "on": "walk", "t": randf_range(8.0, 30.0), "say": 0.0, "off": randf_range(-0.7, 0.7)})

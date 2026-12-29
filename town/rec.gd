@@ -138,6 +138,13 @@ func _process(dt: float) -> void:
 	# [كود هالفريم، باقي الفريم الي قبله، تجهيز رسمه، انتظار وفيزياء]
 	var cut: Array = [ms - int(tm[0]), int(tm[2]) - was_ms, int(tm[3]) - int(tm[2]), int(tm[0]) - int(tm[3])]
 	was_ms = ms
+	# شنو أكل الوقت من كود اللعبة، بالملي ثانية
+	var eat: Array = []
+	if gap_ms > 60:
+		for k in game.pf:
+			if int(game.pf[k]) > 15000:
+				eat.append("%s %d" % [k, int(game.pf[k]) / 1000])
+	game.pf.clear()
 	var pl: Array = []
 	for m in [Performance.PIPELINE_COMPILATIONS_MESH, Performance.PIPELINE_COMPILATIONS_SURFACE, Performance.PIPELINE_COMPILATIONS_DRAW, Performance.PIPELINE_COMPILATIONS_SPECIALIZATION]:
 		pl.append(int(Performance.get_monitor(m)))
@@ -145,7 +152,7 @@ func _process(dt: float) -> void:
 		var df: Array = []
 		for i in pl.size():
 			df.append(pl[i] - int(was_pl[i]) if was_pl.size() == pl.size() else 0)
-		oops("hitch" if gap_ms < 400 else "freeze", "%d ms رسم %s وقت %s ذاكرة %d صور %d ناس %d سيارات %d" % [gap_ms, df, cut, int(OS.get_static_memory_usage() / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), game.life.folk.size(), game.life.tr.size()], 3.0)
+		oops("hitch" if gap_ms < 400 else "freeze", "%d ms %s %s رسم %s وقت %s ذاكرة %d صور %d ناس %d سيارات %d" % [gap_ms, eat, game.life.hot, df, cut, int(OS.get_static_memory_usage() / 1048576.0), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), game.life.folk.size(), game.life.tr.size()], 3.0)
 	was_pl = pl
 	if sec_t >= 5.0:
 		sec.sort()

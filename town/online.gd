@@ -553,6 +553,8 @@ class Tag extends Node3D:
 
 	func setup(f: Font) -> void:
 		fn = f
+		# ينحط بمكانه كل فريم. التنعيم مال الفيزياء كان يخليه يتأخر ورا الراس
+		physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		nm = _lab(30, 9)
 		lv = _lab(22, 0)
 		bub = _lab(30, 10)
@@ -680,7 +682,7 @@ func _move(dt: float) -> void:
 			var en: float = float(o.get("e", 1.0))
 			if en < 0.5 and p.distance_to(game.here()) < 90.0:
 				var mo: Node3D = c.get_meta("mo")
-				o["ht"] = game.hood_puff(float(o.get("ht", 0.0)) - dt, en, o["c"]["k"], c.global_transform, c.global_basis.z * v, mo.get_meta("hull").position.y if mo.has_meta("hull") else 0.0, maxf(1.0, smoky / 3.0))
+				o["ht"] = game.hood_puff(float(o.get("ht", 0.0)) - dt, en, o["c"]["k"], c.global_transform, c.global_basis.z * v, mo.get_meta("hull").position.y if mo.has_meta("hull") else 0.0, maxf(1.0, smoky / 3.0), c)
 		elif o["man"] != null:
 			var h: Man = o["man"]
 			h.visible = true
@@ -754,25 +756,18 @@ func _move(dt: float) -> void:
 				h.state("walk" if v > 0.12 else "stop")
 		var g: Tag = o["tag"]
 		g.visible = bool(game.S["set"].get("tags", true)) or o["say"] > 0.0
-		g.global_position = p + Vector3(0, top, 0)
+		# لازگ بالراس نفسه: يركض، يگعد، يوگع، والاسم وياه
+		var hm: Man = o["man"]
+		if m != 1 and hm != null and hm.visible and hm.sk != null:
+			var hp: Vector3 = hm.sk.global_transform * hm.sk.get_bone_global_pose(Man.HEAD).origin
+			if hp.distance_to(p) < 2.6:
+				g.global_position = hp + Vector3(0, 0.42, 0)
+			else:
+				g.global_position = p + Vector3(0, top, 0)
+		else:
+			g.global_position = p + Vector3(0, top, 0)
 		o["say"] = maxf(0.0, float(o["say"]) - dt)
 		g.put(o["n"] if o["n"] != "" else "لاعب", int(o["l_"]) if o.has("l_") else 1, game.ui.pals.has("friends", o["pid"]), str(o["bub"]) if o["say"] > 0.0 else "")
-	_mine()
-
-
-# اسمي فوگ راسي هم
-var mine: Tag = null
-
-
-func _mine() -> void:
-	if mine == null:
-		mine = Tag.new()
-		mine.setup(game.pad.font)
-		add_child(mine)
-	mine.visible = bool(game.S["set"].get("tags", true)) and game.mode in ["walk", "enter", "pass"] and game.me.visible and not game.tale.busy() and game.held_k == ""
-	if mine.visible:
-		mine.global_position = game.me.global_position + Vector3(0, 1.95 if game.mode != "pass" else 1.15, 0)
-		mine.put(me_name(), int(game.S["lvl"]), false, "")
 
 
 # أضوية سيارة اللاعب: إشارات، رباعي، بريك، ومصابيح

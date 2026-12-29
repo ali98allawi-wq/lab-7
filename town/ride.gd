@@ -260,9 +260,43 @@ func pick_seat(s: int) -> void:
 			set_seat(s)
 
 
+# ينزل من باب المقعد الي هو گاعد بيه، مو من باب السايق
+func seat_out() -> void:
+	var c: Node3D = game.car
+	var q: Node3D = c.model.get_meta("seats", [])[c.at_seat]
+	var p: Vector3 = c.model.global_transform * Vector3(q.stand.x * 1.12, 0.3, q.stand.y)
+	var y: float = _head(c)
+	c.at_seat = -1
+	Cars.sit_driver(c.model, -1)
+	c.on = false
+	c.sig = 0
+	c.dead = false
+	var me: Node3D = game.me
+	me.off_board()
+	me.reset()
+	me.visible = true
+	me.foot_sh.visible = true
+	me.scale = Vector3.ONE
+	me.yaw = y
+	me.rotation = Vector3(0, y, 0)
+	me.global_position = Vector3(p.x, game._gy(p), p.z)
+	me.state("walk")
+	me.clip = ""
+	me.vel = 0.0
+	game.mode = "walk"
+	game.pad.driving = false
+	game.pad.clear()
+	game.car = null
+	game.snd.hit("door_open")
+	game.pad.queue_redraw()
+
+
 func set_seat(s: int) -> void:
 	var c: Node3D = game.car
 	c.at_seat = s
+	game.pad.held.clear()
+	game.pad.steer = 0.0
+	game.pad.queue_redraw()
 	Cars.sit_driver(c.model, s)
 	game.snd.hit("switch", 0.8, 0.6)
 

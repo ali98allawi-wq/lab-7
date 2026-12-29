@@ -104,7 +104,7 @@ static func fresh() -> Dictionary:
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED or w == NOTIFICATION_WM_CLOSE_REQUEST or w == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		if ready_ok and mode != "menu":
-			save()
+			save_now()
 
 
 # فلوس رجعت لأن الملابس القديمة انشالت
@@ -194,14 +194,41 @@ func save() -> void:
 	S["play"] = int(S["play"]) + int((t - play_t))
 	play_t = t
 	_keep_cars()
+	# الكتابة على ذاكرة الجهاز ممكن تاخذ ثواني، فتصير بالخلف وما توگف اللعبة
+	var s: String = JSON.stringify(S)
+	if save_job >= 0:
+		if not WorkerThreadPool.is_task_completed(save_job):
+			save_next = s
+			return
+		WorkerThreadPool.wait_for_task_completion(save_job)
+	save_next = ""
+	save_job = WorkerThreadPool.add_task(func() -> void: _write(s))
+
+
+var save_job: int = -1
+var save_next: String = ""
+
+
+static func _write(s: String) -> void:
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify(S))
+	f.store_string(s)
 	f.close()
 	if FileAccess.file_exists(SAVE):
 		DirAccess.rename_absolute(SAVE, SAVE + ".bak")
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+
+
+# اللعبة راح تنسد أو تنزل للخلف: ننتظر الكتابة تخلص
+func save_now() -> void:
+	save()
+	if save_job >= 0:
+		WorkerThreadPool.wait_for_task_completion(save_job)
+		save_job = -1
+	if save_next != "":
+		_write(save_next)
+		save_next = ""
 
 
 # مكان السيارة وحالتها تنكتب ببطاقتها
@@ -1049,6 +1076,9 @@ func _tap(k: String) -> void:
 			ride.lock()
 			if mode != "drive":
 				pad.wheel = ""
+		"w_radio":
+			pad.wheel = ""
+			ui.radio()
 		"w_haz":
 			ride.hazards()
 		"w_eng":
@@ -1138,11 +1168,15 @@ func slot(i: int, long: bool = false) -> void:
 
 func set_fm(i: int) -> void:
 	fm = i
+	if i >= 0:
+		tunes.stop()
+		tunes.from()
 	pad.queue_redraw()
 	var p: AudioStreamPlayer = snd.loops["radio"]
 	if fm < 0:
+		# صفر مباشرة: التخفيت التدريجي كان يرجع يشغلها وتبقى تشتغل وحدها
 		p.stop()
-		snd.level("radio", 0.0, 1.0)
+		snd.now["radio"] = 0.0
 		return
 	var s: AudioStream = snd.song(Sounds.FM[fm][0])
 	p.stream = s
@@ -1665,20 +1699,21 @@ func _hood_smoke(dt: float, en: float) -> void:
 	hood_e = clampf(en, 0.0, 1.0) if car.on else 1.0
 	if hood_e >= 0.5:
 		return
-	hood_t = hood_puff(hood_t - dt, hood_e, car.kind, car.get_global_transform_interpolated(), car.linear_velocity, car.hull_y, 1.0)
+	hood_t = hood_puff(hood_t - dt, hood_e, car.kind, car.get_global_transform_interpolated(), car.linear_velocity, car.hull_y, 1.0, car)
 
 
 # نفس الدخان لسيارتي ولسيارات اللاعبين. ترجع الوقت لحد النفخة الجاية
-func hood_puff(wait: float, en: float, kind: String, ct: Transform3D, vel: Vector3, hy: float, thin: float) -> float:
+func hood_puff(wait: float, en: float, kind: String, ct: Transform3D, vel: Vector3, hy: float, thin: float, src: Node3D) -> float:
 	if wait > 0.0 or not bool(S["set"].get("fx", true)):
 		return wait
 	var dead: bool = en <= 0.004
 	var bad: float = 1.0 if dead else 1.0 - en * 2.0
 	var h: Array = Cars.HOOD.get(kind, [0.62, 0.15])
 	var p: Vector3 = ct * Vector3(randf_range(-0.35, 0.35) if not Cars.TWO.has(kind) else 0.0, float(h[0]) + hy * 0.5, float(h[1]) + randf_range(-0.15, 0.20))
-	# يطلع لفوگ ويتأخر عن السيارة ويه الهوا
-	var v: Vector3 = vel * 0.55 + Vector3(randf_range(-0.25, 0.25), randf_range(1.1, 1.7), randf_range(-0.25, 0.25))
-	sm_p[sm_i] = [p, v, 0.0, (2.3 if dead else lerpf(1.3, 2.1, bad)), randf(), 0.03 if dead else 0.90, 1.9, 0.38, 2.0 if dead else lerpf(1.3, 1.9, bad)]
+	# يطلع من البنيد لفوگ ويبقى فوگه. ما يرجع على الجام ولا على الشاشة، ومن تسرع يقصر
+	var fast: float = clampf(vel.length() / 22.0, 0.0, 1.0)
+	var v := Vector3(randf_range(-0.18, 0.18), randf_range(2.3, 3.0), randf_range(-0.18, 0.18))
+	sm_p[sm_i] = [p, v, 0.0, (2.0 if dead else lerpf(1.2, 1.8, bad)), randf(), 0.03 if dead else lerpf(0.74, 0.42, bad), lerpf(2.0, 1.0, fast), 0.30, (1.7 if dead else lerpf(1.1, 1.5, bad)) * lerpf(1.0, 0.7, fast), src, ct.origin]
 	sm_i = (sm_i + 1) % PUFFS
 	return (0.055 if dead else lerpf(0.20, 0.075, bad)) * thin
 
@@ -1697,6 +1732,12 @@ func _smoke(dt: float) -> void:
 			continue
 		q[2] += dt
 		q[0] += q[1] * dt
+		if q.size() > 9 and is_instance_valid(q[9]):
+			# مربوط بالبنيد: السيارة تمشي وهو وياها، وما يبقى وراها يغطي الشاشة
+			var np: Vector3 = (q[9] as Node3D).get_global_transform_interpolated().origin
+			if np.distance_to(q[10]) < 3.0:
+				q[0] += np - (q[10] as Vector3)
+			q[10] = np
 		q[1] *= 1.0 - dt * 1.4
 		var k: float = q[2] / float(q[6])
 		if k >= 1.0:
@@ -1762,7 +1803,8 @@ func leave() -> void:
 		return
 	want_out = 0.0
 	if car.at_seat >= 0:
-		ride.set_seat(-1)
+		ride.seat_out()
+		return
 	mode = "leave"
 	far_side = false
 	car.on = false
@@ -2138,7 +2180,7 @@ func _audio() -> void:
 			rpm = 1.05
 	_places()
 	if fm >= 0:
-		snd.level("radio", 0.6 if mode in ["drive", "pass"] else 0.0, 1.0)
+		snd.level("radio", 0.6 * tunes.reach, 1.0)
 	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
 	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
 	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
@@ -2340,8 +2382,6 @@ var pf_t: int = 0
 
 
 func _pf(k: String) -> void:
-	if not dry:
-		return
 	var n: int = Time.get_ticks_usec()
 	pf[k] = int(pf.get(k, 0)) + n - pf_t
 	pf_t = n
@@ -2443,6 +2483,10 @@ func _process(dt: float) -> void:
 	_pf("end")
 
 
+# آخر مرة گلناله المحرك مطفي
+var cold_t: float = -9.0
+
+
 func _drive(dt: float, ok: bool) -> void:
 	var h: Dictionary = pad.held if ok else {}
 	var q: Dictionary = card()
@@ -2454,8 +2498,14 @@ func _drive(dt: float, ok: bool) -> void:
 		car.brake = 1.0 if car.v > 1.0 else 0.0
 		if car.linear_velocity.length() < 0.25:
 			car.linear_velocity = Vector3(0, car.linear_velocity.y, 0)
-	if car.dead and h.has("gas"):
-		ride.engine(true)
+	if car.dead:
+		# المحرك مطفي: ما تمشي ولا ترجع. البريك يشتغل بس إذا هي بعدها تمشي
+		if (h.has("gas") or h.has("brake") and absf(car.v) < 0.6) and car.at_seat < 0:
+			if t - cold_t > 2.5:
+				cold_t = t
+				ui.toast("شغّل السيارة أولاً" if not car.two else "شغّل الماطور أولاً", true)
+		car.gas = 0.0
+		car.brake = car.brake if absf(car.v) > 0.6 else 0.0
 	if tale.busy():
 		want_out = 0.0
 	if want_out > 0.0:
@@ -2470,6 +2520,8 @@ func _drive(dt: float, ok: bool) -> void:
 	car.hand = bot.get("hand", h.has("hand") or want_out > 0.0) or not ok and absf(car.v) <= 1.2
 	car.steer_in = bot.get("steer", pad.steer if pad.steer_k != "btn" else (1.0 if h.has("right") else 0.0) - (1.0 if h.has("left") else 0.0))
 	# گاعد بمقعد راكب: السيارة تبقى واگفة
+	if car.dead and absf(car.v) < 0.6:
+		car.hand = true
 	if car.at_seat >= 0:
 		car.gas = 0.0
 		car.brake = 1.0 if car.v > 0.5 else 0.0

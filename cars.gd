@@ -1023,6 +1023,7 @@ static func roll(n: Node3D, spin: float, steer: float, v: float, on: bool) -> fl
 	if n.has_meta("fork"):
 		var fk: Array = n.get_meta("fork")
 		fk[0].quaternion = Quaternion(Vector3.UP, -steer * 0.28) * fk[1]
+		bars(n)
 	if n.has_meta("sw"):
 		var sw: Array = n.get_meta("sw")
 		sw[0].quaternion = sw[1] * Quaternion(Vector3.BACK, steer * 1.7)
@@ -1121,6 +1122,27 @@ static func sit_driver(n: Node3D, i: int) -> void:
 	man.state("ride" if n.has_meta("two") else "sit")
 
 
+# الإيدين لازمة المقود: تتحرك وياه بالضبط من يلف
+static func bars(n: Node3D) -> void:
+	var man: Node3D = n.get_meta("driver")
+	if not man.has_meta("h") or not n.has_meta("fork") or man.grips.size() < 2:
+		return
+	var fk: Array = n.get_meta("fork")
+	var hull: Node3D = man.get_parent()
+	var up_t := Transform3D()
+	var p: Node3D = (fk[0] as Node3D).get_parent()
+	while p != null and p != hull:
+		up_t = p.transform * up_t
+		p = p.get_parent()
+	if p == null:
+		return
+	var o: Vector3 = up_t * (fk[0] as Node3D).position
+	var bq: Basis = up_t.basis.orthonormalized()
+	var r: Basis = bq * Basis((fk[0] as Node3D).quaternion * (fk[1] as Quaternion).inverse()) * bq.inverse()
+	for i in 2:
+		man.grips[i] = (o + r * (Vector3(man.get_meta("h")[i]) - o) - man.position) / man.scale.x
+
+
 static func door(n: Node3D, nm: String, k: float) -> void:
 	if n.has_meta("doors") and n.get_meta("doors").has(nm):
 		n.get_meta("doors")[nm][3] = k
@@ -1151,6 +1173,8 @@ static func door_name(n: Node3D, driver: bool) -> String:
 
 func person(look: Dictionary) -> Node3D:
 	var h: Node3D = Human.new()
+	# غير اللاعب نفسه ينبني بالخلف، حتى ما توگف اللعبة من تقرب سيارة لاعب ثاني
+	h.sync = not (look.get("mh") is Dictionary) or look["mh"].has("me")
 	h.setup(look)
 	return h
 

@@ -688,6 +688,8 @@ static func mesh(w: Dictionary, lv: int, now: bool) -> ArrayMesh:
 	ok()
 	var key: String = "%d|%s" % [lv, w]
 	if meshes.has(key):
+		order.erase(key)
+		order.append(key)
 		return meshes[key]
 	var r: Dictionary = {}
 	if wait.has(key):
@@ -716,8 +718,17 @@ static func mesh(w: Dictionary, lv: int, now: bool) -> ArrayMesh:
 	var m: ArrayMesh = _make(w, lv, r)
 	meshes[key] = m
 	order.append(key)
-	if order.size() > 26:
-		meshes.erase(order.pop_front())
+	# شكل اللاعب نفسه يبقى محفوظ: إعادة بنائه وهو يسوق كانت توگف اللعبة ثواني
+	if order.size() > 32:
+		var mine: Array = order.filter(func(z: String) -> bool: return z.contains("\"me\": true"))
+		var out: String = str(mine[0]) if mine.size() > 8 else ""
+		if out == "":
+			for z in order:
+				if not z in mine:
+					out = z
+					break
+		order.erase(out)
+		meshes.erase(out)
 	trim()
 	return m
 

@@ -308,6 +308,10 @@ func _spots() -> Dictionary:
 		d["dots"] = [_r(1110, 392), 33.0 * b]
 	if game.voice != null and game.voice.pals() > 0:
 		d["mic"] = [_r(1212, 432), 32.0 * b]
+	if driving and game.car != null and game.mode == "drive" and game.car.at_seat >= 0:
+		# گاعد بمقعد راكب: ماكو سياقة، بس ينزل أو يبدل مقعده من دائرة النقاط
+		d["exit"] = [_r(1214, 536), 38.0 * b]
+		return d
 	if driving:
 		if steer_k == "btn":
 			d["left"] = [_l(205, 552), 56.0 * b]
@@ -319,14 +323,12 @@ func _spots() -> Dictionary:
 		if game.mode != "boat":
 			d["hand"] = [_r(900, 508), 35.0 * b]
 			d["horn"] = [_l(392, 655) if steer_k == "btn" else _l(330, 640), 30.0 * b]
-			d["lamp"] = [_l(50, 494), 23.0]
-			d["radio"] = [_l(50, 552), 23.0]
+			d["lamp"] = [_l(50, 552), 23.0]
 			if game.car != null and absf(game.car.v) < 1.0 and game.car.global_transform.basis.y.y < 0.6:
 				d["flip"] = [Vector2(w / 2.0, size.y * 0.42), 44.0]
 		return d
 	if riding:
 		d["exit"] = [_r(1214, 536), 38.0 * b]
-		d["radio"] = [_l(50, 552), 23.0]
 		return d
 	# البوكس كبير بالزاوية، والقفز صغير فوگه
 	d["hit"] = [_r(1172, 596), 66.0 * b]
@@ -369,6 +371,9 @@ func wheel_items() -> Array:
 	var o: Array = [["w_friend", "user", "إضافة صديق", false], ["w_cam", "cam", "الكاميرا", false]]
 	if game.mode == "walk":
 		o.append(["w_move", "smile", "الحركات", false])
+	var song: bool = game.fm >= 0 or game.tunes.on
+	if game.mode in ["drive", "pass"] or song and game.tunes.reach > 0.02:
+		o.append(["w_radio", "radio", "الراديو", song])
 	if game.mode == "drive":
 		o.append(["w_car", "car", "السيارة", false])
 	elif game.mode == "pass":
@@ -503,7 +508,7 @@ func _input(e: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				tap.emit("map")
 				return
-			if driving and steer_k != "btn" and (only.is_empty() or "right" in only) and p.distance_to(steer_at()) < 190.0 * big:
+			if driving and (game.car == null or game.car.at_seat < 0) and steer_k != "btn" and (only.is_empty() or "right" in only) and p.distance_to(steer_at()) < 190.0 * big:
 				fingers[e.index] = ["steer", p]
 				steer = clampf((p.x - steer_at().x) / (100.0 * big), -1.0, 1.0)
 			elif not driving and not riding and p.x < size.x * 0.42 and p.y > size.y * 0.35:

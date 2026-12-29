@@ -1189,6 +1189,10 @@ func part(k: String) -> void:
 			await p_cut()
 		"hud":
 			await p_hud()
+		"fix":
+			await p_fix()
+		"long":
+			await p_long()
 		"moto":
 			await p_moto()
 		"sky":
@@ -2222,6 +2226,237 @@ func p_hud() -> void:
 	g.mode = "walk"
 	g.pad.only = []
 	await wait(0.3)
+
+
+# وين يروح الوقت وهو يسوق: كل فريم أطول من 45 ملي ينطبع ويه القسم الي أكله
+func p_long() -> void:
+	g.ui.close()
+	var c: Array = g.free_curb(g.home())
+	var q: Dictionary = {"k": "sport", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"].append(q)
+	var b: Node3D = g.spawn_car(q, c[0] + Vector3(0, 0.3, 0), c[1])
+	await wait(1.0)
+	g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["sport"]["side"]), 0.1, 0.0), c[1])
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	print("LONG mode ", g.mode, " car ", g.car)
+	if g.car == null:
+		return
+	RenderingServer.render_loop_enabled = false
+	var worst: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var e: Dictionary = g.nav.edges[0]
+	var k: int = 0
+	var t0: int = Time.get_ticks_usec()
+	g.pf.clear()
+	for f in 60 * 60:
+		# السيارة تمشي على خط الشارع 20 متر بالثانية
+		var p: PackedVector3Array = e["p"]
+		if k >= p.size() - 1:
+			var end: Vector3 = p[p.size() - 1]
+			var l: Array = []
+			for z in g.nav.edges:
+				if (z["p"][0] as Vector3).distance_to(end) < 4.0:
+					l.append(z)
+			e = l[rng.randi() % l.size()] if not l.is_empty() else g.nav.edges[rng.randi() % g.nav.edges.size()]
+			k = 0
+			continue
+		if g.car == null:
+			print("LONG out at ", f, " ", g.mode)
+			break
+		var at: Vector3 = g.car.global_position
+		var to: Vector3 = p[k + 1]
+		var d: Vector3 = (to - at) * Vector3(1, 0, 1)
+		if d.length() < 2.0:
+			k += 1
+			continue
+		if d.length() > 120.0:
+			g.car.global_position = p[k] + Vector3(0, 0.4, 0)
+		d = d.normalized()
+		g.car.global_basis = Basis(Vector3.UP, atan2(d.x, d.z))
+		g.car.linear_velocity = d * 20.0 + Vector3(0, minf(0.0, g.car.linear_velocity.y), 0)
+		await process_frame
+		var t1: int = Time.get_ticks_usec()
+		g.S["hp"] = 100.0
+		if t1 - t0 > 9000:
+			var m: Array = []
+			for z in g.pf:
+				if g.pf[z] > 1000:
+					m.append("%s %.1f" % [z, g.pf[z] / 1000.0])
+			worst.append([(t1 - t0) / 1000, f, g.life.folk.size(), m])
+		t0 = t1
+		g.pf.clear()
+	RenderingServer.render_loop_enabled = true
+	worst.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	for z in worst.slice(0, 45):
+		print("LONG ", z)
+	print("LONG count ", worst.size())
+	p_vram()
+
+
+# منو ماخذ ذاكرة الصور
+func p_vram() -> void:
+	print("VRAM total ", int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0), " buf ", int(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0))
+	var seen: Dictionary = {}
+	var F: GDScript = load("res://folk.gd")
+	for k in F.texs:
+		seen[F.texs[k]] = "folk " + str(k)
+	var todo: Array = [root]
+	while not todo.is_empty():
+		var n: Node = todo.pop_back()
+		todo.append_array(n.get_children())
+		var ms: Array = []
+		if n is GeometryInstance3D:
+			ms.append(n.material_override)
+			var me: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh != null else null)
+			if me != null:
+				for i in me.get_surface_count():
+					ms.append(me.surface_get_material(i))
+		for m in ms:
+			if m == null:
+				continue
+			for pr in m.get_property_list():
+				if pr["type"] == TYPE_OBJECT:
+					var x: Variant = m.get(pr["name"])
+					if x is Texture and not seen.has(x):
+						seen[x] = "%s %s %s" % [n.name, pr["name"], x.resource_path]
+	var o: Array = []
+	for x in seen:
+		if x is ImageTexture or x is CompressedTexture2D or x is PortableCompressedTexture2D:
+			var im: Image = x.get_image()
+			if im != null:
+				o.append([im.get_data_size() / 1048576.0, "%dx%d f%d %s" % [im.get_width(), im.get_height(), im.get_format(), seen[x]]])
+		elif x is Texture2DArray:
+			o.append([x.get_width() * x.get_height() * x.get_layers() * 4 / 1048576.0, "array %dx%dx%d f%d %s" % [x.get_width(), x.get_height(), x.get_layers(), x.get_format(), seen[x]]])
+	o.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
+	var su: float = 0.0
+	for z in o:
+		su += z[0]
+	print("VRAM found ", su, " of ", o.size())
+	for z in o.slice(0, 40):
+		print("VRAM ", snappedf(z[0], 0.1), " ", z[1])
+
+
+# تصليحات 29/12: المحرك المطفي، المقاعد، الراديو، الدخان، والأسماء
+func p_fix() -> void:
+	g.ui.close()
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	g.life.add_t = 9999.0
+	g.world.hour = 11.0
+	var c: Array = g.free_curb(g.home())
+	var q: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"].append(q)
+	var b: Node3D = g.spawn_car(q, c[0] + Vector3(0, 0.3, 0), c[1])
+	await wait(1.0)
+	for s in 4:
+		g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["sedan"]["side"]), 0.1, 0.0), c[1])
+		await wait(0.3)
+		g._tap("ride")
+		for i in 20:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+		say("in %d" % s, g.mode == "drive", g.mode)
+		if g.mode != "drive":
+			return
+		if s == 0:
+			# محرك مطفي
+			await wait(0.5)
+			g._tap("w_eng")
+			var p0: Vector3 = b.global_position
+			for k in ["gas", "brake"]:
+				g.pad.held = {k: true}
+				await wait(1.5)
+			say("engine off does nothing", b.dead and b.global_position.distance_to(p0) < 0.08, [b.dead, b.global_position.distance_to(p0)])
+			await shot("fix_off")
+			g.pad.held = {}
+			g._tap("w_eng")
+			# الراديو
+			g.ui.radio()
+			await wait(0.3)
+			await shot("fix_radio")
+			press("fm_1")
+			await wait(1.0)
+			await shot("fix_radio2")
+			g.ui.close()
+			var rp: AudioStreamPlayer = g.snd.loops["radio"]
+			say("radio in car", rp.playing and rp.volume_db > -8.0, rp.volume_db)
+			g.pad.wheel = "main"
+			await wait(0.1)
+			await shot("fix_wheel")
+			say("radio in the wheel", g.pad.wheel_items().any(func(z: Array) -> bool: return z[0] == "w_radio"))
+			g.pad.wheel = ""
+			g.leave()
+			for i in 20:
+				await wait(0.3)
+				if g.mode == "walk":
+					break
+			var vs: Array = []
+			var f: Vector3 = b.global_basis.z
+			for d in [2.5, 12.0, 24.0, 40.0]:
+				g.put_me(b.global_position + f * d, c[1])
+				await wait(1.6)
+				vs.append(snappedf(rp.volume_db, 0.1) if rp.playing else -99.0)
+			say("radio fades by distance", vs[0] > vs[1] + 3.0 and vs[1] > vs[2] + 3.0 and vs[3] < -30.0, vs)
+			g.put_me(b.global_position + f * 5.0, c[1])
+			await wait(1.6)
+			say("radio comes back", rp.playing and rp.volume_db > -16.0, rp.volume_db)
+			g.tunes.off()
+			await wait(0.4)
+			say("radio off", not rp.playing and g.fm < 0)
+			continue
+		g.ride.pick_seat(s - 1)
+		await wait(0.4)
+		var sp: Dictionary = g.pad.spots()
+		say("no pedals in seat %d" % s, not sp.has("gas") and not sp.has("left") and sp.has("exit"), sp.keys())
+		await shot("fix_seat_%d" % s)
+		g.leave()
+		await wait(0.5)
+		var l: Vector3 = b.global_transform.affine_inverse() * g.me.global_position
+		say("out at own door %d" % s, g.mode == "walk" and signf(l.x) == ([-1.0, -1.0, 1.0][s - 1]) and (l.z < -0.2 if s > 1 else l.z > -0.6), l)
+		await shot("fix_out_%d" % s)
+	# الدخان: فوگ البنيد وما يوصل للجام
+	g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["sedan"]["side"]), 0.1, 0.0), c[1])
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	q["e"] = 0.15
+	var best: Array = []
+	for e in g.nav.edges:
+		for i in e["p"].size() - 1:
+			var a: Vector3 = e["p"][i]
+			var z: Vector3 = e["p"][i + 1]
+			if best.is_empty() or a.distance_to(z) > best[2]:
+				best = [a, z, a.distance_to(z)]
+	var dr: Vector3 = (best[1] - best[0]).normalized()
+	g.world.stream(best[0], true)
+	b.global_transform = Transform3D(Basis(Vector3.UP, atan2(dr.x, dr.z)), best[0] + dr * 4.0 + Vector3(0, 0.3, 0))
+	b.linear_velocity = Vector3.ZERO
+	b.reset_physics_interpolation()
+	await wait(2.0)
+	await shot("fix_smoke_0")
+	var worst: float = 9.0
+	for i in 90:
+		b.linear_velocity = dr * 14.0
+		await process_frame
+		for z in g.sm_p:
+			if z[2] < float(z[6]) and z.size() > 9:
+				worst = minf(worst, (b.get_global_transform_interpolated().affine_inverse() * Vector3(z[0])).z)
+	await shot("fix_smoke_1")
+	q["e"] = 0.0
+	await wait(2.0)
+	await shot("fix_smoke_2")
+	say("smoke stays on the hood", worst > 0.2, worst)
 
 
 # الماطور: ما ينقلب، ما يطير، ما يبطّي باللفة، الواگف يبقى واگف، والإيد على المقود

@@ -636,7 +636,7 @@ func _set_lod(k: int) -> void:
 		if k == lod:
 			need_lod = -1
 			return
-		var m: ArrayMesh = folk.mesh(look["mh"], k, sync or fixed_lod == 0)
+		var m: ArrayMesh = folk.mesh(look["mh"], k, (sync or fixed_lod == 0) and mi.mesh == null)
 		if m == null:
 			need_lod = k
 			return
@@ -1606,6 +1606,9 @@ func _hands(dt: float) -> void:
 			sk.set_bone_pose_rotation(HEAD, sk.get_bone_pose_rotation(HEAD) * Quaternion(Vector3.RIGHT, -lean * 0.75))
 		if turn != 0.0:
 			sk.set_bone_pose_rotation(HEAD, Quaternion(Vector3.UP, -turn * 0.35) * sk.get_bone_pose_rotation(HEAD))
+			if want == "ride":
+				# چتوفه تلحگ المقود حتى إيده توصل
+				sk.set_bone_pose_rotation(SPINE, Quaternion(Vector3.UP, -turn * 0.30) * sk.get_bone_pose_rotation(SPINE))
 		for i in pegs.size():
 			_ik(LEG_L if i == 0 else LEG_R, pegs[i], pegs[i] + Vector3(0.12 if i == 0 else -0.12, 0.5, 1.2), 1.0, true)
 	if want == "board" and grips.size() > 1:
