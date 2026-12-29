@@ -283,7 +283,7 @@ func _who() -> void:
 	var w: Dictionary = game.S["wear"]
 	if str(game.S["pid"]) == "":
 		game.S["pid"] = Crypto.new().generate_random_bytes(6).hex_encode()
-	cast("w", {"pid": game.S["pid"], "u": 1 if game.acc.on() else 0, "n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
+	cast("w", {"t": snappedf(game.now_s(), 0.01), "sv": 1 if game.synced else 0, "pid": game.S["pid"], "u": 1 if game.acc.on() else 0, "n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
 
 
 # أي غرفة أباوع عليها: رقم الفندق والغرفة. صفر = ولا وحدة
@@ -362,6 +362,10 @@ func _hear(ev: String, d: Dictionary) -> void:
 	o["seen"] = clock
 	match ev:
 		"w":
+			# ماكو سيرفر (هوتسبوت): ناخذ الساعة من لاعب عنده ساعة السيرفر، أو من الي رقمه أصغر
+			var ts: float = num(d.get("t", 0.0), 0.0, 9.0e9)
+			if ts > 1.7e9 and not game.synced and (int(num(d.get("sv", 0), 0, 1)) == 1 or i < id):
+				game.off_s = ts - Time.get_unix_time_from_system()
 			o["n"] = clean(str(d.get("n", "")), 18)
 			o["l_"] = int(num(d.get("l", 1), 1.0, 999.0))
 			o["w"] = fix_wear(d.get("w"))

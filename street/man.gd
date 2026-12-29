@@ -359,7 +359,7 @@ func act_step(moving: bool) -> void:
 		if ap.current_animation_position > HAND_AT:
 			ap.seek(HAND_AT, false)
 		wait_t += get_process_delta_time()
-		if moving or wait_t > 14.0:
+		if moving or wait_t > 40.0:
 			act_stop()
 		return
 	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")

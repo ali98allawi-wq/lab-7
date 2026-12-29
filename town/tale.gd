@@ -415,6 +415,7 @@ func _clean() -> void:
 	abu = null
 	auto = null
 	cam_on = false
+	game.sky_now()
 
 
 # ============ درس السياقة ============

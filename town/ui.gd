@@ -842,7 +842,7 @@ func acts() -> void:
 			return
 		game.me.offer()
 		if game.net.others.size() > 0:
-			toast("إيدك ممدودة. الي يمك يطلعله «سلّم على %s»" % game.net.me_name())).name = "shake"
+			toast("إيدك ممدودة. الي يمك يطلعله «سلم على %s»" % game.net.me_name())).name = "shake"
 	for q in Data.ACTS:
 		_tile(g, q[1], q[2], func() -> void:
 			close()

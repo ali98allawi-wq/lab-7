@@ -193,6 +193,7 @@ func go() -> void:
 	await process_frame
 	var t0: int = Time.get_ticks_msec()
 	g = load("res://game.gd").new()
+	g.hold = true
 	g.dry = true
 	root.add_child(g)
 	while not g.ready_ok and Time.get_ticks_msec() < 420000:
@@ -1185,6 +1186,8 @@ func part(k: String) -> void:
 			await p_cut()
 		"hud":
 			await p_hud()
+		"sky":
+			await p_sky()
 		"mock":
 			await p_mock()
 		"worn":
@@ -2214,6 +2217,66 @@ func p_hud() -> void:
 	g.mode = "walk"
 	g.pad.only = []
 	await wait(0.3)
+
+
+# الوقت والطقس واحد عند الكل، والمطر برّه بس
+func p_sky() -> void:
+	g.ui.close()
+	g.hold = false
+	var t0: float = g.now_s()
+	g.world.hour = 3.0
+	await wait(0.5)
+	say("same hour for all", absf(angle_difference(g.world.hour / 24.0 * TAU, g.hour_at(g.now_s()) / 24.0 * TAU)) < 0.01, [g.world.hour, g.hour_at(t0)])
+	say("server date read", (func() -> bool:
+		g.server_time(PackedStringArray(["Server: x", "Date: Tue, 29 Dec 2026 08:50:00 GMT"]))
+		var ok: bool = absf(g.now_s() - 1798534200.0) < 1.0 and g.synced
+		g.off_s = 0.0
+		g.synced = false
+		return ok).call())
+	var n: Dictionary = {"clear": 0, "cloud": 0, "rain": 0}
+	for z in 2000:
+		n[g.weather_at(z * 300.0 + 5.0)] += 1
+	say("weather mix", n["rain"] > 200 and n["clear"] > 800, n)
+	# لاعب ثاني ساعته من السيرفر، وجهازي متأخر
+	g.net._hear("w", {"i": "aaaa000001", "pid": "aaaa0000aaaa", "sv": 1, "t": Time.get_unix_time_from_system() + 4000.0, "n": "س", "l": 2, "w": {}, "c": {}})
+	say("clock from other player", absf(g.off_s - 4000.0) < 0.5, g.off_s)
+	g.net._gone("aaaa000001")
+	# مطر: برّه يبين، بالستوديو والغرفة لا
+	var t1: float = Time.get_unix_time_from_system()
+	for z in 4000:
+		var tz: float = floor(t1 / 300.0) * 300.0 + z * 300.0
+		if g.weather_at(tz) == "rain" and g.hour_at(tz) > 8.0 and g.hour_at(tz) < 15.0:
+			g.off_s = tz - t1 + 20.0
+			break
+	g.sky_now()
+	var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
+	g.put_me((e0["p"][0] as Vector3).lerp(e0["p"][e0["p"].size() - 1], 0.5) + Vector3(0, 0.1, 0), 0.0)
+	await wait(2.0)
+	say("rain outside", g.rain.emitting and g.rain.visible, [g.weather, g.world.cloud, g.roofed])
+	await shot("s_rain")
+	g.look()
+	g.ui.pg.wr = g.S["wear"].duplicate(true)
+	g.ui.pg.cat = "top"
+	g.ui.pg.wear()
+	await wait(1.6)
+	say("no rain in wardrobe", not g.rain.visible and not g.rain.emitting)
+	await shot("s_ward")
+	g.ui.close()
+	await wait(1.0)
+	say("rain again outside", g.rain.visible and g.rain.emitting)
+	g.room.src = "res://rt%d.bin"
+	g.room.jobs.clear()
+	g.room.enter(g.nearest_spot("hotel", g.here()), 101)
+	await wait(2.0)
+	say("no rain in room", g.mode == "room" and not g.rain.visible, g.mode)
+	g.room.leave()
+	await wait(1.6)
+	g.me.act("dn_hip")
+	await wait(14.0)
+	say("keeps dancing", g.me.act_on == "dn_hip", g.me.act_on)
+	g.me.act_stop()
+	g.off_s = 0.0
+	g.hold = true
 
 
 func p_dent() -> void:

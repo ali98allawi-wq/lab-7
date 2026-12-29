@@ -144,6 +144,8 @@ func _pull(u: String, hd: PackedStringArray, sec: float) -> PackedByteArray:
 		return PackedByteArray()
 	var r: Array = await h.request_completed
 	h.queue_free()
+	if r[0] == HTTPRequest.RESULT_SUCCESS:
+		game.server_time(r[2])
 	return r[3] if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else PackedByteArray()
 
 

@@ -76,7 +76,6 @@ var swim_on: bool = false
 var wet_t: float = 0.0
 var fuel_warn: float = 0.0
 var weather: String = "clear"
-var weather_t: float = 240.0
 var rain: GPUParticles3D
 var boat: Node3D = null
 var boats: Array = []
@@ -577,7 +576,7 @@ func begin() -> void:
 	if S["at"] is Array and S["at"].size() == 4:
 		at = Vector3(S["at"][0], float(S["at"][1]) + 0.1, S["at"][2])
 		yw = float(S["at"][3])
-	world.hour = float(S["hour"])
+	sky_now()
 	world.stream(at, true)
 	me.reset()
 	me.visible = true
@@ -892,25 +891,92 @@ func _rain_up() -> void:
 
 func set_weather(w: String) -> void:
 	weather = w
-	weather_t = randf_range(260.0, 520.0) if w != "rain" else randf_range(120.0, 220.0)
+
+
+# ============ الوقت والطقس واحد للكل ============
+# ينحسبون من ساعة السيرفر، فكل اللاعبين عندهم نفس الساعة ونفس المطر بنفس اللحظة
+const DAY_S := 8640.0
+const SKY_S := 300.0
+# فرق ساعة الجهاز عن السيرفر، وهل أخذناه من السيرفر نفسه
+var off_s: float = 0.0
+var synced: bool = false
+# للفحص بس: الساعة والطقس يثبتون على الي ينحط
+var hold: bool = false
+var roof_t: float = 0.0
+var roofed: bool = false
+
+
+func now_s() -> float:
+	return Time.get_unix_time_from_system() + off_s
+
+
+# السطر Date من جواب السيرفر: Tue, 29 Dec 2026 08:50:00 GMT
+func server_time(hd: PackedStringArray) -> void:
+	for h in hd:
+		if h.to_lower().begins_with("date:"):
+			var p: PackedStringArray = h.substr(5).strip_edges().split(" ", false)
+			var m: int = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].find(p[2]) + 1 if p.size() >= 5 else 0
+			if m > 0:
+				off_s = float(Time.get_unix_time_from_datetime_string("%s-%02d-%02dT%s" % [p[3], m, int(p[1]), p[4]])) - Time.get_unix_time_from_system()
+				synced = true
+			return
+
+
+static func hour_at(t: float) -> float:
+	return fposmod(t, DAY_S) / 360.0
+
+
+static func weather_at(t: float) -> String:
+	var z: int = absi(hash("sky%d" % int(floor(t / SKY_S)))) % 100
+	return "clear" if z < 52 else ("cloud" if z < 84 else "rain")
+
+
+# تحت سگف أو جوّه مبنى أو بالستوديو: ماكو مطر
+func _inside(dt: float) -> bool:
+	if mode in ["room", "menu"] or stage != null:
+		return true
+	roof_t -= dt
+	if roof_t <= 0.0:
+		roof_t = 0.25
+		var a: Vector3 = here() + Vector3(0, 2.2, 0)
+		var q := PhysicsRayQueryParameters3D.create(a, a + Vector3(0, 16, 0), 1)
+		roofed = not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return roofed
+
+
+# أول ما يدخل: السما تصير بحالتها مباشرة، مو تتغير شوية شوية
+func sky_now() -> void:
+	if hold:
+		return
+	world.hour = hour_at(now_s())
+	weather = weather_at(now_s())
+	world.cloud = {"clear": 0.32, "cloud": 0.66, "rain": 0.96}[weather]
+	wet_t = 1.0 if weather == "rain" else 0.0
+	_sky_t = 0.0
 
 
 func _sky(dt: float) -> void:
-	# ساعة اللعبة = ست دقايق حقيقية
-	var h: float = world.hour + dt / 360.0
-	if h >= 24.0:
-		h -= 24.0
-		S["day"] = int(S["day"]) + 1
-		_new_day()
-	weather_t -= dt
-	if weather_t <= 0.0:
-		set_weather(["clear", "clear", "clear", "cloud", "cloud", "rain"].pick_random())
+	var h: float = world.hour
+	# مشهد البداية له وقته الخاص، وبعده يرجع لوقت المدينة
+	if not hold and mode != "menu" and tale.on != "cut":
+		h = hour_at(now_s())
+		weather = weather_at(now_s())
+		var gd: int = int(floor(now_s() / DAY_S))
+		if int(S.get("gd", 0)) != gd:
+			if S.has("gd"):
+				S["day"] = int(S["day"]) + 1
+				_new_day()
+			S["gd"] = gd
 	var goal: float = {"clear": 0.32, "cloud": 0.66, "rain": 0.96}[weather]
 	world.cloud = move_toward(world.cloud, goal, dt * 0.02)
-	rain.emitting = weather == "rain" and world.cloud > 0.85 and mode != "room"
-	wet_t = move_toward(wet_t, 1.0 if rain.emitting else 0.0, dt * (0.08 if rain.emitting else 0.02))
+	var wet: bool = weather == "rain" and world.cloud > 0.85
+	var dry_in: bool = _inside(dt)
+	rain.emitting = wet and not dry_in
+	# المطر الي بالهوا يختفي فوراً من يدخل
+	rain.visible = not dry_in
+	wet_t = move_toward(wet_t, 1.0 if wet else 0.0, dt * (0.08 if wet else 0.02))
 	world.wet = wet_t
-	snd.level("rain", 0.5 if rain.emitting else 0.0, 1.0)
+	snd.level("rain", 0.5 if rain.emitting else (0.12 if wet and mode == "walk" and roofed else 0.0), 1.0)
 	rain.global_position = cam.global_position + Vector3(0, 7, 0)
 	_sky_t -= dt
 	world.hour = h
@@ -2596,9 +2662,9 @@ func _near(dt: float) -> void:
 		if near_i != "":
 			var nm: String = str(net.others[near_i]["n"]).substr(0, 14)
 			if net.others[near_i]["man"].wait_hand:
-				l.append(["shake", "shake", "سلّم على " + nm])
+				l.append(["shake", "shake", "سلم على " + nm])
 			else:
-				l.append(["party", "dance", "رقص مع " + nm])
+				l.append(["party", "dance", "ارقص مع " + nm])
 		var bd: float = 1.35
 		for q in seats_l:
 			var d: float = Vector2(q[0].x - p.x, q[0].z - p.z).length()

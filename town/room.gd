@@ -232,20 +232,13 @@ func leave() -> void:
 		game.spot_skip = game.world.J["spot"].find(back))
 
 
-# النوم: يرجع الدم وتمشي الساعة
+# النوم: يرجع الدم. الساعة وحدة لكل اللاعبين فما تتغير
 func sleep() -> void:
 	if visit:
 		game.ui.toast("هاي زيارة عرض. أجّر الغرفة حتى تنام بيها")
 		return
 	game.ui.dark("نمت زين", func() -> void:
-		var h: float = game.world.hour
-		var to: float = 7.0 if h > 7.0 else h + 4.0
-		if to < h:
-			game.S["day"] = int(game.S["day"]) + 1
-			game._new_day()
-		game.world.hour = to
 		game.S["hp"] = 100.0
-		game.set_weather("clear")
 		game.save())
 
 
