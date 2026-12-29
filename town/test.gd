@@ -24,10 +24,13 @@ func say(n: String, c: bool, more: Variant = "") -> void:
 func wait(s: float) -> void:
 	# بدون رسم وإحنا ننتظر: الفحص يصير أسرع هواي
 	root.disable_3d = true
+	# يحتاج --fixed-fps
+	RenderingServer.render_loop_enabled = false
 	var t0: int = Time.get_ticks_msec()
 	for i in maxi(1, int(s * 60.0)):
 		await process_frame
 	root.disable_3d = false
+	RenderingServer.render_loop_enabled = true
 	print("WAIT %.1f s: %d ms/frame  " % [s, (Time.get_ticks_msec() - t0) / maxi(1, int(s * 60.0))], g.pf)
 	g.pf.clear()
 
@@ -1186,6 +1189,8 @@ func part(k: String) -> void:
 			await p_cut()
 		"hud":
 			await p_hud()
+		"moto":
+			await p_moto()
 		"sky":
 			await p_sky()
 		"mock":
@@ -2217,6 +2222,118 @@ func p_hud() -> void:
 	g.mode = "walk"
 	g.pad.only = []
 	await wait(0.3)
+
+
+# الماطور: ما ينقلب، ما يطير، ما يبطّي باللفة، الواگف يبقى واگف، والإيد على المقود
+func p_moto() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	g.life.add_t = 9999.0
+	var best: Array = []
+	for e in g.nav.edges:
+		for i in e["p"].size() - 1:
+			var a: Vector3 = e["p"][i]
+			var b: Vector3 = e["p"][i + 1]
+			if best.is_empty() or a.distance_to(b) > best[2]:
+				best = [a, b, a.distance_to(b)]
+	var d: Vector3 = (best[1] - best[0]).normalized()
+	var c0: Vector3 = best[0] + d * 6.0
+	var yw: float = atan2(d.x, d.z)
+	for k in ["chopper", "race", "tour", "scooter", "bike"]:
+		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+		g.S["cars"].append(q)
+		g.world.stream(c0, true)
+		var b: Node3D = g.spawn_car(q, c0 + Vector3(0, 0.3, 0), yw)
+		await wait(1.0)
+		var p0: Vector3 = b.global_position
+		await wait(1.5)
+		say("parked still " + k, b.global_position.distance_to(p0) < 0.05 and b.global_basis.y.y > 0.98, [b.global_position - p0, b.global_basis.y.y])
+		g.put_me(b.global_transform * Vector3(float(g.Cars.DATA[k]["side"]), 0.1, 0.0), yw)
+		await wait(0.3)
+		g._tap("ride")
+		for i in 20:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+		say("in " + k, g.mode == "drive", g.mode)
+		if g.mode != "drive":
+			continue
+		var up: float = 1.0
+		var air: int = 0
+		var gap: float = 0.0
+		for z in [[1.0, 0.0, 70], [1.0, 1.0, 50], [1.0, -1.0, 90], [0.0, 1.0, 50], [1.0, 0.0, 40]]:
+			g.bot = {"gas": z[0] * {"race": 0.3, "tour": 0.4}.get(k, 1.0), "steer": z[1]}
+			RenderingServer.render_loop_enabled = false
+			for i in int(z[2]):
+				await process_frame
+				if g.car == null:
+					break
+				up = minf(up, g.car.global_basis.y.y)
+				var on: int = 0
+				for w in g.car.wh:
+					on += 1 if w["on"] else 0
+				air += 1 if on < 3 else 0
+		RenderingServer.render_loop_enabled = true
+		say("never falls " + k, up > 0.90 and air < 12, [up, air])
+		# لفة ثابتة بدون بانزين: السرعة ما تطيح
+		car_to(c0, yw)
+		g.bot = {"gas": 0.0}
+		await wait(0.4)
+		var s0: float = 7.0 if k == "bike" else 14.0
+		g.car.linear_velocity = d * s0
+		var y0: float = yw
+		for z in [0.35, -0.7, 0.35]:
+			g.bot = {"gas": 0.0, "steer": signf(z)}
+			await wait(absf(z))
+		say("no brake in turn " + k, g.car.linear_velocity.length() > s0 * 0.80, [s0, g.car.linear_velocity.length()])
+		car_to(c0, yw)
+		await wait(0.4)
+		g.car.linear_velocity = d * 8.0
+		for sd in [1.0, -1.0]:
+			g.bot = {"gas": 0.3, "steer": sd}
+			await wait(0.45)
+			var man: Node3D = g.car.model.get_meta("driver")
+			for i in 2:
+				var hb: int = man.ARM_L + 2 if i == 0 else man.ARM_R + 2
+				var h: Vector3 = man.sk.global_transform * man.sk.get_bone_global_pose(hb).origin
+				gap = maxf(gap, h.distance_to(man.global_transform * Vector3(man.grips[i])))
+			g.cy = g.car.global_rotation.y + (2.2 if sd > 0.0 else 0.0)
+			g.idle_look = 0.0
+			await shot("m_%s_%d" % [k, int(sd)])
+		say("hands on bars " + k, gap < 0.14, gap)
+		g.idle_look = 9.0
+		g.bot = {"gas": 0.0, "brake": 1.0}
+		await wait(1.6)
+		g.bot = {}
+		g.leave()
+		await wait(3.0)
+		b.queue_free()
+		g.fleet.erase(b)
+	# السيارة: الإيدين ويه الستيرن، والكاميرا أعلى
+	var qs: Dictionary = {"k": "roadster", "c": "24435f", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"].append(qs)
+	var c: Node3D = g.spawn_car(qs, c0 + Vector3(0, 0.3, 0), yw)
+	await wait(1.0)
+	g.put_me(c.global_transform * Vector3(2.0, 0.1, 0.2), yw)
+	await wait(0.3)
+	g._tap("ride")
+	for i in 20:
+		await wait(0.3)
+		if g.mode == "drive":
+			break
+	g.bot = {"gas": 0.6}
+	await wait(1.5)
+	await shot("m_car_cam")
+	g.bot = {"gas": 0.2, "steer": 1.0}
+	await wait(0.5)
+	g.cy = c.global_rotation.y + 2.5
+	g.cp = -0.45
+	g.idle_look = 0.0
+	await shot("m_car_wheel")
+	g.bot = {}
 
 
 # الوقت والطقس واحد عند الكل، والمطر برّه بس

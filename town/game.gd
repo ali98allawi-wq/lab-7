@@ -2216,13 +2216,13 @@ func _camera(dt: float) -> void:
 		var pm: Node3D = ride.model_of(ride.pas_i)
 		var pd: Dictionary = Cars.DATA[pm.get_meta("kind", "sedan")]
 		var pv: float = ride.pas_v.length()
-		h = float(pd["top"]) * 0.62
+		h = float(pd["top"]) * 0.74 + 0.10
 		at = pm.global_position + Vector3(0, h, 0)
-		want_d = (float(pd["l"]) + 3.7 + 0.8 * smoothstep(4.0, 34.0, pv)) * [1.0, 1.25, 0.82][cam_far]
+		want_d = (float(pd["l"]) + 4.0 + 0.8 * smoothstep(4.0, 34.0, pv)) * [1.0, 1.25, 0.82][cam_far]
 		want_f = 56.0 + 14.0 * smoothstep(4.0, 34.0, pv)
 		if idle_look > 1.2:
 			cy += angle_difference(cy, me.yaw) * (1.0 - exp(-dt * lerpf(1.6, 3.6, smoothstep(1.0, 14.0, pv))))
-			cp = lerpf(cp, -0.155, dt * 2.0)
+			cp = lerpf(cp, -0.225, dt * 2.0)
 	elif mode == "boat":
 		h = 1.6
 		at = boat.global_position + Vector3(0, h, 0)
@@ -2230,15 +2230,15 @@ func _camera(dt: float) -> void:
 		want_f = 60.0
 		if idle_look > 1.2:
 			cy += angle_difference(cy, boat_h) * (1.0 - exp(-dt * 1.6))
-			cp = lerpf(cp, -0.16, dt * 1.5)
+			cp = lerpf(cp, -0.21, dt * 1.5)
 	else:
 		var d: Dictionary = Cars.DATA[car.kind]
 		var ct: Transform3D = car.get_global_transform_interpolated()
 		var up_h: float = maxf(0.0, car.hull_y)
-		h = float(d["top"]) * 0.60 + up_h * 1.15
+		h = float(d["top"]) * 0.74 + 0.10 + up_h * 1.15
 		at = ct.origin + Vector3(0, h, 0)
 		var k: float = smoothstep(4.0, 34.0, absf(car.v))
-		want_d = (float(d["l"]) + 3.7 + 0.8 * k + up_h * 1.1) * [1.0, 1.25, 0.82][cam_far]
+		want_d = (float(d["l"]) + 4.0 + 0.8 * k + up_h * 1.1) * [1.0, 1.25, 0.82][cam_far]
 		want_f = 56.0 + 14.0 * k
 		if mode != "drive":
 			var fs: Vector3 = ct.basis.z
@@ -2255,7 +2255,7 @@ func _camera(dt: float) -> void:
 				goal = goal + PI if car.v < -5.0 else goal
 			var da2: float = angle_difference(cy, goal)
 			cy += da2 * (1.0 - exp(-dt * lerpf(1.6, 3.6, smoothstep(1.0, 14.0, absf(car.v)))))
-			cp = lerpf(cp, -0.155 - 0.05 * minf(1.0, up_h), dt * 2.0)
+			cp = lerpf(cp, -0.225 - 0.05 * minf(1.0, up_h), dt * 2.0)
 		tilt = clampf(-car.steer * absf(car.v) * 0.006, -0.03, 0.03)
 	# نابض يلحگ الهدف: يتأخر بالانطلاق ويسبق بالبريك
 	var w: float = 13.0 if mode != "drive" else 15.0
