@@ -361,6 +361,9 @@ func make(kind: String, hex: String, _still: bool = true) -> Node3D:
 	var mi: MeshInstance3D = _inst(_mesh(art, "far", M3d.head(art)["far"]), far_mats[key], clear_glass)
 	g.add_child(mi)
 	g.add_child(_shadow(d["w"] * 2.0 + 0.7, d["l"] * 2.0 + 0.9, 0.05))
+	for q in M3d.head(art)["plate"]:
+		if float(q[2]) < 0.0:
+			_plate(g, q, "%d" % randi_range(10000, 99999))
 	g.set_meta("far", mi)
 	g.set_meta("wheels", [])
 	g.set_meta("r", 0.36)
@@ -699,19 +702,7 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 		hull.add_child(om)
 	# لوحة الأرقام
 	for q in M3d.head(d["art"])["plate"]:
-		var pl := Label3D.new()
-		pl.text = plate_of(c)
-		pl.font = load("res://font.ttf")
-		pl.font_size = 64
-		pl.outline_size = 0
-		pl.modulate = Color("15191c")
-		pl.pixel_size = float(q[4]) / 98.0
-		pl.double_sided = false
-		var f: float = 1.0 if float(q[2]) > 0.0 else -1.0
-		pl.position = Vector3(q[0], q[1], float(q[2]) + 0.012 * f)
-		pl.rotation.y = 0.0 if f > 0.0 else PI
-		pl.visibility_range_end = 22.0
-		hull.add_child(pl)
+		_plate(hull, q, plate_of(c))
 	# النيون تحت السيارة
 	var ne: int = clampi(int(mods["n"]), 0, 5)
 	if ne > 0:
@@ -926,8 +917,48 @@ func _split(g: Node3D, kind: String, l: Array) -> void:
 	g.get_meta("doors")["Trunk"] = [n, deg_to_rad(84.0 if HATCH.has(kind) else 66.0), 0.0, 0.0, Vector3.RIGHT, Quaternion.IDENTITY, Vector3.ZERO]
 
 
+# اللوحة: سودة بإطار أصفر، وفوگ الرقم اسم اللعبة
+static var pl_mat: ShaderMaterial = null
+
+
+func _plate(hull: Node3D, q: Array, t: String) -> void:
+	if pl_mat == null:
+		var sh := Shader.new()
+		sh.code = "shader_type spatial;\nrender_mode cull_back, specular_schlick_ggx;\nvarying vec2 s;\nvoid vertex() { s = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz)); }\nfloat bx(vec2 p, vec2 b, float r) { vec2 d = abs(p) - b + r; return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r; }\nvoid fragment() { vec2 p = (UV - 0.5) * s; float d = bx(p, s * 0.5, 0.014); if (d > 0.0) { discard; } float e = fwidth(d) + 0.0002; float f = smoothstep(-0.0115 - e, -0.0115 + e, d) * (1.0 - smoothstep(-0.0035 - e, -0.0035 + e, d)); ALBEDO = mix(vec3(0.006, 0.007, 0.009), vec3(0.95, 0.56, 0.02), f); ROUGHNESS = 0.42; }"
+		pl_mat = ShaderMaterial.new()
+		pl_mat.shader = sh
+	var w: float = clampf(float(q[3]), 0.36, 0.50)
+	var h: float = maxf(float(q[4]), 0.135)
+	var f: float = 1.0 if float(q[2]) > 0.0 else -1.0
+	var n := Node3D.new()
+	n.position = Vector3(q[0], q[1], float(q[2]) + 0.014 * f)
+	n.rotation.y = 0.0 if f > 0.0 else PI
+	hull.add_child(n)
+	var m := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.material = pl_mat
+	m.mesh = qm
+	m.scale = Vector3(w, h, 1.0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.visibility_range_end = 45.0
+	n.add_child(m)
+	for z in [[t, 0.60, -0.13, 72], ["AKKR START", 0.20, 0.29, 48]]:
+		var l := Label3D.new()
+		l.text = z[0]
+		l.font = load("res://font.ttf")
+		l.font_size = z[3]
+		l.outline_size = 0
+		l.modulate = Color("ffc414")
+		l.pixel_size = h * float(z[1]) / (float(z[3]) * 0.78)
+		l.position = Vector3(0, h * float(z[2]), 0.004)
+		l.double_sided = false
+		l.visibility_range_end = 26.0 if z[3] == 72 else 12.0
+		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		n.add_child(l)
+
+
 static func plate_of(c: Dictionary) -> String:
-	return "%d بغداد" % (10000 + absi((str(c["k"]) + str(c.get("id", c.get("paid", 0)))).hash()) % 89999)
+	return "%d" % (10000 + absi((str(c["k"]) + str(c.get("id", c.get("paid", 0)))).hash()) % 89999)
 
 
 # البايسكل والسايق فوگه

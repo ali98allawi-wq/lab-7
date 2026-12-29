@@ -137,3 +137,4 @@ Mask first. Includes all of the two lists above plus:
 - city 15 published 29 Dec: shared clock/weather from server time (now_s), rain hidden indoors, label ارقص مع; notified city1-1..14
 - after 29 Dec: bike _balance(), Cars.bars(), camera higher; test p:moto runs locally in 3 min with /tmp/run.sh
 - freeze = own mesh evicted from Folk.meshes and rebuilt sync when LOD flipped at 7 m (driver). Fixed in human.gd/_set_lod + folk.gd LRU. Report now lists section ms. save() writes in worker. tunes.gd = one radio with reach. tests p:long p:fix
+- 13 done: town/tools/map_col.py recolours pics.bin map (run once on the old one only), black plates _plate() in cars.gd, map button own car. online.gd: adaptive delay, curve, order, soft fix. test p:net

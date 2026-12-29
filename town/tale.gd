@@ -642,7 +642,15 @@ func _give_back() -> void:
 	if note != null:
 		note.visible = not game.ui.busy()
 	var c: Array = game.nav.curb(game.home())
+	# أول شي السهم على السيارة نفسها، وبعد ما يصعد على مكان اللقاء
+	if game.mode == "walk" and game.nav.goal.is_empty() and not game.jobs.busy():
+		var lc: Node3D = game.ride.own()
+		if lc != null and lc.get_meta("card") == q:
+			game.nav.go(lc.global_position, "سيارة رجل الظل", "car")
+			game.nav.goal["keep"] = true
 	if game.mode == "drive" and game.card() == q:
+		if str(game.nav.goal.get("i", "")) == "car":
+			game.nav.stop()
 		if game.nav.goal.is_empty():
 			game.nav.go(c[0], "رجل الظل", "user")
 			game.nav.goal["keep"] = true

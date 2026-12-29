@@ -1194,8 +1194,20 @@ func map() -> void:
 	btn(f, "+", func() -> void: _zoom_at(mv.size / 2.0, 1.4), BOX2, TXT, "", 50.0, 26)
 	btn(f, "-", func() -> void: _zoom_at(mv.size / 2.0, 0.71), BOX2, TXT, "", 50.0, 26)
 	btn(f, "سيارتي", func() -> void:
-		for c in game.fleet:
-			_aim(c.global_position, "سيارتك", "car"), BOX2, TXT, "car", 50.0, 19)
+		var c: Node3D = game.ride.own()
+		if c == null:
+			toast("سيارتك بالموقف. استدعيها من «سياراتي»", true)
+			return
+		if game.mode == "drive" and game.car == c:
+			toast("أنت گاعد بيها")
+			return
+		# الشغل يبقى مثل ما هو: من توصل لسيارتك يرجع السهم لمكان الشغل
+		var lt: bool = bool(c.get_meta("card").get("lent", false))
+		game.nav.go(c.global_position, "سيارة رجل الظل" if lt else "سيارتك", "car")
+		game.nav.step(0.0)
+		mo = mv.size / 2.0 - _uv(c.global_position.x, c.global_position.z) * mz
+		_map_fix()
+		toast("امشي ورا الأسهم لحد سيارتك"), BOX2, TXT, "car", 50.0, 19)
 	btn(f, "إلغاء الهدف", func() -> void:
 		if game.jobs.busy():
 			toast("عندك شغل. ألغيه من قائمة الشغل")

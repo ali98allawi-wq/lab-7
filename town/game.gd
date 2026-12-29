@@ -1713,7 +1713,7 @@ func hood_puff(wait: float, en: float, kind: String, ct: Transform3D, vel: Vecto
 	# يطلع من البنيد لفوگ ويبقى فوگه. ما يرجع على الجام ولا على الشاشة، ومن تسرع يقصر
 	var fast: float = clampf(vel.length() / 22.0, 0.0, 1.0)
 	var v := Vector3(randf_range(-0.18, 0.18), randf_range(2.3, 3.0), randf_range(-0.18, 0.18))
-	sm_p[sm_i] = [p, v, 0.0, (2.0 if dead else lerpf(1.2, 1.8, bad)), randf(), 0.03 if dead else lerpf(0.74, 0.42, bad), lerpf(2.0, 1.0, fast), 0.30, (1.7 if dead else lerpf(1.1, 1.5, bad)) * lerpf(1.0, 0.7, fast), src, ct.origin]
+	sm_p[sm_i] = [p, v, 0.0, (2.0 if dead else lerpf(1.2, 1.8, bad)), randf(), 0.03 if dead else lerpf(0.26, 0.09, bad), lerpf(2.0, 1.0, fast), 0.30, (1.7 if dead else lerpf(1.1, 1.5, bad)) * lerpf(1.0, 0.7, fast), src, ct.origin]
 	sm_i = (sm_i + 1) % PUFFS
 	return (0.055 if dead else lerpf(0.20, 0.075, bad)) * thin
 

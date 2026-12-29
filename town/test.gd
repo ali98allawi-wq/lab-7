@@ -1189,6 +1189,8 @@ func part(k: String) -> void:
 			await p_cut()
 		"hud":
 			await p_hud()
+		"net":
+			await p_net()
 		"fix":
 			await p_fix()
 		"long":
@@ -2342,6 +2344,81 @@ func p_vram() -> void:
 		print("VRAM ", snappedf(z[0], 0.1), " ", z[1])
 
 
+# لاعب ثاني على نت تعبان: تأخير يتغير، رسائل تضيع وتوصل بغير ترتيبها. الحركة لازم تبقى ناعمة والاسم لازگ
+func p_net() -> void:
+	g.ui.close()
+	for q in g.life.tr:
+		q["n"].queue_free()
+	g.life.tr.clear()
+	g.life.add_t = 9999.0
+	var N: Node = g.net
+	var c0: Vector3 = g.home()
+	var id: String = "aabbccdd77"
+	N._hear("w", {"i": id, "pid": "aabbccddee77", "u": 1, "n": "علاوي", "l": 3, "w": {"g": "m", "b": "m1", "skin": 2, "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "top": "t1", "bot": "b1", "shoes": "h1"}, "c": {"k": "sedan", "c": "c9ced2", "m": {}}})
+	RenderingServer.render_loop_enabled = false
+	for z in [["run good", 0, 5.2, 0.05, 0.03, 0.0], ["run bad", 0, 5.2, 0.12, 0.22, 0.10], ["car good", 1, 22.0, 0.05, 0.03, 0.0], ["car bad", 1, 22.0, 0.12, 0.22, 0.10], ["car awful", 1, 22.0, 0.20, 0.45, 0.20]]:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		var v: float = z[2]
+		var r: float = 9.0 if z[1] == 0 else 45.0
+		var way := func(t: float) -> Array:
+			var a: float = t * v / r
+			return [c0 + Vector3(cos(a) * r, 0.15, sin(a) * r), atan2(-sin(a), cos(a))]
+		var fly: Array = []
+		var t0: float = 500.0
+		var now: float = t0
+		var fr: int = 0
+		N.clock = t0
+		var next: float = t0
+		var seen: Array = []
+		var tag: float = 0.0
+		var hold: int = 0
+		while now < t0 + 14.0:
+			fr += 1
+			now += 1.0 / 30.0
+			N.clock = now
+			if N.clock >= next:
+				next += 0.16
+				var w: Array = way.call(next)
+				var q := Quaternion(Vector3.UP, w[1])
+				if rng.randf() >= z[5]:
+					fly.append([N.clock + z[3] + rng.randf() * z[4], {"i": id, "s": [z[1], snappedf(w[0].x, 0.01), 0.15, snappedf(w[0].z, 0.01), snappedf(w[1], 0.01), v, 0.0, snappedf(q.y, 0.001), 0.0, snappedf(q.w, 0.001), 0.0, ""], "t": snappedf(next, 0.01)}])
+			for y in fly.duplicate():
+				if N.clock >= y[0]:
+					N._hear("p", y[1])
+					fly.erase(y)
+			N._move(1.0 / 30.0)
+			if fr % 3 == 0 or fr < 60:
+				await process_frame
+				N.clock = now
+			var o: Dictionary = N.others.get(id, {})
+			if N.clock > t0 + 4.0 and not o.is_empty():
+				seen.append([N.clock, o["at"]])
+				if z[1] == 0 and o["man"] != null:
+					var hp: Vector3 = o["man"].sk.global_transform * o["man"].sk.get_bone_global_pose(5).origin
+					tag = maxf(tag, Vector2(o["tag"].global_position.x - hp.x, o["tag"].global_position.z - hp.z).length())
+		# السرعة الظاهرة كل عُشر ثانية مقارنة بالحقيقية، وشگد بعيد عن الخط
+		var worst: float = 0.0
+		var sum: float = 0.0
+		var n: int = 0
+		var off: float = 0.0
+		var i: int = 0
+		for k in range(1, seen.size()):
+			off = maxf(off, absf(Vector2(seen[k][1].x - c0.x, seen[k][1].z - c0.z).length() - r))
+			if seen[k][0] - seen[i][0] >= 0.1:
+				var e: float = absf((seen[k][1] as Vector3).distance_to(seen[i][1]) / (seen[k][0] - seen[i][0]) - v) / v
+				worst = maxf(worst, e)
+				sum += e
+				n += 1
+				i = k
+		say("net " + z[0], worst < (0.25 if z[4] < 0.1 else 0.6) and sum / maxi(n, 1) < 0.10 and off < (0.6 if z[5] < 0.15 else 0.9) and tag < 0.03, {"worst": snappedf(worst, 0.01), "mean": snappedf(sum / maxi(n, 1), 0.001), "off": snappedf(off, 0.01), "tag": snappedf(tag, 0.001), "n": n})
+		N._gone(id)
+		await wait(0.2)
+		N._hear("w", {"i": id, "pid": "aabbccddee77", "u": 1, "n": "علاوي", "l": 3, "w": {"g": "m", "b": "m1", "skin": 2, "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "top": "t1", "bot": "b1", "shoes": "h1"}, "c": {"k": "sedan", "c": "c9ced2", "m": {}}})
+	N._gone(id)
+	RenderingServer.render_loop_enabled = true
+
+
 # تصليحات 29/12: المحرك المطفي، المقاعد، الراديو، الدخان، والأسماء
 func p_fix() -> void:
 	g.ui.close()
@@ -2422,6 +2499,27 @@ func p_fix() -> void:
 		var l: Vector3 = b.global_transform.affine_inverse() * g.me.global_position
 		say("out at own door %d" % s, g.mode == "walk" and signf(l.x) == ([-1.0, -1.0, 1.0][s - 1]) and (l.z < -0.2 if s > 1 else l.z > -0.6), l)
 		await shot("fix_out_%d" % s)
+	g.put_me(b.global_position + b.global_basis.z * 30.0, 0.0)
+	await wait(0.6)
+	g.ui.map()
+	await wait(0.6)
+	for z in g.ui.win.find_children("*", "Label", true, false):
+		if z.text == "سيارتي":
+			(z.get_parent().get_parent() as Button).pressed.emit()
+	await wait(0.4)
+	await shot("fix_map")
+	say("arrow to my car", str(g.nav.goal.get("i", "")) == "car" and g.nav.arrows.visible_instance_count > 0, [g.nav.goal, g.nav.arrows.visible_instance_count])
+	g.ui.close()
+	await wait(0.5)
+	await shot("fix_arrow")
+	g.nav.stop()
+	g.put_me(b.global_transform * Vector3(0.0, 0.1, -4.6), c[1])
+	g.cam_far = 2
+	g.cy = c[1]
+	g.cp = -0.1
+	await wait(0.8)
+	await shot("fix_plate")
+	g.cam_far = 0
 	# الدخان: فوگ البنيد وما يوصل للجام
 	g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["sedan"]["side"]), 0.1, 0.0), c[1])
 	await wait(0.3)

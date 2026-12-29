@@ -408,11 +408,24 @@ func _hear(ev: String, d: Dictionary) -> void:
 				o["off"] = off
 				o["q"].clear()
 			else:
-				o["off"] = minf(float(o["off"]) + 0.004, off)
+				o["off"] = minf(float(o["off"]) + 0.002, off)
+				# شگد تتأخر الرسائل عن أسرعهن: يصعد فوراً وينزل على مهله
+				o["jit"] = maxf(float(o.get("jit", 0.0)) * 0.985, minf(off - float(o["off"]), 1.0))
 			var q := Quaternion(num(s[6], -1, 1), num(s[7], -1, 1), num(s[8], -1, 1), num(s[9], -1, 1))
 			o["q"].append({"t": t, "m": int(num(s[0], 0, 5)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11])})
-			if o["q"].size() > 14:
-				o["q"].pop_front()
+			# وصلت بغير ترتيبها: ترجع لمكانها، والمكررة تنشال
+			var ql: Array = o["q"]
+			o["cn"] = int(o.get("cn", 0)) + 1
+			ql[-1]["n"] = o["cn"]
+			var qi: int = ql.size() - 1
+			while qi > 0 and float(ql[qi - 1]["t"]) >= t:
+				qi -= 1
+			if qi < ql.size() - 1:
+				var ne: Dictionary = ql.pop_back()
+				if float(ql[qi]["t"]) != t:
+					ql.insert(qi, ne)
+			if ql.size() > 18:
+				ql.pop_front()
 		"v":
 			o["eye"] = int(num(d.get("r", 0), 0.0, 1e6))
 			if game.ui.kind == "hotel" and clock - eye_t > 1.0:
@@ -629,8 +642,13 @@ func _move(dt: float) -> void:
 		var l: Array = o["q"]
 		if l.is_empty():
 			continue
-		# نعرضه متأخر شوي حتى دايماً عدنا نقطة قبل ونقطة بعد
-		var t: float = clock - float(o["off"]) - LATE
+		# نعرضه متأخر شوي حتى دايماً عدنا نقطة قبل ونقطة بعد. نت زين تأخير قليل، ونت تعبان يزيد وحده
+		var need: float = float(o["off"]) + clampf(0.20 + float(o.get("jit", 0.0)) * 1.1, 0.24, 0.85)
+		var td: float = float(o.get("td", need))
+		# يتغير بهدوء: يبطي أو يسرع عُشر، وما ينط
+		td = need if absf(need - td) > 1.5 else move_toward(td, need, dt * (0.10 if need > td else 0.05))
+		o["td"] = td
+		var t: float = clock - td
 		while l.size() > 2 and float(l[1]["t"]) < t:
 			l.pop_front()
 		var a: Dictionary = l[0]
@@ -642,7 +660,35 @@ func _move(dt: float) -> void:
 		if a["p"].distance_to(b["p"]) > 40.0:
 			k = 1.0
 		var m: int = b["m"] if k > 0.5 else a["m"]
-		var p: Vector3 = a["p"].lerp(b["p"], k)
+		var p: Vector3 = a["p"].lerp(b["p"], minf(k, 1.0))
+		var ride_ab: bool = int(a["m"]) == 1 and int(b["m"]) == 1
+		if span > 0.001 and span <= 1.2 and k < 1.0 and ride_ab and a["p"].distance_to(b["p"]) < 40.0:
+			# السيارة ما تمشي بخطوط مستقيمة: منحني يمر بالنقطتين ويه اتجاه وسرعة كل وحدة
+			var va: Vector3 = Basis(a["q"]).z * float(a["v"]) * span
+			var vb: Vector3 = Basis(b["q"]).z * float(b["v"]) * span
+			var k2: float = k * k
+			var k3: float = k2 * k
+			p = a["p"] * (2.0 * k3 - 3.0 * k2 + 1.0) + va * (k3 - 2.0 * k2 + k) + b["p"] * (3.0 * k2 - 2.0 * k3) + vb * (k3 - k2)
+		# الرسالة تأخرت: يكمل بنفس اتجاهه وسرعته شوي بدل ما يوگف
+		var over: float = t - float(b["t"])
+		var ahead: bool = over > 0.0 and absf(float(b["v"])) > 0.5 and span <= 1.2
+		if ahead:
+			var dir: Vector3 = Basis(b["q"]).z if int(b["m"]) == 1 else Vector3(sin(float(b["y"])), 0, cos(float(b["y"])))
+			# يبطي بالتدريج لحد ما يوگف إذا انقطع
+			var far_t: float = 0.7 if ride_ab else 0.4
+			var s_t: float = minf(over, far_t)
+			p = b["p"] + dir * float(b["v"]) * (s_t - s_t * s_t / (2.0 * far_t) * 0.5)
+		# من توصل الرسالة المتأخرة يرجع لمكانه الصح بنعومة، مو بنطة
+		var fix: Vector3 = o.get("fix", Vector3.ZERO)
+		if bool(o.get("ahead", false)) and not ahead or int(o.get("bn", -1)) != int(b.get("n", 0)) and bool(o.get("ahead", false)):
+			var df: Vector3 = o["raw"] + (p - o["raw"]).normalized() * minf(p.distance_to(o["raw"]), absf(float(b["v"])) * dt) - p
+			fix = fix + df if df.length() < 12.0 else Vector3.ZERO
+		o["raw"] = p
+		o["ahead"] = ahead
+		o["bn"] = int(b.get("n", 0))
+		fix *= exp(-dt * 4.0)
+		o["fix"] = fix
+		p += fix
 		var far: bool = p.distance_to(game.here()) > 230.0 or m == 3 or bool(o["no"])
 		var was: Vector3 = o["at"]
 		o["at"] = p
