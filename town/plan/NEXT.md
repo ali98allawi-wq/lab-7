@@ -139,3 +139,4 @@ Mask first. Includes all of the two lists above plus:
 - freeze = own mesh evicted from Folk.meshes and rebuilt sync when LOD flipped at 7 m (driver). Fixed in human.gd/_set_lod + folk.gd LRU. Report now lists section ms. save() writes in worker. tunes.gd = one radio with reach. tests p:long p:fix
 - 13 done: town/tools/map_col.py recolours pics.bin map (run once on the old one only), black plates _plate() in cars.gd, map button own car. online.gd: adaptive delay, curve, order, soft fix. test p:net
 - Ali 23:16: no numbers on plates, only yellow AKKR START on black with yellow frame
+- all of p:hud passes; p:moto on CI: car null after race, look

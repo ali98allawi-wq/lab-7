@@ -1948,7 +1948,10 @@ func p_hud() -> void:
 			pk.merge(x)
 			N._hear("p", pk)
 			N._move(0.1)
+			# الشبكة تمشي على الوقت الحقيقي، والفحص أسرع منه
+			var ck1: float = N.clock
 			await wait(0.1)
+			N.clock = maxf(N.clock, ck1 + 0.1)
 	w.call(id, "علاوي", 7, "m")
 	g.put_me(c0 + Vector3(0, 0.1, 0), yw)
 	g.cy = yw
