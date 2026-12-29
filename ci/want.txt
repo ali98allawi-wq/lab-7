@@ -1,1 +1,1 @@
-bld5 p:hud p:cut p:pals p:toss p:tale p:gate p:worn p:drive p:room
+bld5 lan apk p:cut p:pals p:toss p:drive p:hud

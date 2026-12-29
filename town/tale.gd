@@ -339,7 +339,7 @@ func _rush(dt: float) -> void:
 			for z in [1.45, -1.40]:
 				var p: Vector3 = _w(x, zc + z) + up * 0.02
 				if z < 0.0:
-					for h in 2:
+					for h in 1:
 						game.sm_t = -1.0
 						game._puff(p + Vector3(randf_range(-0.2, 0.2), 0.05 * h, randf_range(-0.3, 0.3)), auto.global_basis.z * v * 0.6, 15.0)
 				var k: int = (0 if x > 0.0 else 1) + (0 if z > 0.0 else 2)

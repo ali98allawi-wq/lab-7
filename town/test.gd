@@ -2208,6 +2208,12 @@ func p_hud() -> void:
 	ca.queue_free()
 	g.cam.make_current()
 	N._gone(id)
+	g.tale._clean()
+	g.tale.on = ""
+	g.S["tale"] = -1
+	g.mode = "walk"
+	g.pad.only = []
+	await wait(0.3)
 
 
 func p_dent() -> void:
@@ -2701,6 +2707,7 @@ func p_pals() -> void:
 	g.ui.close()
 	var N: Node = g.net
 	var id := "abcdef0123"
+	g.S["friends"] = []
 	g.acc.st = "in"
 	g.acc.tok = {"prov": "google", "name": "Ali", "uid": "x"}
 	g.put_me(g.home(), 0.6)
