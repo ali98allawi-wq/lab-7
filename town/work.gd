@@ -80,6 +80,9 @@ func open_tier(i: int) -> bool:
 
 func start(k: String) -> void:
 	cancel("")
+	if game.saga.live:
+		game.ui.toast("كمّل المهمة أول", true)
+		return
 	if not game.lic.has("car") and game.tale.lent().is_empty():
 		game.ui.toast("الشغل يحتاج إجازة سيارات. دائرة الإجازات على الخريطة", true)
 		return
@@ -192,6 +195,8 @@ func step(dt: float) -> void:
 	var k: String = now["k"]
 	game.S["jobs"] = int(game.S["jobs"]) + 1
 	game.ui.count("job", 1)
+	if k != "box":
+		game.ui.count("tax" if k == "taxi" else "food", 1)
 	cancel("")
 	game.earn_d(pay - fine, int(t[4]), KINDS[k][0])
 	game.ui.ask("خلص الطلب", "أخذت %s دينار. تاخذ طلب ثاني؟" % game.Data.din(pay - fine), "اي، طلب جديد", func() -> void: start(k))

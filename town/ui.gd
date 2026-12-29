@@ -866,37 +866,16 @@ func acts() -> void:
 
 
 # ============ مهمات اليوم ============
-const TASKS := [["job", 3, "خلّص 3 طلبات توصيل أو تكسي", "jobs", 150], ["buy", 2, "اشتري غرضين من المحلات", "market", 60], ["wash", 1, "اغسل سيارتك", "wash", 50]]
-
-
 func count(k: String, n: int) -> void:
-	var t: Dictionary = game.S["tasks"]
-	t[k] = int(t.get(k, 0)) + n
+	game.quest.count(k, n)
 
 
 func gifts() -> int:
-	var n: int = 0
-	for q in TASKS:
-		if q[1] > 0 and int(game.S["tasks"].get(q[0], 0)) >= q[1] and not game.S["tasks"].has("got_" + q[0]):
-			n += 1
-	return n
+	return game.quest.gifts()
 
 
 func tasks() -> void:
-	var v := open("tasks", "مهمات اليوم", "task", 580.0, GOLD, gate.lobby if game.mode == "menu" else Callable())
-	var s := scroll(v)
-	for q in TASKS:
-		if q[1] <= 0:
-			continue
-		var c: int = mini(q[1], int(game.S["tasks"].get(q[0], 0)))
-		var got: bool = game.S["tasks"].has("got_" + q[0])
-		item(s, q[3], q[2], "%d من %d" % [c, q[1]], "خلصت" if got else ("خذ %s" % Data.cash(q[4])), func() -> void:
-			game.S["tasks"]["got_" + q[0]] = 1
-			game.earn(q[4], 25, "هدية المهمة")
-			if gifts() == 0 and TASKS.all(func(z: Array) -> bool: return game.S["tasks"].has("got_" + z[0])):
-				game.gems(2, "خلصت كل المهمات")
-			tasks(), GOLD, c >= q[1] and not got)
-	lab(v, "المهمات تتجدد كل يوم باللعبة", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	game.quest.menu()
 
 
 # ============ الشغل ============
@@ -1017,11 +996,14 @@ func fix() -> void:
 	var s := scroll(v)
 	var need: float = 1.0 - float(q.get("e", 1.0))
 	var p: int = maxi(2, int(need * (float(Cars.DATA[game.car.kind]["v"]) * 60.0 + 14.0)))
+	if game.saga.st().get("half", false):
+		p = maxi(1, p / 2)
 	lab(s, "حالة السيارة %d%%" % int(float(q.get("e", 1.0)) * 100.0), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	item(s, "fix", "تصليح كامل", "الماكنة والبدي يرجعون جداد", Data.cash(p), func() -> void:
 		if game.pay(p):
 			q["e"] = 1.0
 			q["b"] = 1.0
+			count("fix", 1)
 			game.snd.hit("weld", 1.0)
 			fix()
 			toast("سيارتك صارت مثل الجديدة"), Color("ffb020"), need > 0.01).name = "fix"
@@ -1058,6 +1040,7 @@ func gas() -> void:
 		item(s, "fuel", z[1], "يضيف %d%%" % int(add * 100.0), Data.cash(p), func() -> void:
 			if game.pay(p):
 				q["f"] = minf(1.0, float(q["f"]) + add)
+				count("gas", 1)
 				gas()
 				toast("تعبّى البانزين"), Color("ff4d3d"), add > 0.01)
 	item(s, "can", "دبة بانزين", "تنفعك إذا خلص بالطريق", Data.cash(18), func() -> void:

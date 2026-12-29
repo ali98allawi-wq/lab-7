@@ -194,10 +194,30 @@ func skip() -> void:
 	_end()
 
 
+# الذكريات: لون دافي خفيف فوگ الصورة
+var sepia: ColorRect = null
+
+
+func warm(k: bool) -> void:
+	if sepia != null and is_instance_valid(sepia):
+		sepia.queue_free()
+	sepia = null
+	if k and go != null and is_instance_valid(go):
+		sepia = ColorRect.new()
+		sepia.color = Color(0.95, 0.70, 0.35, 0.20)
+		sepia.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		sepia.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		go.get_parent().add_child(sepia)
+		go.get_parent().move_child(sepia, 0)
+
+
 func _end() -> void:
 	if not on:
 		return
 	on = false
+	warm(false)
+	if lamp != null:
+		lamp.visible = false
 	hush()
 	go = null
 	var f: Callable = fin
@@ -300,6 +320,7 @@ func step(dt: float) -> void:
 		_next()
 		return
 	_cam(s, dt)
+	_lamp()
 
 
 # ============ الكاميرا ============
@@ -319,6 +340,25 @@ func _other(k: String) -> Node3D:
 
 
 var ch := Vector3.ZERO
+
+
+# ضوة خفيفة على الوجوه بالليل، تجي من يم الكاميرا
+var lamp: OmniLight3D = null
+
+
+func _lamp() -> void:
+	var n: float = clampf(float(game.world.night), 0.0, 1.0)
+	if lamp == null:
+		lamp = OmniLight3D.new()
+		lamp.light_color = Color("ffe6c8")
+		lamp.omni_range = 7.0
+		lamp.omni_attenuation = 1.2
+		lamp.shadow_enabled = false
+		add_child(lamp)
+	lamp.visible = on and n > 0.15
+	lamp.light_energy = 1.5 * n
+	var c: Camera3D = game.cam
+	lamp.global_position = c.global_position + c.global_basis.x * 0.7 + Vector3(0, 0.75, 0)
 
 
 func _cam(s: Dictionary, dt: float) -> void:

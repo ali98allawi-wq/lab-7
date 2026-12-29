@@ -287,7 +287,7 @@ func _who() -> void:
 	var w: Dictionary = game.S["wear"]
 	if str(game.S["pid"]) == "":
 		game.S["pid"] = Crypto.new().generate_random_bytes(6).hex_encode()
-	cast("w", {"t": snappedf(game.now_s(), 0.01), "sv": 1 if game.synced else 0, "pid": game.S["pid"], "u": 1 if game.acc.on() else 0, "n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
+	cast("w", {"t": snappedf(game.now_s(), 0.01), "sv": 1 if game.synced else 0, "pid": game.S["pid"], "u": 1 if game.acc.on() else 0, "n": me_name().substr(0, 18), "l": int(game.S["lvl"]), "tt": str(game.S["title"]), "w": w, "c": {"k": c["k"], "c": c["c"], "m": c["m"]} if not c.is_empty() else {}})
 
 
 # أي غرفة أباوع عليها: رقم الفندق والغرفة. صفر = ولا وحدة
@@ -372,6 +372,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 				game.off_s = ts - Time.get_unix_time_from_system()
 			o["n"] = clean(str(d.get("n", "")), 18)
 			o["l_"] = int(num(d.get("l", 1), 1.0, 999.0))
+			o["ttl"] = str(d.get("tt", "")) if str(d.get("tt", "")) in ["الوفي", "صديق الظل"] else ""
 			o["w"] = fix_wear(d.get("w"))
 			o["c"] = fix_car(d.get("c"))
 			o["u"] = int(num(d.get("u", 0), 0.0, 1.0)) == 1
@@ -827,7 +828,7 @@ func _move(dt: float) -> void:
 		else:
 			g.global_position = p + Vector3(0, top, 0)
 		o["say"] = maxf(0.0, float(o["say"]) - dt)
-		g.put(o["n"] if o["n"] != "" else "لاعب", int(o["l_"]) if o.has("l_") else 1, game.ui.pals.has("friends", o["pid"]), str(o["bub"]) if o["say"] > 0.0 else "")
+		g.put((o["n"] if o["n"] != "" else "لاعب") + (("  ·  " + str(o["ttl"])) if str(o.get("ttl", "")) != "" else ""), int(o["l_"]) if o.has("l_") else 1, game.ui.pals.has("friends", o["pid"]), str(o["bub"]) if o["say"] > 0.0 else "")
 
 
 # أضوية سيارة اللاعب: إشارات، رباعي، بريك، ومصابيح
@@ -1053,6 +1054,7 @@ func _together(i: String, a: String, go: bool) -> void:
 		var p: Vector3 = m.global_position + d * (1.12 if a == "shake" else 1.55)
 		game.me.global_position = Vector3(p.x, game.me.global_position.y, p.z)
 	_face(m.global_position)
+	game.quest.count("f_shake")
 	if go:
 		game.me.act("shake2")
 	else:

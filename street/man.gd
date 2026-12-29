@@ -1173,6 +1173,7 @@ func _climb_pose() -> void:
 		_toss_pose(d2)
 		_ouch_pose(d2)
 		_gun_pose(d2)
+		_tied_pose()
 		return
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
@@ -1703,3 +1704,16 @@ func _gun_pose(dt: float) -> void:
 # نهاية السبطانة بالعالم
 func muzzle() -> Vector3:
 	return gun_n.global_transform * (gun_n.get_meta("muz", Vector3(0, 0.05, 0.4)) as Vector3) if gun_n != null else global_position + Vector3(0, 1.4, 0)
+
+
+# مربوط على كرسي: الإيدين ورا ظهره
+var tied: float = 0.0
+
+
+func _tied_pose() -> void:
+	if tied <= 0.0:
+		return
+	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.10 * tied), 1.0)
+	for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
+		var h: Vector3 = sk.get_bone_global_pose(PELVIS).origin + sk.position + Vector3(0.05 * q[1], 0.10, -0.26)
+		_ik(q[0], h, h + Vector3(0.7 * q[1], 0.35, -0.5), tied, false)

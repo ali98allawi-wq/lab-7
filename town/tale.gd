@@ -54,16 +54,16 @@ func film_on() -> bool:
 
 # رجال العصابة الي ينرمى عليهم، وشنو يصير من ينضربون
 func foes() -> Array:
-	return []
+	return game.saga.men()
 
 
-func foe_hit(_n: Node3D, _k: float, _f: Vector3) -> void:
-	pass
+func foe_hit(n: Node3D, k: float, f: Vector3) -> void:
+	game.saga.hit(n, k, f)
 
 
 # مات بنص المهمة: ترجع المهمة هي تتصرف
 func on_die() -> bool:
-	return false
+	return game.saga.on_die()
 
 
 func abu_look() -> Dictionary:
@@ -75,7 +75,7 @@ func abu_look() -> Dictionary:
 
 func lent() -> Dictionary:
 	for q in game.S["cars"]:
-		if q.get("lent", false):
+		if q.get("lent", false) and not q.get("quest", false):
 			return q
 	return {}
 
@@ -955,7 +955,7 @@ func step(dt: float) -> void:
 	var s: int = int(game.S["tale"])
 	if s >= 2 and s - 2 < TOUR.size():
 		_tour(s - 2)
-	elif note != null and not back_on:
+	elif note != null and not back_on and not game.saga.live:
 		_hush()
 	_give_back()
 
@@ -1053,6 +1053,8 @@ func _done(n: int, ok: bool) -> void:
 # ============ إرجاع السيارة ============
 
 func _give_back() -> void:
+	if game.saga.live:
+		return
 	var q: Dictionary = lent()
 	var own: bool = game.S["cars"].any(func(z: Dictionary) -> bool: return not z.get("lent", false))
 	if q.is_empty() or not own:

@@ -713,6 +713,10 @@ func _draw() -> void:
 			if n > 0:
 				draw_circle(c + Vector2(21, -19), 10, Color("2fbf71"))
 				word(self, c + Vector2(21, -19), str(n), 15)
+	if timer != "":
+		var tr := Rect2(size.x / 2.0 - 90, 84, 180, 44)
+		_pill(tr, Color(0.05, 0.065, 0.09, 0.78))
+		word(self, tr.get_center(), timer, 26, GOLD)
 	for z in pills():
 		_pill_btn(z[0], z[1])
 	if game.voice != null and not game.voice.talk.is_empty():
@@ -802,6 +806,10 @@ func _cross() -> void:
 	var q: Dictionary = g.mine(game.held_k)
 	var p: Vector2 = _r(1000, 592)
 	word(self, p, "%d / %d" % [int(q.get("n", 0)), int(game.S["ammo"].get(game.held_k, 0))], 24, Color("ff7b6b") if int(q.get("n", 0)) <= 5 else Color.WHITE, 3)
+
+
+# عداد المهمة فوگ نص الشاشة
+var timer: String = ""
 
 
 # مربع اختصار: الغرض وعدده

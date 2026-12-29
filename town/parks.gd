@@ -221,6 +221,7 @@ func take(i: int, q: Dictionary) -> void:
 		at.y = game._gy(at + Vector3(0, 1.0, 0)) + 0.1
 	q.erase("pk")
 	game.S["cur"] = game.S["cars"].find(q)
+	game.quest.count("park")
 	game.spawn_car(q, at, yw)
 	left_t = 0.0
 	game.ui.close()
@@ -258,7 +259,7 @@ func step(dt: float) -> void:
 				live.erase(i)
 	var c: Node3D = game.ride.own()
 	# متروكة دقيقة: تروح للموقف. مو وهو بشغل، ولا بيها راكب، ولا هو واگف يمها
-	if c == null or game.mode in ["drive", "enter", "leave"] or game.tale.busy() or game.jobs.busy() or c.global_position.distance_to(game.here()) < 14.0 or c.get_meta("card").get("exam", false):
+	if c == null or game.mode in ["drive", "enter", "leave"] or game.tale.busy() or game.jobs.busy() or game.saga.live or c.global_position.distance_to(game.here()) < 14.0 or c.get_meta("card").get("exam", false):
 		left_t = 0.0
 		told = false
 	else:

@@ -141,3 +141,4 @@ Mask first. Includes all of the two lists above plus:
 - Ali 23:16: no numbers on plates, only yellow AKKR START on black with yellow frame
 - all of p:hud passes; p:moto on CI: car null after race, look
 - 14: film.gd (scene player, voice.bin via /home/claude/work/pack_vo.py), anim5 (work/anim5.py), mouth.bin, tale _cut_boy/_cut_girl/_after. tests p:tale p:girl (film_run)
+- Story chapters 1-7, daily/weekly/friend missions, login gift, weapons

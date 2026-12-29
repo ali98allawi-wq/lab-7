@@ -86,6 +86,8 @@ var lic: Node3D = null
 var parks: Node3D = null
 const Gun = preload("res://gun.gd")
 var guns: Node3D = null
+var quest: Node = null
+var saga: Node3D = null
 var voice: Node = null
 var boat_v: float = 0.0
 var boat_h: float = 0.0
@@ -103,7 +105,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -162,6 +164,13 @@ func take_state(d: Dictionary) -> bool:
 			S["bag"][k] = int(S["bag"].get(k, 0)) + 1
 	if not (S["sl"] is Array) or S["sl"].size() != 5:
 		S["sl"] = ["stone", "", "", "", ""]
+	S["title"] = str(S["title"]).substr(0, 14)
+	S["cars"] = S["cars"].filter(func(z: Variant) -> bool: return z is Dictionary and not z.get("quest", false))
+	for z in S["guns"].keys() if S["guns"] is Dictionary else []:
+		if S["guns"][z] is Dictionary and S["guns"][z].get("loan", false):
+			S["guns"].erase(z)
+	if not (S["q"] is Dictionary):
+		S["q"] = {}
 	for k in ["guns", "ammo"]:
 		if not (S[k] is Dictionary):
 			S[k] = {}
@@ -346,6 +355,12 @@ func _ready() -> void:
 	guns.game = self
 	add_child(guns)
 	guns.setup()
+	quest = load("res://quest.gd").new()
+	quest.game = self
+	add_child(quest)
+	saga = load("res://saga.gd").new()
+	saga.game = self
+	add_child(saga)
 	lic = Lic.new()
 	lic.game = self
 	add_child(lic)
@@ -1081,7 +1096,6 @@ func _new_day() -> void:
 		if r["how"] == "rent" and float(r.get("end", 0.0)) < Time.get_unix_time_from_system():
 			S["rooms"].erase(r)
 			ui.toast("خلصت مدة إيجار غرفة %d" % int(r["n"]))
-	S["tasks"] = {}
 
 
 func _tap(k: String) -> void:
@@ -1236,6 +1250,7 @@ func slot(i: int, long: bool = false) -> void:
 func set_fm(i: int) -> void:
 	fm = i
 	if i >= 0:
+		quest.count("radio")
 		tunes.stop()
 		tunes.from()
 	pad.queue_redraw()
@@ -2567,6 +2582,8 @@ func _process(dt: float) -> void:
 	lic.step(dt)
 	parks.step(dt)
 	guns.step(dt)
+	quest.step(dt)
+	saga.step(dt)
 	room.step(dt)
 	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص
@@ -2653,6 +2670,8 @@ func _drive(dt: float, ok: bool) -> void:
 			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
 	if car.hit > 1.6 and not q.is_empty():
 		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
+		if car.hit > 3.0:
+			quest.bang()
 		if car.hit > 7.0:
 			hurt((car.hit - 6.0) * 2.2)
 	if car.global_position.y < World.SEA - 0.35:

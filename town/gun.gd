@@ -618,7 +618,7 @@ func _puff(k: String, p: Vector3, n: Vector3, c: Color) -> void:
 
 # طلقة وحدة كاملة: لهب، خط، صوت، وأثرها. m: الي رماها
 func _show(k: String, m: Man, to: Vector3, s: int, n: Vector3, own: bool) -> void:
-	var from: Vector3 = m.muzzle()
+	var from: Vector3 = m.muzzle() if m != null else _from
 	var far: float = to.distance_to(game.cam.global_position)
 	var q: Dictionary = tr_l.pop_front()
 	tr_l.append(q)
@@ -636,7 +636,8 @@ func _show(k: String, m: Man, to: Vector3, s: int, n: Vector3, own: bool) -> voi
 		fl_l.light_energy = 2.2
 		fl_l.visible = true
 		fl_t = 0.05
-		_case(m, k)
+		if m != null:
+			_case(m, k)
 	hear(k, from, 1.0, own)
 	if s < 0 or far > 110.0:
 		return
@@ -668,6 +669,15 @@ func _show(k: String, m: Man, to: Vector3, s: int, n: Vector3, own: bool) -> voi
 		6:
 			_puff("blood", to, n, Color(0.45, 0.02, 0.02, 0.6))
 			hear("im_soil", to, 0.5)
+
+
+# طلقة من مكان مو من إنسان (من شباك سيارة)
+func show_from(k: String, from: Vector3, to: Vector3, s: int, n: Vector3) -> void:
+	_from = from
+	_show(k, null, to, s, n, false)
+
+
+var _from := Vector3.ZERO
 
 
 func _hole(p: Vector3, n: Vector3, on_n: Node3D) -> void:
@@ -901,7 +911,7 @@ func shot(i: String, o: Dictionary, d: Dictionary) -> void:
 	if float(o["gb"]) > 6.0:
 		return
 	o["gb"] = float(o["gb"]) + 1.0
-	if safe() != "" or safe(o["at"]) != "" or calm_t > 0.0 or game.ui.busy() or game.spot_in >= 0 or game.tale.busy() or game.mode in ["enter", "leave", "faint", "room", "pass"]:
+	if safe() != "" or safe(o["at"]) != "" or calm_t > 0.0 or game.ui.busy() or game.spot_in >= 0 or game.tale.busy() or game.saga.live or game.mode in ["enter", "leave", "faint", "room", "pass"]:
 		return
 	hurt(minf(game.net.num(d.get("k", 0), 0, 60), float(z["dmg"]) * 1.95), Vector3(game.net.num(d["f"][0], -1, 1), 0, game.net.num(d["f"][1], -1, 1)), i)
 

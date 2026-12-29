@@ -29,18 +29,31 @@ func wait(s: float) -> void:
 	var t0: int = Time.get_ticks_msec()
 	for i in maxi(1, int(s * 60.0)):
 		await process_frame
-	root.disable_3d = false
-	RenderingServer.render_loop_enabled = true
+	root.disable_3d = quick
+	RenderingServer.render_loop_enabled = not quick
 	print("WAIT %.1f s: %d ms/frame  " % [s, (Time.get_ticks_msec() - t0) / maxi(1, int(s * 60.0))], g.pf)
 	g.pf.clear()
 
 
+var quick: bool = false
+
+
+func fast(k: bool) -> void:
+	quick = k
+	root.disable_3d = k
+	RenderingServer.render_loop_enabled = not k
+
+
 func shot(n: String) -> void:
+	root.disable_3d = false
+	RenderingServer.render_loop_enabled = true
 	await process_frame
 	await process_frame
 	await process_frame
 	root.get_texture().get_image().save_jpg("res://shots/%s.jpg" % n, 0.85)
 	print("DRAW ", n, " ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tris ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	if quick:
+		fast(true)
 
 
 func press(n: String) -> bool:
@@ -1193,6 +1206,12 @@ func part(k: String) -> void:
 			await p_park()
 		"gun":
 			await p_gun()
+		"spots":
+			await p_spots()
+		"saga":
+			await p_saga()
+		"saga1", "saga2", "saga3", "saga4", "saga5", "saga6", "saga7":
+			await p_saga(int(k.right(1)) - 1)
 		"nour":
 			await p_nour()
 		"lots":
@@ -2575,6 +2594,220 @@ func p_gun() -> void:
 	pc.queue_free()
 
 
+func p_spots() -> void:
+	var sp: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	var ks: Dictionary = {}
+	for e in g.nav.edges:
+		ks[e["k"]] = int(ks.get(e["k"], 0)) + 1
+	print("SP edges ", ks)
+	print("SP ships ", g.ships, " boats ", g.world.J["boats"], " pier ", g.world.J["pier"], g.world.J["place"])
+	var types: Dictionary = {}
+	for q in g.world.J["ins"]:
+		types[q[0]] = int(types.get(q[0], 0)) + 1
+	print("SP types ", types)
+	var ray := func(a: Vector3, b: Vector3) -> Dictionary: return sp.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+	var n: int = 0
+	for q in g.world.J["ins"]:
+		if str(q[0]).begins_with("t_") or n > 40:
+			continue
+		var c := Vector3(q[1], 0, q[3])
+		if absf(c.x) > 420 or absf(c.z) > 380:
+			continue
+		g.world.stream(c, true)
+		await g.get_tree().physics_frame
+		await g.get_tree().physics_frame
+		var h0: Dictionary = ray.call(c + Vector3(0, 60, 0), c + Vector3(0, 0.6, 0))
+		if h0.is_empty() or h0["position"].y < 4.0 or h0["position"].y > 11.0:
+			continue
+		var y: float = h0["position"].y
+		var ok: bool = true
+		var b := Basis(Vector3.UP, float(q[4]))
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				var z: Vector3 = c + b * Vector3(i * 3.0, 0, j * 3.0)
+				var h: Dictionary = ray.call(z + Vector3(0, 60, 0), z + Vector3(0, 0.6, 0))
+				if h.is_empty() or absf(h["position"].y - y) > 0.12:
+					ok = false
+		if not ok:
+			continue
+		for d in [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+			var f: Vector3 = b * d
+			var r: float = 3.0
+			var pk: float = y
+			while r < 14.0:
+				r += 0.25
+				var z: Vector3 = c + f * r
+				var h: Dictionary = ray.call(z + Vector3(0, 60, 0), z + Vector3(0, 0.05, 0))
+				if h.is_empty() or h["position"].y < 1.0:
+					break
+				pk = maxf(pk, h["position"].y)
+			if r < 14.0 and pk < y + 1.3:
+				var fr: Dictionary = ray.call(c + f * (r + 0.5) + Vector3(0, 1.2, 0), c + f * (r + 7.0) + Vector3(0, 1.2, 0))
+				if fr.is_empty():
+					n += 1
+					print("SP roof ", q[0], " c ", c.snappedf(0.1), " y ", snappedf(y, 0.01), " yaw ", q[4], " dir ", d, " r ", r, " rail ", snappedf(pk - y, 0.01))
+
+
+# القصة: كل فصل من أوله لآخره، والتجربة تنقل اللاعب للأماكن وتخلص الأعداء
+func p_saga(only: int = -1) -> void:
+	g.ui.close()
+	g.S["tale"] = -1
+	g.S["lvl"] = 25
+	g.S["money"] = 500
+	g.S["lic"] = {"car": 1}
+	g.S["guns"] = {}
+	g.S["ammo"] = {}
+	g.S["cars"] = [{"k": "sport", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 1.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}]
+	g.S["cur"] = 0
+	var Z: Node3D = g.saga
+	var F: Node3D = g.tale._film()
+	fast(true)
+	for c in 7:
+		if only >= 0 and c != only and not (only == 2 and c == 2):
+			continue
+		for way in ([0, 1] if c == 2 else [0]):
+			g.S["saga"] = {"c": c, "s": 0}
+			await wait(0.5)
+			Z.start()
+			await wait(0.2)
+			var t0: int = Time.get_ticks_msec()
+			var shots: Dictionary = {}
+			var stuck: float = 0.0
+			var n: int = 0
+			while Z.live and Time.get_ticks_msec() - t0 < 200000:
+				await g.get_tree().process_frame
+				g.S["hp"] = 100.0
+				if F.on and F.i >= 0:
+					var id: String = "sg%d%d_%d_%02d" % [c, way, int(g.S["saga"].get("s", 0)), F.i]
+					var sp: Dictionary = F.steps[F.i] if F.i < F.steps.size() else {}
+					var mid: float = 0.55 * (F.len_s if sp.has("say") else float(sp.get("len", 1.0)))
+					if F.u >= mid and not shots.has(id):
+						shots[id] = 1
+						n += 1
+						await shot(id)
+					elif F.u > mid + 0.2 and sp.has("say"):
+						F.tap()
+					continue
+				if g.ui.kind == "ask":
+					await shot("sg%d_ask" % c)
+					press("yes" if way == 0 else "no")
+					await wait(0.3)
+					continue
+				var mb: Node = g.ui.win.find_child("mash", true, false) if g.ui.win != null else null
+				if mb != null:
+					if Z.mash > 0.45 and not shots.has("mash"):
+						shots["mash"] = 1
+						await shot("sg2_mash")
+					mb.pressed.emit()
+					await wait(0.05)
+					continue
+				if g.ui.veil.color.a > 0.05:
+					continue
+				if not Z.L.is_empty() and Z.alive() > 0 and not g.nav.goal.is_empty() and g.here().distance_to(Z.L[0]["n"].global_position) < 60.0:
+					var kf: String = "foe%d%d%d" % [c, way, int(g.S["saga"].get("s", 0))]
+					if not shots.has(kf):
+						Z.alarm = true
+						if stuck > 2.4:
+							shots[kf] = 1
+							g.cy = atan2(Z.L[0]["n"].global_position.x - g.here().x, Z.L[0]["n"].global_position.z - g.here().z)
+							await wait(0.4)
+							await shot("sg_" + kf)
+							for q in Z.L.duplicate():
+								if q["on"] != "dead":
+									Z.hit(q["n"], 200.0, Vector3(1, 0, 0))
+							await wait(1.0)
+							await shot("sg_" + kf + "_d")
+						stuck += g.get_process_delta_time()
+						continue
+				stuck = 0.0
+				# لحاگ: نبقى وراه بمسافة
+				if Z.lead != null and is_instance_valid(Z.lead) and Z.lead_v > 0.0:
+					var lp: Vector3 = Z.lead.global_position - Z.lead.global_basis.z * 26.0
+					if not shots.has("lead%d" % c) and Z.lead_s > 50.0:
+						shots["lead%d" % c] = 1
+						await shot("sg%d_lead" % c)
+					if g.mode == "drive":
+						g.car.global_position = Vector3(lp.x, g._gy(lp + Vector3(0, 0.6, 0)) + 0.1, lp.z)
+						g.car.linear_velocity = Vector3.ZERO
+						g.car.global_rotation = Vector3(0, Z.lead.rotation.y, 0)
+					else:
+						lp = Z.lead.global_position - Z.lead.global_basis.z * 14.0
+						g.me.global_position = Vector3(lp.x, 0.3, lp.z)
+					continue
+				# يحتاج سيارة
+				if str(Z.told_k).contains("اصعد ب") and g.mode == "walk" or c == 0 and int(g.S["saga"]["s"]) == 1 and g.mode == "walk":
+					var oc: Node3D = g.ride.own()
+					if oc != null:
+						g.me.global_position = oc.global_transform * Vector3(2.0, 0.2, 0.0)
+						await wait(0.3)
+						g._tap("ride")
+						await wait(2.4)
+					continue
+				if Z.told_k.contains("انزل من السيارة") and g.mode == "drive":
+					g._tap("exit")
+					await wait(1.5)
+					continue
+				if Z.told_k.contains("ذب البضاعة"):
+					for p in Z.props:
+						if is_instance_valid(p) and p.visible and p.global_position.y > 1.0:
+							g.me.global_position = p.global_position + Vector3(0, -0.3, 0) + g.ships[0].basis.x * 1.05
+							g.swim_on = false
+							await wait(0.6)
+							if not shots.has("deck"):
+								shots["deck"] = 1
+								await shot("sg3_deck")
+							await wait(2.6)
+							break
+					continue
+				if g.nav.goal.is_empty():
+					continue
+				# الهدف: ننقله يمه
+				var gp: Vector3 = g.nav.goal["p"]
+				if c == 0 and int(g.S["saga"]["s"]) == 1 and Z.cars_l.is_empty():
+					var ah: PackedVector3Array = g.nav.find(g.here(), gp)
+					var w: Vector3 = ah[mini(ah.size() - 1, 6)]
+					g.car.global_position = Vector3(w.x, g._gy(w + Vector3(0, 0.6, 0)) + 0.2, w.z)
+					await wait(0.4)
+					continue
+				if not Z.cars_l.is_empty() and not shots.has("chase%d" % c):
+					shots["chase%d" % c] = 1
+					var ph: PackedVector3Array = g.nav.find(g.here(), gp)
+					var s0: float = 0.0
+					for i in range(1, mini(ph.size(), 60)):
+						var d: Vector3 = ph[i] - ph[i - 1]
+						var l: float = d.length()
+						var y: float = atan2(d.x, d.z)
+						while s0 < l:
+							s0 += 19.0 * g.get_process_delta_time()
+							var pt: Vector3 = ph[i - 1] + d * minf(1.0, s0 / l) + Vector3(-cos(y), 0, sin(y)) * 1.9
+							g.car.global_transform = Transform3D(Basis(Vector3.UP, y), Vector3(pt.x, g._gy(pt + Vector3(0, 0.6, 0)) + 0.12, pt.z))
+							g.car.linear_velocity = g.car.global_basis.z * 19.0
+							g.cy = y + PI
+							await g.get_tree().process_frame
+							if i > 1 and fmod(Z._trail_len(), 60.0) < 3.0 and shots.size() < 60:
+								await shot("sg%d_chase%d" % [c, int(Z._trail_len() / 60.0)])
+							if Z._trail_len() > 260.0:
+								break
+						s0 -= l
+						if Z._trail_len() > 260.0:
+							break
+				if g.mode == "drive":
+					g.car.global_position = Vector3(gp.x, g._gy(gp + Vector3(0, 0.8, 0)) + 0.1, gp.z)
+					g.car.linear_velocity = Vector3.ZERO
+				elif g.mode == "boat":
+					g.boat.global_position = Vector3(gp.x, g.boat.global_position.y, gp.z)
+				else:
+					if g.held_k != "" and Z.L.is_empty() == false:
+						Z.L.map(func(q: Dictionary) -> void: Z.hit(q["n"], 200.0, Vector3(1, 0, 0)))
+					g.put_me(Vector3(gp.x, maxf(gp.y, 0.3), gp.z), g.me.yaw)
+				await wait(0.3)
+			say("chapter %d way %d" % [c + 1, way], not Z.live and int(g.S["saga"]["c"]) == c + 1, [g.S["saga"], n, "shots", Z.told_k])
+			Z.stop = true
+			await wait(1.5)
+			g.ui.close()
+	fast(false)
+
+
 func p_nour() -> void:
 	g.ui.close()
 	g.world.hour = 10.0
@@ -3416,7 +3649,7 @@ func p_gate() -> void:
 	await shot("hero")
 	g.S["cur"] = 1
 	g.net.log_l = [["سيف", "الي يريد تكسي يجي للكورنيش", false], ["نور", "منو يتسابق؟", false]]
-	g.S["tasks"]["buy"] = 2
+	g.quest.count("job", 6)
 	g.ui.gate.lobby()
 	await wait(1.6)
 	await shot("90_lobby")
