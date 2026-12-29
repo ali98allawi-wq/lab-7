@@ -680,6 +680,9 @@ func slot_pick(i: int) -> void:
 		game.pad.slots_on = true
 		game.pad.queue_redraw()
 	_tile(g, "حجارة", "stone", func() -> void: put.call("stone")).name = "stone"
+	for k in game.Gun.ORDER:
+		if game.S["guns"].has(k):
+			_tile(g, game.Gun.G[k]["n"], k, func() -> void: put.call(k)).name = k
 	for k in Data.ITEMS:
 		var c: int = int(game.S["bag"].get(k, 0))
 		if c > 0:
@@ -984,6 +987,8 @@ func shop(s: Dictionary, i: int) -> void:
 			work()
 		"lic":
 			game.lic.menu()
+		"guns":
+			game.guns.shop()
 		_:
 			pg.goods()
 

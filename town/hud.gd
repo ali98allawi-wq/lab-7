@@ -333,6 +333,9 @@ func _spots() -> Dictionary:
 	# البوكس كبير بالزاوية، والقفز صغير فوگه
 	d["hit"] = [_r(1172, 596), 66.0 * b]
 	d["jump"] = [_r(1186, 472), 40.0 * b]
+	if game.Gun.G.has(game.held_k) and game.mode == "walk":
+		d["aim"] = [_r(1040, 648), 40.0 * b]
+		d["load"] = [_r(952, 664), 32.0 * b]
 	d["dots"] = [_r(1086, 446), 33.0 * b]
 	if d.has("mic"):
 		d["mic"] = [_r(1212, 384), 32.0 * b]
@@ -544,6 +547,10 @@ func _input(e: InputEvent) -> void:
 		elif f[0] == "look":
 			look += p - Vector2(f[1])
 			f[1] = p
+		elif f[0] == "hit" and game.me.gun_aim:
+			# يرمي ويحرك التصويب بنفس الإصبع
+			look += p - Vector2(f[1])
+			f[1] = p
 		elif driving and (f[0] == "left" or f[0] == "right"):
 			var s: Dictionary = spots()
 			var k2: String = "left" if p.x < (s["left"][0].x + s["right"][0].x) / 2.0 else "right"
@@ -688,7 +695,7 @@ func _draw() -> void:
 			_ring(c, r, k, lit)
 		var nm: String = {"act": "smile", "jump": "leap", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car"), "dots": "close" if wheel != "" else "dots"}.get(k, k)
 		if k == "hit":
-			nm = "stone" if game.held_k == "stone" else "fist"
+			nm = "stone" if game.held_k == "stone" else ("bullet" if game.Gun.G.has(game.held_k) else "fist")
 		icon(self, nm, c, r * (1.22 if not k in SQ else 1.34))
 		if k == "update" and game.live.has():
 			draw_circle(c + Vector2(20, -19), 7, Color("2fbf71"))
@@ -717,7 +724,9 @@ func _draw() -> void:
 		word(self, Vector2(vr.position.x + (vw - 30) / 2.0, 155), vt, 18)
 	_card()
 	# نقطة التأشير: بس من تكون الحجارة بإيده
-	if not driving and not room and game.held_k != "" and game.mode == "walk":
+	if not driving and not room and game.Gun.G.has(game.held_k) and game.mode == "walk":
+		_cross()
+	elif not driving and not room and game.held_k != "" and game.mode == "walk":
 		var o: Vector2 = size / 2.0
 		draw_arc(o, 11, 0, TAU, 28, Color(0, 0, 0, 0.35), 4.0, true)
 		draw_arc(o, 11, 0, TAU, 28, Color(1, 1, 1, 0.85), 2.0, true)
@@ -773,10 +782,32 @@ func _draw() -> void:
 		draw_string(font, Vector2(24, size.y - 14), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
 
 
+# إشارة التصويب: تتوسع ويه الرمي والحركة، والعتاد يم زر الرمي
+func _cross() -> void:
+	var o: Vector2 = size / 2.0
+	var g: Node3D = game.guns
+	var w: float = game.me.aim_w
+	if w > 0.05:
+		var r: float = (7.0 if g.aim_on else 12.0) + g.bloom * 20.0 + 6.0 * smoothstep(0.5, 3.0, game.me.vel)
+		var c := Color(1, 1, 1, 0.92 * w)
+		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			draw_line(o + d * r, o + d * (r + 9.0), Color(0, 0, 0, 0.45 * w), 4.5, true)
+			draw_line(o + d * r, o + d * (r + 9.0), c, 2.2, true)
+		draw_circle(o, 2.0, c)
+	else:
+		draw_circle(o, 2.4, Color(1, 1, 1, 0.55))
+	if g.mark_t > 0.0:
+		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			draw_line(o + d * 7.0, o + d * 15.0, Color(1.0, 0.35, 0.30, g.mark_t / 0.18), 3.0, true)
+	var q: Dictionary = g.mine(game.held_k)
+	var p: Vector2 = _r(1000, 592)
+	word(self, p, "%d / %d" % [int(q.get("n", 0)), int(game.S["ammo"].get(game.held_k, 0))], 24, Color("ff7b6b") if int(q.get("n", 0)) <= 5 else Color.WHITE, 3)
+
+
 # مربع اختصار: الغرض وعدده
 func _slot(c: Vector2, r: float, i: int) -> void:
 	var k: String = str(game.S["sl"][i])
-	var on: bool = k == "stone" and game.held_k == "stone"
+	var on: bool = k != "" and k == game.held_k
 	_box(c, r, "s%d" % i, on)
 	if k == "":
 		draw_line(c - Vector2(9, 0), c + Vector2(9, 0), Color(1, 1, 1, 0.65), 2.5, true)
@@ -784,6 +815,9 @@ func _slot(c: Vector2, r: float, i: int) -> void:
 		return
 	if k == "stone":
 		icon(self, "stone", c, r * 1.15)
+		return
+	if game.Gun.G.has(k):
+		icon(self, k, c, r * 1.55)
 		return
 	var n: int = int(game.S["bag"].get(k, 0))
 	icon(self, game.Data.ITEMS[k][1], c - Vector2(0, 3), r * 1.15, {"can": Color("ff7b6b"), "tools": Color("ffc93c"), "band": Color("6fe0a0"), "pill": Color("6fe0a0"), "water": Color("7cc8f5")}.get(k, Color.WHITE) * Color(1, 1, 1, 1.0 if n > 0 else 0.35))

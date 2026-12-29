@@ -47,6 +47,25 @@ func busy() -> bool:
 	return on != ""
 
 
+# مشهد شغال هسه؟
+func film_on() -> bool:
+	return cam_on
+
+
+# رجال العصابة الي ينرمى عليهم، وشنو يصير من ينضربون
+func foes() -> Array:
+	return []
+
+
+func foe_hit(_n: Node3D, _k: float, _f: Vector3) -> void:
+	pass
+
+
+# مات بنص المهمة: ترجع المهمة هي تتصرف
+func on_die() -> bool:
+	return false
+
+
 func abu_look() -> Dictionary:
 	var l: Dictionary = game.look()
 	l["mh"] = {"b": "m3", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow002", "eye": "brown", "beard": "", "must": false, "face": {}, "top": "male_casualsuit05_top", "topc": "2e3037", "bot": "male_casualsuit04_bot", "botc": "1d1f23", "shoes": "shoes04", "glass": "gl_black", "mask": "17191d"}
@@ -173,7 +192,7 @@ func _film() -> Node3D:
 
 func nour_look() -> Dictionary:
 	var l: Dictionary = game.look()
-	l["mh"] = {"b": "f1", "skin": "f1", "hair": "long01", "hc": "241a14", "brow": "eyebrow009", "eye": "brownlight", "face": {"lips": 0.4, "cheekbones": 0.3, "noseWidth": -0.4}, "top": "female_casualsuit01_top", "topc": "1f6f78", "bot": "female_casualsuit01_bot", "botc": "22304a", "shoes": "shoes05"}
+	l["mh"] = {"b": "f0", "skin": "f1", "hair": "long01", "hc": "0d0b0a", "brow": "eyebrow009", "eye": "brown", "face": {"eyeSize": 0.7, "lips": 0.6, "chinWidth": -0.5, "noseWidth": -0.6, "noseLength": -0.4, "headWidth": -0.2, "cheekbones": 0.3}, "top": "toigo_fisherman_sweater", "topc": "", "bot": "female_casualsuit01_bot", "botc": "", "shoes": "toigo_ankle_boots_female"}
 	l["g"] = "f"
 	return l
 

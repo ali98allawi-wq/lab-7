@@ -386,7 +386,7 @@ func act_step(moving: bool) -> void:
 			act_stop()
 		return
 	var up: String = {"sit_f": "up_f", "sit_m": "up_sm"}.get(act_on, "")
-	if moving:
+	if moving and not act_on.begins_with("die"):
 		if up != "":
 			act_on = up
 			lock = up
@@ -394,6 +394,11 @@ func act_step(moving: bool) -> void:
 			_play(up, 0.15)
 		elif not act_on.begins_with("up_"):
 			act_stop()
+	# مات: يبقى على الگاع لحد ما يصحى
+	if act_on.begins_with("die"):
+		if ap.current_animation_position > ap.current_animation_length - 0.05:
+			ap.seek(ap.current_animation_length - 0.05, false)
+		return
 	if act_on != "" and up == "" and not bool(moves[act_on]["loop"]) and ap.current_animation_position > ap.current_animation_length - 0.08:
 		act_stop()
 
@@ -520,11 +525,24 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 				_play(rc, 0.12)
 				ap.seek(fposmod(float(phase0[rc]) - 0.15 + (0.0 if jside > 0.0 else 0.5), 1.0) * ap.get_animation(rc).length, false)
 	var da: float = 0.0
-	if m > 0.08:
+	strafe = gun_aim and gun_n != null
+	if strafe:
+		# يصوّب: وجهه على الهدف ورجليه ويه الحركة، وإذا رجع يمشي لورا
+		want_v = minf(want_v, 3.0)
+		var td: float = -0.35 if gun_two else 0.0
+		if m > 0.08:
+			go = to.normalized()
+			td = angle_difference(aim_y, atan2(to.x, to.z))
+			if absf(td) > 1.75:
+				td = wrapf(td + PI, -PI, PI)
+			td = clampf(td, -0.85, 0.85)
+		da = angle_difference(yaw, aim_y + td)
+	elif m > 0.08:
 		da = angle_difference(yaw, atan2(to.x, to.z))
 	# لفة قوية وهو راكض: يخفف أول وبعدها يلف
 	var sharp: float = smoothstep(1.2, 2.6, absf(da)) * smoothstep(2.0, 5.0, vel)
-	want_v *= 1.0 - 0.75 * sharp
+	if not strafe:
+		want_v *= 1.0 - 0.75 * sharp
 	# وگفة من الركض: الحركة المسجلة هي الي تقرر السرعة، وإذا حرّك العصا يكمل
 	if stop_t >= 0.0:
 		stop_t += dt
@@ -533,7 +551,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 			lock = ""
 		else:
 			want_v = 0.0
-	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly and jp < 0.0:
+	elif m <= 0.08 and vel > 2.2 and vel < 4.1 and not fly and jp < 0.0 and not strafe:
 		stop_t = 0.0
 		while stop_t < stop_l * 0.6 and float(stop_v[int(stop_t / stop_l * (stop_v.size() - 1))]) > vel:
 			stop_t += 0.01
@@ -558,7 +576,7 @@ func move(to: Vector3, fast: bool, dt: float) -> void:
 	yaw_v = lerpf(yaw_v, goal, minf(1.0, dt * 14.0))
 	yaw = wrapf(yaw + yaw_v * dt, -PI, PI)
 	rotation.y = yaw
-	var p: Vector3 = global_position + fwd() * vel * dt
+	var p: Vector3 = global_position + (go if strafe else fwd()) * vel * dt
 	p = _slide(p)
 	# الگاع
 	var h: Dictionary = _ray(p + Vector3(0, 0.75, 0), p - Vector3(0, 1.2, 0), GM)
@@ -1146,12 +1164,15 @@ func _climb_step(dt: float) -> void:
 
 # كل التعديلات فوگ الحركة المسجلة: الميلان، القدم على الگاع، الهبطة، والتسلق
 func _climb_pose() -> void:
+	if gun_n != null:
+		gun_n.visible = mode == "walk" and ride_on == "" and (want == "walk" or want == "stop") and act_on == "" and not lock.begins_with("swim") and not lock.begins_with("tread") and reach_w <= 0.0
 	if lite and mode == "walk":
 		# الناس واللاعبين الثانين: الضربة والبوكس والرمي تشتغل وتخلص عدهم هم
 		var d2: float = minf(acc if acc > 0.0 else 0.016, 0.12)
 		_punch_pose(d2)
 		_toss_pose(d2)
 		_ouch_pose(d2)
+		_gun_pose(d2)
 		return
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
@@ -1218,6 +1239,7 @@ func _climb_pose() -> void:
 		sk.set_bone_pose_position(PELVIS, sk.get_bone_pose_position(PELVIS) + Vector3(0, dip + pel, 0))
 		if jk == 0:
 			_fly_pose(fw)
+		_gun_pose(dt)
 		return
 	if rung.size() == 4 and rung_w > 0.0:
 		var iv: Transform3D = global_transform.affine_inverse()
@@ -1240,6 +1262,7 @@ func _climb_pose() -> void:
 	_punch_pose(dt)
 	_toss_pose(dt)
 	_ouch_pose(dt)
+	_gun_pose(dt)
 	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
 
@@ -1529,3 +1552,154 @@ func _bench(dt: float) -> void:
 		var n: float = ap.current_animation_position / maxf(ap.current_animation_length, 0.1)
 		w = smoothstep(0.25, 0.85, n) if act_on == "sit_m" else 1.0 - smoothstep(0.1, 0.7, n)
 	bench = w
+
+
+# ============ السلاح ============
+# الجسم الي فوگ يتوجه للهدف، السلاح ينثبت على الچتف أو گدام الوجه، والإيدين تمسكه بمكانها بالضبط
+var gun_k: String = ""
+var gun_n: Node3D = null
+var gun_two: bool = false
+var gun_aim: bool = false
+var aim_y: float = 0.0
+var aim_p: float = 0.0
+var aim_w: float = 0.0
+var aim_r: float = 0.0
+var kick: float = 0.0
+var rel_t: float = -1.0
+var rel_l: float = 2.2
+var go := Vector3.FORWARD
+
+
+# n: السلاح كامل، قطعه: mag و slide/bolt. two: بندقية بإيدين على الچتف
+func gun_hold(k: String, n: Node3D, two: bool) -> void:
+	if gun_n != null and is_instance_valid(gun_n):
+		gun_n.queue_free()
+	gun_k = k
+	gun_n = n
+	gun_two = two
+	rel_t = -1.0
+	kick = 0.0
+	strafe = false
+	if n != null:
+		add_child(n)
+		n.visible = false
+
+
+func gun_load(l: float) -> void:
+	rel_t = 0.0
+	rel_l = l
+
+
+# مكان قطعة المخزن والإيد اليسار وقت التعبئة: [وزن، إزاحة المخزن]
+func _load_at(u: float, low: Vector3) -> Array:
+	var off: Vector3
+	if u < 0.14:
+		off = Vector3.ZERO
+	elif u < 0.34:
+		off = low * smoothstep(0.14, 0.34, u)
+	elif u < 0.42:
+		off = low
+	else:
+		off = low * (1.0 - smoothstep(0.42, 0.60, u))
+	return [smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.90, 1.0, u)), off]
+
+
+func _gun_pose(dt: float) -> void:
+	if gun_n == null or not gun_n.visible:
+		aim_w = 0.0
+		return
+	aim_w = move_toward(aim_w, 1.0 if gun_aim and rel_t < 0.0 else (0.45 if rel_t >= 0.0 else 0.0), dt * 6.0)
+	kick = maxf(0.0, kick - dt * 9.0)
+	var e: float = smoothstep(0.0, 1.0, aim_w)
+	var rel: float = clampf(angle_difference(yaw, aim_y), -1.75, 1.75) if gun_aim or aim_w > 0.02 else 0.0
+	aim_r = lerp_angle(aim_r, rel, 1.0 - exp(-dt * 22.0))
+	var p: float = aim_p * e
+	var qa: Quaternion = Quaternion(Vector3.UP, aim_r) * Quaternion(Vector3.RIGHT, -aim_p)
+	# الصدر والراس
+	var cq: Quaternion = (Quaternion(Vector3.UP, -0.24 if gun_two else -0.06) * Quaternion(Vector3.RIGHT, 0.05)).slerp(Quaternion(Vector3.UP, aim_r - (0.62 if gun_two else 0.0)) * Quaternion(Vector3.RIGHT, 0.09 - p * 0.55), e)
+	var hq: Quaternion = Quaternion(Vector3.RIGHT, 0.04).slerp(Quaternion(Vector3.UP, aim_r) * Quaternion(Vector3.RIGHT, 0.05 - p * 0.85) * Quaternion(Vector3.BACK, 0.17 if gun_two else 0.0), e)
+	var pg: Quaternion = sk.get_bone_global_pose(PELVIS).basis.get_rotation_quaternion()
+	var g0: Quaternion = pg
+	for i in 3:
+		var tg: Quaternion = g0.slerp(cq, [0.40, 0.75, 1.0][i])
+		sk.set_bone_pose_rotation(SPINE + i, pg.inverse() * tg)
+		pg = tg
+	var nk: Quaternion = cq.slerp(hq, 0.5)
+	sk.set_bone_pose_rotation(HEAD - 1, pg.inverse() * nk)
+	sk.set_bone_pose_rotation(HEAD, nk.inverse() * hq)
+	# السلاح
+	var sr: Vector3 = sk.get_bone_global_pose(ARM_R).origin
+	var sl: Vector3 = sk.get_bone_global_pose(ARM_L).origin
+	var mid: Vector3 = (sr + sl) * 0.5
+	var lo: Transform3D
+	var hi: Transform3D
+	if gun_two:
+		lo = Transform3D(Basis(Quaternion(Vector3.UP, 0.98) * Quaternion(Vector3.RIGHT, 0.40) * Quaternion(Vector3.BACK, 0.15)), sr + cq * Vector3(0.09, -0.27, 0.20))
+		hi = Transform3D(Basis(qa), sr + cq * Vector3(0.065, -0.015, 0.055) + qa * Vector3(0, -0.03, 0.275))
+	else:
+		lo = Transform3D(Basis(Quaternion(Vector3.UP, 0.22) * Quaternion(Vector3.RIGHT, 0.88)), mid + cq * Vector3(-0.05, -0.33, 0.27))
+		hi = Transform3D(Basis(qa), mid + qa * Vector3(-0.03, 0.085, 0.47))
+	var ku: float = -1.0
+	if rel_t >= 0.0:
+		rel_t += dt
+		ku = rel_t / rel_l
+		if ku >= 1.0:
+			rel_t = -1.0
+			ku = -1.0
+	var gt := Transform3D(Basis(lo.basis.get_rotation_quaternion().slerp(hi.basis.get_rotation_quaternion(), e)), lo.origin.lerp(hi.origin, e))
+	if ku >= 0.0:
+		var rw: float = smoothstep(0.0, 0.15, ku) * (1.0 - smoothstep(0.88, 1.0, ku))
+		gt.basis = gt.basis * Basis(Vector3.BACK, (-0.42 if gun_two else -0.30) * rw)
+	if kick > 0.0:
+		gt = gt * Transform3D(Basis(Vector3.RIGHT, -0.055 * kick * (1.0 if gun_two else 1.9)), Vector3(0, 0, -0.030 * kick))
+	gun_n.transform = sk.transform * gt
+	# الإيدين
+	var b: Basis = gt.basis
+	var f: Vector3 = b * Vector3(0.22, -0.02, 1.0).normalized()
+	var n: Vector3 = b * Vector3(1.0, 0.0, -0.22).normalized()
+	var w: Vector3 = gt.origin - f * 0.088 - n * 0.030 + b * Vector3(0, 0.012, -0.012)
+	_ik(ARM_R, w + sk.position, w + sk.position + Vector3(-0.55, -0.75, -0.25).lerp(Vector3(-0.60, -0.70, -0.10), e), 1.0, false)
+	_palm(ARM_R, f, n, 1.0)
+	_grip(ARM_R, 0.75, 1.0, 0.7)
+	var c: Vector3 = Vector3(0, 0.032, 0.30) if gun_two else Vector3(0.020, -0.030, 0.018)
+	var lf: Vector3 = Vector3(-0.50, 0.10, 0.86) if gun_two else Vector3(-0.42, 0.02, 0.90)
+	var ln: Vector3 = Vector3(-0.10, 0.99, -0.10) if gun_two else Vector3(-0.92, -0.05, -0.38)
+	var lk: float = 0.034 if gun_two else 0.048
+	if gun_n.has_node("mag"):
+		var mg: Node3D = gun_n.get_node("mag")
+		mg.position = Vector3.ZERO
+		if ku >= 0.0:
+			var la: Array = _load_at(ku, Vector3(0.10, -0.26, -0.10) if gun_two else Vector3(0.08, -0.24, -0.02))
+			mg.position = la[1]
+			mg.visible = ku < 0.36 or ku > 0.42
+			# الإيد على المخزن، وبعدها تسحب الترباس
+			var mc: Vector3 = Vector3(0.0, -0.055, 0.17) if gun_two else Vector3(0.0, -0.075, -0.02)
+			var bolt: float = smoothstep(0.64, 0.74, ku) * (1.0 - smoothstep(0.86, 0.96, ku))
+			var pull: float = smoothstep(0.74, 0.80, ku) * (1.0 - smoothstep(0.82, 0.84, ku))
+			var bc: Vector3 = Vector3(-0.030, 0.095, 0.15 - 0.075 * pull) if gun_two else Vector3(0.0, 0.055, 0.0 - 0.035 * pull)
+			var mt: Vector3 = (mc + la[1]).lerp(bc, bolt)
+			c = c.lerp(mt, la[0])
+			lf = lf.lerp(Vector3(-0.55, 0.35, 0.65).lerp(Vector3(-0.85, -0.25, 0.35), bolt), la[0])
+			ln = ln.lerp(Vector3(-0.5, 0.80, 0.3).lerp(Vector3(-0.1, -0.95, 0.1), bolt), la[0])
+			lk = lerpf(lk, 0.036, la[0])
+		else:
+			mg.visible = true
+	for z in ["slide", "bolt"]:
+		if gun_n.has_node(z):
+			var back: float = 0.0
+			if ku >= 0.0:
+				back = smoothstep(0.74, 0.80, ku) * (1.0 - smoothstep(0.82, 0.84, ku))
+			elif kick > 0.55:
+				back = sin((1.0 - kick) / 0.45 * PI)
+			gun_n.get_node(z).position.z = -(0.036 if z == "slide" else 0.075) * back
+	var lfw: Vector3 = (b * lf).normalized()
+	var lnw: Vector3 = (b * ln).normalized()
+	var lw: Vector3 = gt * c - lfw * 0.088 - lnw * lk
+	_ik(ARM_L, lw + sk.position, lw + sk.position + Vector3(0.35, -0.85, -0.15), 1.0, false)
+	_palm(ARM_L, lfw, lnw, 1.0)
+	_grip(ARM_L, 0.62, 0.75, 0.45)
+
+
+# نهاية السبطانة بالعالم
+func muzzle() -> Vector3:
+	return gun_n.global_transform * (gun_n.get_meta("muz", Vector3(0, 0.05, 0.4)) as Vector3) if gun_n != null else global_position + Vector3(0, 1.4, 0)

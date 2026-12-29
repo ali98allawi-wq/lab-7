@@ -84,6 +84,8 @@ var tunes: Node = null
 const Lic = preload("res://lic.gd")
 var lic: Node3D = null
 var parks: Node3D = null
+const Gun = preload("res://gun.gd")
+var guns: Node3D = null
 var voice: Node = null
 var boat_v: float = 0.0
 var boat_h: float = 0.0
@@ -101,7 +103,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -160,6 +162,12 @@ func take_state(d: Dictionary) -> bool:
 			S["bag"][k] = int(S["bag"].get(k, 0)) + 1
 	if not (S["sl"] is Array) or S["sl"].size() != 5:
 		S["sl"] = ["stone", "", "", "", ""]
+	for k in ["guns", "ammo"]:
+		if not (S[k] is Dictionary):
+			S[k] = {}
+		for z in S[k].keys():
+			if not Gun.G.has(z):
+				S[k].erase(z)
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
 	S["gem"] = int(S["gem"])
 	S["cent"] = clampi(int(S["cent"]), 0, 999)
@@ -334,6 +342,10 @@ func _ready() -> void:
 	parks.game = self
 	add_child(parks)
 	parks.setup()
+	guns = Gun.new()
+	guns.game = self
+	add_child(guns)
+	guns.setup()
 	lic = Lic.new()
 	lic.game = self
 	add_child(lic)
@@ -394,6 +406,7 @@ func _ready() -> void:
 
 # صورة الخريطة: الجديدة من ملف الصور، وإذا ماكو فالقديمة
 func _lic_board() -> void:
+	guns.signs()
 	var s: Dictionary = world.J["spot"][World.LIC]
 	var p := Vector3(s["p"][0], 1.2, s["p"][1])
 	world.stream(p, true)
@@ -588,7 +601,10 @@ func _make_me() -> void:
 	me.punched.connect(_punch_land)
 	me.tossed.connect(func() -> void: stones.launch())
 	if held_k != "" and stones != null:
-		stones.hold(held_k)
+		if Gun.G.has(held_k):
+			guns.take(held_k)
+		else:
+			stones.hold(held_k)
 	me.leap.connect(func() -> void: snd.hit("jump", 1.0))
 	me.landing.connect(func(v: float) -> void:
 		shake = maxf(shake, clampf(v * 0.03, 0.0, 0.35))
@@ -1087,6 +1103,10 @@ func _tap(k: String) -> void:
 					me.jump()
 		"hit":
 			_hit()
+		"aim":
+			guns.aim_on = not guns.aim_on
+		"load":
+			guns.load_gun()
 		"n_sit":
 			_sit()
 		"n_drink":
@@ -1201,7 +1221,11 @@ func slot(i: int, long: bool = false) -> void:
 		ui.slot_pick(i)
 	elif k == "stone":
 		if mode == "walk":
-			stones.hold("" if held_k == "stone" else "stone")
+			guns.take("")
+			stones.hold("stone" if stones.hand == null else "")
+	elif Gun.G.has(k):
+		if mode == "walk" and not tale.film_on():
+			guns.take("" if held_k == k else k)
 	elif int(S["bag"].get(k, 0)) <= 0:
 		ui.toast("خلص %s. اشتري من المحل" % Data.ITEMS[k][0], true)
 	else:
@@ -1296,7 +1320,14 @@ func stage_show(kind: String, what: Dictionary, _s: Dictionary = {}) -> void:
 	stage = Node3D.new()
 	add_child(stage)
 	studio.show_kind("garage" if kind == "car" else "ward")
-	if kind == "car":
+	if kind == "gun":
+		var m: Node3D = Gun.build(what["k"], what["q"])
+		m.scale = Vector3.ONE * (5.2 if what["k"] == "g17" else 2.35)
+		m.position = Vector3(0, 0.95, -0.05 if what["k"] == "g17" else -0.42)
+		var pv := Node3D.new()
+		pv.add_child(m)
+		stage.add_child(pv)
+	elif kind == "car":
 		var m: Node3D = cars.make_player({"k": what["k"], "c": what["c"], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": what.get("m", {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0})}, look(), 1)
 		m.get_meta("driver").visible = false
 		stage.add_child(m)
@@ -1315,7 +1346,9 @@ func stage_show(kind: String, what: Dictionary, _s: Dictionary = {}) -> void:
 	if fresh_in:
 		st_yaw = 0.75 if kind == "car" else 0.25
 		st_zoom = 1.0
-		st_auto = kind == "car"
+		st_auto = kind != "man"
+		if kind == "gun":
+			st_yaw = PI / 2.0
 		_sc = Vector4.ZERO
 	stage.rotation.y = st_yaw
 	me.visible = false
@@ -2277,6 +2310,9 @@ func _camera(dt: float) -> void:
 			dn = 0.75
 		elif me.mode == "fall":
 			dn = 0.75 * (1.0 - smoothstep(0.55, 0.95, me.fk))
+		elif me.act_on.begins_with("die"):
+			dn = 1.05
+			cp = lerpf(cp, -0.42, dt * 1.5)
 		cam_low = lerpf(cam_low, dn, 1.0 - exp(-dt * 3.0))
 		h = 1.46 - cam_low
 		at = me.global_position + Vector3(0, h, 0)
@@ -2290,12 +2326,20 @@ func _camera(dt: float) -> void:
 		want_side = 0.42 if held_k == "" else 0.62
 		if held_k != "":
 			want_d *= 0.86
+		if me.gun_aim:
+			# يصوّب: الكاميرا ورا چتفه
+			var zs: int = int(guns.mine(held_k).get("s", 0)) if guns.aim_on else 0
+			want_d = 1.55 if guns.aim_on else 2.1
+			want_f = (44.0 if zs < 2 else 27.0) if guns.aim_on else 52.0
+			want_side = 0.56
+			h = 1.52 - cam_low
+			at = me.global_position + Vector3(0, h, 0)
 		if mode == "room":
 			want_d = 2.0
 			want_f = 64.0
 			want_side = 0.25
 		# ورا الشخص شوية شوية وهو يمشي
-		if idle_look > 1.0 and me.vel > 0.6 and me.mode == "walk":
+		if idle_look > 1.0 and me.vel > 0.6 and me.mode == "walk" and not me.gun_aim:
 			var da: float = angle_difference(cy, me.yaw)
 			cy += clampf(da * 1.5, -1.6, 1.6) * dt * smoothstep(3.05, 2.2, absf(da)) * minf(1.0, me.vel / 3.0)
 			cp = lerpf(cp, -0.13, dt * 0.8)
@@ -2349,7 +2393,7 @@ func _camera(dt: float) -> void:
 	if piv.distance_to(at) > 12.0:
 		piv = at
 		piv_v = Vector3.ZERO
-	var tv: Vector3 = Vector3(sin(boat_h), 0, cos(boat_h)) * boat_v if mode == "boat" else ride.pas_v if mode == "pass" else car.linear_velocity if mode == "drive" else (me.fwd() * me.vel if me.mode == "walk" else Vector3.ZERO)
+	var tv: Vector3 = Vector3(sin(boat_h), 0, cos(boat_h)) * boat_v if mode == "boat" else ride.pas_v if mode == "pass" else car.linear_velocity if mode == "drive" else ((me.go if me.strafe else me.fwd()) * me.vel if me.mode == "walk" else Vector3.ZERO)
 	var acc: Vector3 = (at - piv) * w * w + (tv * 0.80 - piv_v) * 2.0 * w
 	piv_v += acc * dt
 	piv += piv_v * dt
@@ -2522,6 +2566,7 @@ func _process(dt: float) -> void:
 	tale.step(dt)
 	lic.step(dt)
 	parks.step(dt)
+	guns.step(dt)
 	room.step(dt)
 	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص
@@ -2884,6 +2929,8 @@ var hit_last: float = -9.0
 
 func _hit() -> void:
 	if mode != "walk" or swim_on or lad_on or spot_in >= 0 or tale.busy():
+		return
+	if Gun.G.has(held_k):
 		return
 	if held_k != "":
 		if t - hit_last < 0.9:

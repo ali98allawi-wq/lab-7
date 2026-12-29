@@ -1191,6 +1191,8 @@ func part(k: String) -> void:
 			await p_hud()
 		"park":
 			await p_park()
+		"gun":
+			await p_gun()
 		"nour":
 			await p_nour()
 		"lots":
@@ -2453,6 +2455,124 @@ func p_park() -> void:
 	await wait(1.0)
 	await shot("park_dealer2")
 	g.ui.close()
+
+
+# السلاح: الحمل، التصويب، التعبئة، أثر الطلقات، المحل، والموت
+func p_gun() -> void:
+	g.ui.close()
+	g.world.hour = 10.0
+	g.S["money"] = 20000
+	g.S["lvl"] = 15
+	g.S["guns"] = {}
+	g.S["ammo"] = {}
+	g.S["sl"] = ["stone", "", "", "", ""]
+	var s: Dictionary = g.world.J["spot"][43]
+	g.put_me(Vector3(s["p"][0], 0.3, s["p"][1]), 0.0)
+	await wait(1.4)
+	say("weapon shop opens", g.ui.kind == "guns", g.ui.kind)
+	await shot("gun_shop1")
+	press("next")
+	await wait(0.3)
+	press("buy")
+	await wait(0.4)
+	await shot("gun_shop2")
+	press("next")
+	await wait(0.3)
+	press("buy")
+	await wait(0.3)
+	for z in ["c1", "s1", "h1", "g1", "b2"]:
+		press(z)
+		await wait(0.15)
+	await wait(0.3)
+	await shot("gun_shop3")
+	var m0: int = g.S["money"]
+	press("fit")
+	await wait(0.3)
+	say("tuning paid", int(g.S["money"]) == m0 - 230, m0 - int(g.S["money"]))
+	press("next")
+	await wait(0.3)
+	press("buy")
+	await wait(0.2)
+	press("ammo")
+	await wait(0.2)
+	say("three guns in slots", g.S["guns"].size() == 3 and g.S["sl"].count("g17") == 1, [g.S["sl"], g.S["ammo"]])
+	g.ui.close()
+	# مكان مفتوح ووراه بناية
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.put_me(o, g.parks.LOTS[1][3] + PI)
+	g.cy = g.me.yaw
+	g.cp = -0.06
+	await wait(0.8)
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 36.0
+	for k in ["g17", "ak47", "ak74"]:
+		g.guns.take(k)
+		await wait(0.7)
+		var me: Node3D = g.me
+		pc.make_current()
+		for v in [["a", Vector3(0.9, 1.35, 2.6)], ["b", Vector3(-2.6, 1.35, 0.9)]]:
+			pc.look_at_from_position(me.global_transform * v[1], me.global_position + Vector3(0, 1.0, 0))
+			await wait(0.05)
+			await shot("gun_%s_low_%s" % [k, v[0]])
+		g.cam.make_current()
+		g.guns.aim_on = true
+		await wait(1.0)
+		await shot("gun_%s_view" % k)
+		var bs := Basis(Vector3.UP, g.me.aim_y)
+		pc.make_current()
+		for v in [["a", Vector3(0.9, 1.45, 2.4)], ["b", Vector3(-2.5, 1.45, 0.5)], ["c", Vector3(2.3, 1.6, 0.9)]]:
+			pc.look_at_from_position(me.global_position + bs * v[1], me.global_position + Vector3(0, 1.15, 0))
+			await wait(0.05)
+			await shot("gun_%s_aim_%s" % [k, v[0]])
+		g.guns.mine(k)["n"] = 5
+		g.guns.load_gun()
+		for i in 4:
+			await wait([0.45, 0.45, 0.45, 0.35][i])
+			await shot("gun_%s_rel%d" % [k, i])
+		await wait(1.6)
+		say("reloaded " + k, int(g.guns.mine(k)["n"]) == int(g.Gun.G[k]["mag"]), [g.guns.mine(k)["n"], g.S["ammo"][k]])
+		g.cam.make_current()
+		g.guns.aim_on = false
+		await wait(0.3)
+	# رمي
+	g.guns.aim_on = true
+	await wait(0.6)
+	var n0: int = int(g.guns.mine("ak74")["n"])
+	g.pad.held["hit"] = true
+	await wait(0.55)
+	await shot("gun_fire1")
+	await wait(0.4)
+	g.pad.held.erase("hit")
+	await shot("gun_fire2")
+	say("fires", int(g.guns.mine("ak74")["n"]) < n0 - 4, [n0, g.guns.mine("ak74")["n"]])
+	say("bullet holes", g.guns.ho_l.filter(func(q: Dictionary) -> bool: return q["n"] != null).size() > 2)
+	g.cp = -0.55
+	await wait(0.5)
+	g.pad.held["hit"] = true
+	await wait(0.4)
+	await shot("gun_ground")
+	g.pad.held.erase("hit")
+	# يصوّب ويمشي على جنب ولورا
+	g.cp = -0.06
+	for v in [["side", Vector2(1, 0)], ["back", Vector2(0, 0.6)]]:
+		g.pad.stick = v[1]
+		await wait(0.8)
+		pc.make_current()
+		pc.look_at_from_position(g.me.global_position + Basis(Vector3.UP, g.me.aim_y) * Vector3(1.6, 1.4, 2.8), g.me.global_position + Vector3(0, 0.95, 0))
+		await shot("gun_walk_" + v[0])
+		g.cam.make_current()
+	g.pad.stick = Vector2.ZERO
+	# مات
+	g.guns.hurt(300.0, -g.me.fwd(), "")
+	await wait(1.4)
+	await shot("gun_die1")
+	await wait(1.2)
+	await shot("gun_die2")
+	await wait(4.5)
+	say("wakes at the clinic", g.mode == "walk" and float(g.S["hp"]) > 50.0 and g.held_k == "", [g.mode, g.S["hp"], g.S["ammo"]])
+	await shot("gun_clinic")
+	pc.queue_free()
 
 
 func p_nour() -> void:

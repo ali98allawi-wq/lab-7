@@ -323,6 +323,38 @@ func lic_sign(dist: float) -> void:
 		g.add_child(l)
 
 
+# لوحة محل السلاح
+func board(i: int, dist: float, a: String, b: String, c1: String, c2: String) -> void:
+	var s: Dictionary = J["spot"][i]
+	var y: float = float(s["yaw"])
+	var g := Node3D.new()
+	add_child(g)
+	g.position = Vector3(s["p"][0], 4.35, s["p"][1]) - Vector3(sin(y), 0, cos(y)) * dist
+	g.rotation.y = y
+	for q in [[Vector3(8.5, 1.95, 0.16), c1], [Vector3(8.7, 2.15, 0.10), c2]]:
+		var m := MeshInstance3D.new()
+		var x := BoxMesh.new()
+		x.size = q[0]
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = Color(q[1])
+		mt.roughness = 0.5
+		x.material = mt
+		m.mesh = x
+		g.add_child(m)
+	for q in [[a, 0.26, 96, 0.0088], [b, -0.62, 64, 0.0052]]:
+		var l := Label3D.new()
+		l.text = q[0]
+		l.font = load("res://font.ttf")
+		l.font_size = q[2]
+		l.outline_size = 0
+		l.pixel_size = q[3]
+		l.modulate = Color("f3d9a2") if q[1] > 0.0 else Color.WHITE
+		l.position = Vector3(0, q[1], 0.09)
+		l.double_sided = false
+		l.visibility_range_end = 90.0
+		g.add_child(l)
+
+
 func _load() -> void:
 	var f := FileAccess.open("res://data/kit.bin", FileAccess.READ)
 	var a: int = f.get_32()
@@ -339,6 +371,8 @@ func _load() -> void:
 	dat = f.get_buffer(b).decompress(c, FileAccess.COMPRESSION_DEFLATE)
 	# دائرة الإجازات: محل من صف المطاعم صار إلها
 	J["spot"][LIC]["k"] = "lic"
+	for gi in [30, 43, 51]:
+		J["spot"][gi]["k"] = "guns"
 	hw = int(J["h"][1])
 	hd = int(J["h"][2])
 	var o: int = int(J["h"][0])

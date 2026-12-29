@@ -698,6 +698,11 @@ func _walk_clip() -> String:
 	return _var(["walk_m", "walk2_m", "walk3_m"])
 
 
+var strafe: bool = false
+var back_k: float = 0.0
+var last_p := Vector3.ZERO
+
+
 func step(dt: float) -> void:
 	if want == "walk" or want == "holdwalk":
 		var p: Vector3 = global_position
@@ -705,6 +710,14 @@ func step(dt: float) -> void:
 			var v: float = Vector2(p.x - last.x, p.z - last.z).length() / dt
 			if v < 14.0:
 				speed = lerpf(speed, v, minf(1.0, dt * 12.0))
+		# يصوّب ويمشي لورا أو على جنب: الرجلين تمشي بالعكس
+		if strafe and dt > 0.0:
+			var mv: Vector3 = p - last_p
+			if mv.length() > 0.004:
+				back_k = lerpf(back_k, 1.0 if mv.normalized().dot(global_basis.z) < -0.25 else 0.0, minf(1.0, dt * 10.0))
+		else:
+			back_k = 0.0
+		last_p = p
 		last = p
 		if speed < 0.2:
 			_play("idle_" + g, 0.3)
@@ -716,7 +729,7 @@ func step(dt: float) -> void:
 			elif speed > (2.1 if clip.begins_with("jog") else 2.5):
 				c = "jog_" + g
 			_play(c, 0.28)
-			ap.speed_scale = clampf(speed / float(pace.get(c, 1.4)), 0.55, 1.75)
+			ap.speed_scale = clampf(speed / float(pace.get(c, 1.4)), 0.55, 1.75) * (-1.0 if back_k > 0.5 else 1.0)
 			# القدم تلمس الگاع مرتين بكل دورة
 			var ph: float = ap.current_animation_position / maxf(ap.current_animation_length, 0.01)
 			var f: int = 0 if ph < 0.5 else 1

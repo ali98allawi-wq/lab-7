@@ -616,7 +616,8 @@ func _folk(dt: float) -> void:
 			q["still"] = 0.0
 		m.yaw = lerp_angle(m.yaw, atan2(dir.x, dir.z), minf(1.0, dt * 5.0))
 		m.rotation.y = m.yaw
-		m.vel = lerpf(m.vel, 0.0 if stop else float(q["v"]), minf(1.0, dt * 4.0))
+		m.vel = lerpf(m.vel, 0.0 if stop else (3.9 if float(q.get("run", 0.0)) > 0.0 else float(q["v"])), minf(1.0, dt * 4.0))
+		q["run"] = maxf(0.0, float(q.get("run", 0.0)) - dt)
 		at += Vector3(sin(m.yaw), 0, cos(m.yaw)) * m.vel * dt
 		at.y = 0.15
 		at = _aside(at)
@@ -688,6 +689,24 @@ func struck(q: Dictionary, f: Vector3, k: float) -> void:
 	m.global_position += f * 0.18
 	q["on"] = "stand"
 	q["t"] = 2.2
+
+
+# صوت رمي: الي قريب يركض بعيد
+func scare(p: Vector3, r: float) -> void:
+	for q in folk:
+		var d: Vector3 = (q["n"].global_position - p) * Vector3(1, 0, 1)
+		if d.length() < r and q["n"].mode == "walk":
+			if float(q.get("run", 0.0)) <= 0.0:
+				# يختار الاتجاه الي يبعده
+				var l: Array = game.world.J["peds"][q["l"]]
+				var a: Array = l[int(q["i"])]
+				var b: Array = l[posmod(int(q["i"]) + int(q["d"]), l.size())]
+				if Vector2(b[0] - a[0], b[1] - a[1]).dot(Vector2(d.x, d.z)) < 0.0:
+					q["i"] = posmod(int(q["i"]) + int(q["d"]), l.size())
+					q["d"] = -int(q["d"])
+			q["run"] = randf_range(6.0, 10.0)
+			q["on"] = "walk"
+			q["t"] = maxf(float(q["t"]), 12.0)
 
 
 # أقرب شخص للسلام

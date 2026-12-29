@@ -270,6 +270,10 @@ func _extra(m: int) -> Dictionary:
 			if p.distance_to(game.here()) < 230.0:
 				var q: Quaternion = c.global_basis.get_rotation_quaternion()
 				o["k"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(q.x, 0.001), snappedf(q.y, 0.001), snappedf(q.z, 0.001), snappedf(q.w, 0.001)]
+	if m == 0:
+		var gs: Array = game.guns.state()
+		if not gs.is_empty():
+			o["g"] = gs
 	if m == 5:
 		o["r"] = [game.ride.pas_i, game.ride.pas_s]
 	if m == 2 and game.boat != null:
@@ -412,7 +416,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 				# شگد تتأخر الرسائل عن أسرعهن: يصعد فوراً وينزل على مهله
 				o["jit"] = maxf(float(o.get("jit", 0.0)) * 0.985, minf(off - float(o["off"]), 1.0))
 			var q := Quaternion(num(s[6], -1, 1), num(s[7], -1, 1), num(s[8], -1, 1), num(s[9], -1, 1))
-			o["q"].append({"t": t, "m": int(num(s[0], 0, 5)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11])})
+			o["q"].append({"t": t, "m": int(num(s[0], 0, 5)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11]), "g": game.Gun.fix(d.get("g"))})
 			# وصلت بغير ترتيبها: ترجع لمكانها، والمكررة تنشال
 			var ql: Array = o["q"]
 			o["cn"] = int(o.get("cn", 0)) + 1
@@ -450,6 +454,15 @@ func _hear(ev: String, d: Dictionary) -> void:
 				if o["man"] != null:
 					o["man"].toss()
 				game.stones.spawn(tp, Vector3(num(d["v"][0], -30, 30), num(d["v"][1], -30, 30), num(d["v"][2], -30, 30)), false)
+		"g":
+			game.guns.heard(i, o, d)
+		"gh":
+			if str(d.get("to", "")) == id:
+				game.guns.shot(i, o, d)
+		"gd":
+			if str(d.get("to", "")) == id and clock - float(o.get("gdt", -99.0)) > 5.0 and not o["no"]:
+				o["gdt"] = clock
+				game.ui.toast("وگّعت %s" % (o["n"] if o["n"] != "" else "لاعب"))
 		"h":
 			# ضربة: بس إذا الضارب قريب مني فعلاً، ومرة بالثانية
 			if str(d.get("to", "")) == id and not o["no"] and clock - float(o.get("hit", -9.0)) > 0.75 and d.get("f") is Array and d["f"].size() == 2:
@@ -736,6 +749,7 @@ func _move(dt: float) -> void:
 			h.yaw = lerp_angle(float(a["y"]), float(b["y"]), minf(k, 1.0))
 			h.rotation.y = h.yaw
 			var act: String = str(b["a"])
+			game.guns.dress(o, h, a, b if m == 0 else {}, k)
 			var sn: Node3D = game.ride.seat_node(str(o.get("ro", "")), int(o.get("rs", -1))) if m == 5 else null
 			if sn != null:
 				if h.act_on != "" or h.lock != "":
