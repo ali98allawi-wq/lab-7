@@ -1,1 +1,1 @@
-bld5 p:sky apk
+bld5 p:fix p:net p:moto p:hud p:room p:tale lan
