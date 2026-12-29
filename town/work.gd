@@ -7,6 +7,12 @@ const KINDS := {
 	"taxi": ["تكسي", "taxi", "اخذ الراكب من الرصيف ووصله لمكانه"],
 	"box": ["نقل بضاعة", "box", "حمّل البضاعة من المخزن للمحل"],
 }
+# المستوى: [من مستوى لاعب، بالساعة، الغرامة بالساعة، مضاعف الأجرة، خبرة الطلب، وين]. الساعة 50 طلب
+const TIERS := [
+	[1, 75, 4, 1.0, 20, "كل المدينة القريبة"],
+	[10, 90, 5, 1.2, 30, "أماكن أبعد وزباين أحسن"],
+	[14, 110, 7, 1.4667, 45, "آخر المدينة والجبل"],
+]
 var game: Node = null
 # فاضي = ماكو شغل
 var now: Dictionary = {}
@@ -50,10 +56,10 @@ func _shops(l: Array) -> Array:
 
 
 # نقطة على حافة شارع بعيدة عن p بين حدين
-func _road(p: Vector3, lo: float, hi: float) -> Vector3:
+func _road(p: Vector3, lo: float, hi: float, hill: bool = false) -> Vector3:
 	for i in 60:
 		var e: Dictionary = game.nav.edges.pick_random()
-		if e["k"] != "st":
+		if e["k"] != "st" and not (hill and e["k"] == "hill"):
 			continue
 		var l: PackedVector3Array = e["p"]
 		var q: Vector3 = l[randi_range(2, maxi(2, l.size() - 3))]
@@ -64,8 +70,19 @@ func _road(p: Vector3, lo: float, hi: float) -> Vector3:
 	return game.home()
 
 
+func tier(k: String) -> int:
+	return clampi(int(game.S["tier"].get(k, 0)), 0, 2)
+
+
+func open_tier(i: int) -> bool:
+	return int(game.S["lvl"]) >= int(TIERS[i][0]) and game.lic.has("car")
+
+
 func start(k: String) -> void:
 	cancel("")
+	if not game.lic.has("car") and game.tale.lent().is_empty():
+		game.ui.toast("الشغل يحتاج إجازة سيارات. دائرة الإجازات على الخريطة", true)
+		return
 	var at: Vector3 = game.here()
 	var p: Vector3
 	var nm: String
@@ -84,7 +101,7 @@ func start(k: String) -> void:
 		# التحميل من جهة الشارع حتى توصله بالسيارة
 		var c: Array = game.nav.curb(p)
 		p = c[0]
-	now = {"k": k, "st": 0, "p": p, "n": nm, "t": 0.0}
+	now = {"k": k, "st": 0, "p": p, "n": nm, "t": 0.0, "tr": tier(k) if open_tier(tier(k)) else 0}
 	_aim()
 	if k == "taxi":
 		_rider(p)
@@ -153,7 +170,8 @@ func step(dt: float) -> void:
 		return
 	if now["st"] == 0:
 		var from: Vector3 = now["p"]
-		now["p"] = _road(from, 160.0, 620.0)
+		var tr: int = now["tr"]
+		now["p"] = _road(from, [160.0, 260.0, 380.0][tr], [520.0, 680.0, 900.0][tr], tr == 2)
 		now["m"] = from.distance_to(now["p"])
 		now["st"] = 1
 		now["t"] = 0.0
@@ -166,14 +184,14 @@ func step(dt: float) -> void:
 		game.snd.hit("click", 1.0)
 		game.ui.toast({"food": "الطلب وياك. وصله وهو حار", "taxi": "الراكب صعد. وصله لمكانه", "box": "البضاعة تحملت. وصلها للمحل"}[now["k"]])
 		return
-	# وصل: الفلوس حسب المسافة، والسرعة تجيب بخشيش
-	var m: float = now["m"]
-	var pay: int = int({"food": 22.0, "taxi": 28.0, "box": 34.0}[now["k"]] + m * {"food": 0.085, "taxi": 0.10, "box": 0.12}[now["k"]])
-	var tip: int = int(pay * 0.3) if now["t"] < 20.0 + m / 9.0 else 0
-	var xp: int = 14 + int(m / 26.0)
+	# وصل: الأجرة حسب المسافة، 500 لحد 2500 دينار بالمستوى الأول، والغرامة تنقص شوية من كل طلب
+	var t: Array = TIERS[now["tr"]]
+	var far: float = clampf((float(now["m"]) - [160.0, 260.0, 380.0][now["tr"]]) / [360.0, 420.0, 520.0][now["tr"]], 0.0, 1.0)
+	var pay: int = int(round(lerpf(500.0, 2500.0, far) * float(t[3]) / 50.0)) * 50
+	var fine: int = int(t[2]) * 1000 / 50
 	var k: String = now["k"]
 	game.S["jobs"] = int(game.S["jobs"]) + 1
 	game.ui.count("job", 1)
 	cancel("")
-	game.earn(pay + tip, xp, "%s%s" % [KINDS[k][0], " وبخشيش" if tip > 0 else ""])
-	game.ui.ask("خلص الطلب", "تاخذ طلب ثاني؟", "اي، طلب جديد", func() -> void: start(k))
+	game.earn_d(pay - fine, int(t[4]), KINDS[k][0])
+	game.ui.ask("خلص الطلب", "أخذت %s دينار. تاخذ طلب ثاني؟" % game.Data.din(pay - fine), "اي، طلب جديد", func() -> void: start(k))

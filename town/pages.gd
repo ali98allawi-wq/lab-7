@@ -1066,7 +1066,12 @@ func dealer(i: int) -> void:
 	var own: int = game.S["cars"].filter(func(z: Dictionary) -> bool: return not z.get("lent", false)).size()
 	var full: bool = own >= car_max()
 	ui.lab(s, "سياراتك %d من %d موقف. الغرف تزيد المواقف" % [own, car_max()], 17, RED if full else SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	# أول سيارة بالسعر الرخيص، وبعدها كل المعارض تزيد خُمس السعر مرة وحدة
 	var p: int = Data.car_price(k, Cars.DATA)
+	if own > 0:
+		p = int(round(p * 1.2))
+	else:
+		ui.lab(s, "أول سيارة بسعر خاص. بعدها تزيد الأسعار 20%", 17, Color("7ee2a0"), HORIZONTAL_ALIGNMENT_CENTER)
 	var w: Button = ui.btn(v, "اشتري   %s" % Data.cash(p), func() -> void:
 		if game.pay(p):
 			var q: Dictionary = {"k": k, "c": hex, "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.6, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
@@ -1074,11 +1079,10 @@ func dealer(i: int) -> void:
 			game.S["cars"].append(q)
 			game.S["cur"] = game.S["cars"].size() - 1
 			ui.close()
-			var f := Vector3(sin(float(at["yaw"])), 0, cos(float(at["yaw"])))
-			game.spawn_car(q, Vector3(at["p"][0], 0.3, at["p"][1]) + f * 4.4, float(at["yaw"]) + PI / 2.0)
-			game.add_xp(60)
-			ui.big("مبروك السيارة", d["n"])
-			game.save(), GREEN, Color.WHITE, "car", 62.0, 24)
+			game.parks.deal(q, at, func() -> void:
+				game.add_xp(60)
+				ui.big("مبروك السيارة", d["n"])
+				game.save()), GREEN, Color.WHITE, "car", 62.0, 24)
 	w.name = "buy"
 	w.disabled = full
 	if own > 1:

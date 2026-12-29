@@ -225,7 +225,8 @@ const SHOPS := {
 	"tune": ["الحجي المحترف", "tune", "b05cff", []],
 	"wash": ["غسل وتشحيم", "wash", "39b6ff", []],
 	"gas": ["محطة وقود", "fuel", "ff4d3d", []],
-	"jobs": ["مكتب التوصيل", "jobs", "ff9d2e", []],
+	"jobs": ["مكتب الشغل", "jobs", "ff9d2e", []],
+	"lic": ["دائرة الإجازات", "key", "3f7be0", []],
 }
 # بالمعرض: النوع واللون الأول
 const CARS := ["sedan", "taxi", "pickup", "roadster", "classic", "suv", "royal", "tipper", "semi", "sport", "bike", "scooter", "chopper", "tour", "race"]
@@ -281,9 +282,14 @@ static func cash(k: int) -> String:
 	return s.rstrip("0").trim_suffix(".") + "M"
 
 
-# الرصيد كامل: 6 000 000. الفراغ من النوع الي ما يقلب الرقم بالعربي
-static func full(k: int) -> String:
-	var s: String = str(absi(k) * 1000)
+# مبلغ صغير بالدينار: 1 500
+static func din(d: int) -> String:
+	return full(0, d)
+
+
+# الرصيد كامل: 6 000 000. الفراغ من النوع الي ما يقلب الرقم بالعربي. c: كسور الألف
+static func full(k: int, c: int = 0) -> String:
+	var s: String = str(absi(k) * 1000 + c)
 	var o: String = ""
 	for i in s.length():
 		if i > 0 and (s.length() - i) % 3 == 0:

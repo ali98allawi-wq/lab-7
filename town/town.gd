@@ -280,6 +280,49 @@ const DAY := [
 	[24.0, "060a16", "0a1122", "141d30", "20304a", "1a2234", "8fa8d8", 0.22, 0.34]]
 
 
+const LIC := 36
+
+
+# لوحة دائرة الإجازات فوگ لوحة المحل القديمة
+func lic_sign(dist: float) -> void:
+	var s: Dictionary = J["spot"][LIC]
+	var p := Vector3(s["p"][0], 0.0, s["p"][1])
+	var y: float = float(s["yaw"])
+	var g := Node3D.new()
+	add_child(g)
+	g.position = p - Vector3(sin(y), 0, cos(y)) * dist + Vector3(0, 4.35, 0)
+	g.rotation.y = y
+	var m := MeshInstance3D.new()
+	var b := BoxMesh.new()
+	b.size = Vector3(8.5, 1.95, 0.16)
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color("173a7a")
+	mt.roughness = 0.5
+	b.material = mt
+	m.mesh = b
+	g.add_child(m)
+	var fr := MeshInstance3D.new()
+	var fb := BoxMesh.new()
+	fb.size = Vector3(8.7, 2.15, 0.10)
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color("ffc414")
+	fb.material = fm
+	fr.mesh = fb
+	g.add_child(fr)
+	for q in [["دائرة الإجازات", 0.26, 96, 0.0088], ["DRIVING LICENSE CENTER", -0.62, 64, 0.0052]]:
+		var l := Label3D.new()
+		l.text = q[0]
+		l.font = load("res://font.ttf")
+		l.font_size = q[2]
+		l.outline_size = 0
+		l.pixel_size = q[3]
+		l.modulate = Color.WHITE
+		l.position = Vector3(0, q[1], 0.09)
+		l.double_sided = false
+		l.visibility_range_end = 90.0
+		g.add_child(l)
+
+
 func _load() -> void:
 	var f := FileAccess.open("res://data/kit.bin", FileAccess.READ)
 	var a: int = f.get_32()
@@ -294,6 +337,8 @@ func _load() -> void:
 	c = f.get_32()
 	J = JSON.parse_string(f.get_buffer(a).decompress(al, FileAccess.COMPRESSION_DEFLATE).get_string_from_utf8())
 	dat = f.get_buffer(b).decompress(c, FileAccess.COMPRESSION_DEFLATE)
+	# دائرة الإجازات: محل من صف المطاعم صار إلها
+	J["spot"][LIC]["k"] = "lic"
 	hw = int(J["h"][1])
 	hd = int(J["h"][2])
 	var o: int = int(J["h"][0])

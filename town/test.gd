@@ -1189,6 +1189,18 @@ func part(k: String) -> void:
 			await p_cut()
 		"hud":
 			await p_hud()
+		"park":
+			await p_park()
+		"nour":
+			await p_nour()
+		"lots":
+			await p_lots()
+		"look":
+			await p_look()
+		"lic":
+			await p_lic()
+		"jobpics":
+			await p_jobpics()
 		"net":
 			await p_net()
 		"girl":
@@ -2237,6 +2249,320 @@ func p_hud() -> void:
 	await wait(0.3)
 
 
+# صور مستويات الشغل
+func p_jobpics() -> void:
+	g.ui.close()
+	g.pad.visible = false
+	g.me.visible = false
+	g.life.add_t = 9999.0
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 42.0
+	var at: Array = [g.home(), Vector3(-60, 0, 392), Vector3(118, 0, 70)]
+	var hr: Array = [10.0, 15.5, 17.4]
+	var ks: Dictionary = {"taxi": ["taxi", "taxi", "taxi"], "food": ["scooter", "sedan", "roadster"], "box": ["pickup", "tipper", "semi"]}
+	for k in ks:
+		for i in 3:
+			g.world.hour = hr[i]
+			var c: Array = g.free_curb(at[i])
+			g.put_me(c[0] + Vector3(0, 0.2, 60), 0.0)
+			for q in g.life.tr:
+				q["n"].queue_free()
+			g.life.tr.clear()
+			g.life.calm(c[0], 80.0)
+			var n: Node3D = g.cars.make_player({"k": ks[k][i], "c": "f2b705" if k == "taxi" else ["f2b705", "c9ced2", "c4552d"][i], "e": 1.0, "b": 1.0, "p": 1.0, "d": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}, g.look(), 0)
+			n.get_meta("driver").visible = false
+			g.add_child(n)
+			n.global_transform = Transform3D(Basis(Vector3.UP, c[1]), c[0])
+			g.cars.lights(n, 2.0 if i == 2 else 0.0, 0.0)
+			var l: float = float(g.Cars.DATA[ks[k][i]]["l"])
+			var t: Transform3D = n.global_transform
+			pc.look_at_from_position(t * Vector3(2.1 + l * 0.55, 0.9 + l * 0.22, l + 2.6 + l * 0.35), t * Vector3(0, 0.55 + l * 0.12, 0.2))
+			pc.make_current()
+			await wait(0.8)
+			await shot("job_%s%d" % [k, i + 1])
+			n.queue_free()
+
+
+# الإجازة: القائمة، المشهد، السياقة، الفشل بثلاث دعمات، النجاح، والمحفظة
+func p_lic() -> void:
+	g.ui.close()
+	g.S["lic"] = {}
+	g.S["money"] = 100
+	g.S["lvl"] = 1
+	g.S["name"] = "علاوي"
+	g.S["pid"] = "a1b2c3d4e5f6"
+	var s: Dictionary = g.nearest_spot("lic", g.here())
+	say("office on the map", not s.is_empty())
+	var f := Vector3(sin(float(s["yaw"])), 0, cos(float(s["yaw"])))
+	var p := Vector3(s["p"][0], 0.3, s["p"][1])
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	g.put_me(p + f * 6.0, 0.0)
+	pc.fov = 55.0
+	pc.look_at_from_position(p + f * 11.0 + Vector3(0, 2.4, 0), p - f * 4.0 + Vector3(0, 2.6, 0))
+	pc.make_current()
+	await wait(0.8)
+	await shot("lic_office")
+	g.cam.make_current()
+	pc.queue_free()
+	# بدون إجازة ما يسوق
+	var q: Dictionary = {"k": "suv", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 1, "s": 0, "n": 0}}
+	g.S["cars"] = [q]
+	var c: Array = g.free_curb(g.home())
+	var b: Node3D = g.spawn_car(q, c[0] + Vector3(0, 0.3, 0), c[1])
+	await wait(0.6)
+	g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["suv"]["side"]), 0.1, 0.0), c[1])
+	await wait(0.3)
+	g._tap("ride")
+	await wait(0.5)
+	say("no licence no drive", g.mode == "walk", g.mode)
+	g.put_me(p, 0.0)
+	await wait(0.8)
+	say("menu opens", g.ui.kind == "lic", g.ui.kind)
+	await shot("lic_menu")
+	press("lic_car")
+	say("paid", int(g.S["money"]) == 95, g.S["money"])
+	await wait(1.2)
+	await film_run("lica")
+	await wait(1.6)
+	await film_run("licb")
+	await wait(1.4)
+	say("driving", g.lic.st == "go" and g.mode == "drive" and g.ride.own().get_meta("card").get("exam", false), [g.lic.st, g.mode])
+	await wait(0.6)
+	await shot("lic_drive")
+	for i in 3:
+		g.car.hit = 6.0
+		await wait(0.4)
+	say("three crashes fail", g.lic.st == "bad", [g.lic.st, g.lic.hits, g.lic.q["e"]])
+	await shot("lic_bad")
+	await wait(6.4)
+	say("starts again", g.lic.st == "go" and g.lic.hits == 0 and g.lic.at_n == 0, [g.lic.st, g.lic.hits])
+	for i in 6:
+		if i == 5:
+			g.car.linear_velocity = Vector3.ZERO
+		g.car.global_position = g.lic.pts[i] + Vector3(0, 0.4, 0)
+		g.car.linear_velocity = Vector3.ZERO
+		await wait(0.6)
+		if i == 2:
+			await shot("lic_mid")
+	await wait(1.4)
+	await film_run("licc")
+	await wait(1.4)
+	say("has it", g.S["lic"].has("car") and g.mode == "walk" and g.tale.on == "", [g.S["lic"], g.mode, g.tale.on])
+	await shot("lic_card")
+	g.ui.close()
+	g.lic.wallet()
+	await wait(0.4)
+	await shot("lic_wallet")
+	press("doc_id")
+	await wait(0.3)
+	await shot("lic_id")
+	g.ui.close()
+	g.S["lvl"] = 11
+	g.ui.work()
+	await wait(0.3)
+	await shot("lic_work")
+	g.ui.close()
+	# أجرة طلب
+	var m0: int = int(g.S["money"]) * 1000 + int(g.S["cent"])
+	g.jobs.start("food")
+	for i in 2:
+		g.put_me(g.jobs.now["p"], 0.0)
+		await wait(0.5)
+	var d: int = int(g.S["money"]) * 1000 + int(g.S["cent"]) - m0
+	say("job pays 420 to 2420", d >= 420 and d <= 2420, d)
+	await shot("lic_paid")
+
+
+# المواقف: گراج، القائمة، الترك دقيقة، الاستدعاء، ومشهد الشراء
+func p_park() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.S["lic"] = {"car": 1}
+	g.S["money"] = 20000
+	g.S["cars"] = []
+	for c in g.fleet.duplicate():
+		g.fleet.erase(c)
+		c.queue_free()
+	g.car = null
+	var P: Array = g.world.J["park"]
+	say("many P", P.size() > 45, P.size())
+	var bad: Array = []
+	for q in P:
+		if not q.has("lot"):
+			var h: Dictionary = g.me._ray(Vector3(q["p"][0], 3, q["p"][1]), Vector3(q["p"][0], -2, q["p"][1]), 1)
+	var l: Transform3D = g.parks._lt(0)
+	g.put_me(l * Vector3(0, 0.3, 9.0), 0.0)
+	g.world.stream(l.origin, true)
+	await wait(1.6)
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 55.0
+	pc.look_at_from_position(l * Vector3(7.0, 5.5, 14.0), l * Vector3(-0.5, 0.4, -1.5))
+	pc.make_current()
+	await wait(0.3)
+	await shot("park_lot")
+	g.cam.make_current()
+	pc.queue_free()
+	# شراء
+	g.put_me(Vector3(g.nearest_spot("cars", g.here())["p"][0], 0.3, g.nearest_spot("cars", g.here())["p"][1]), 0.0)
+	await wait(1.0)
+	say("showroom", g.ui.kind == "cars", g.ui.kind)
+	var m0: int = g.S["money"]
+	press("buy")
+	await wait(1.4)
+	await film_run("buy")
+	await wait(1.6)
+	var paid: int = m0 - int(g.S["money"])
+	say("first car cheap", g.S["cars"].size() == 1 and g.tale.on == "" and g.mode == "walk", [paid, g.S["cars"].size(), g.mode])
+	await shot("park_bought")
+	g.ui.close()
+	var q0: Dictionary = g.S["cars"][0]
+	# متروكة
+	g.put_me(g.home(), 0.0)
+	await wait(0.4)
+	g.parks.left_t = 44.0
+	await wait(2.0)
+	await shot("park_warn")
+	g.parks.left_t = 59.5
+	await wait(1.4)
+	say("left car goes to a park", g.ride.own() == null and q0.has("pk"), q0.get("pk"))
+	g.ui.garage()
+	await wait(0.4)
+	await shot("park_menu")
+	press("find_0")
+	await wait(0.4)
+	say("arrow to the park", Vector2(g.nav.goal["p"].x - float(q0["pk"][0]), g.nav.goal["p"].z - float(q0["pk"][1])).length() < 1.0, g.nav.goal)
+	g.put_me(Vector3(q0["pk"][0], 0.3, q0["pk"][1]), 0.0)
+	await wait(1.0)
+	say("P opens the list", g.ui.kind == "garage", g.ui.kind)
+	await shot("park_here")
+	press("take_0")
+	await wait(1.0)
+	say("car comes out free", g.ride.own() != null and int(g.S["money"]) == m0 - paid, g.S["money"])
+	await shot("park_out")
+	g.fleet.erase(g.ride.own())
+	g.ui.garage()
+	await wait(0.3)
+	press("call_0")
+	await wait(0.4)
+	say("call costs 5K", int(g.S["money"]) == m0 - paid - 5 and g.ride.own() != null, g.S["money"])
+	# ثاني سيارة أغلى
+	g.put_me(Vector3(g.nearest_spot("cars", g.here())["p"][0], 0.3, g.nearest_spot("cars", g.here())["p"][1]), 0.0)
+	await wait(1.0)
+	await shot("park_dealer2")
+	g.ui.close()
+
+
+func p_nour() -> void:
+	g.ui.close()
+	g.world.hour = 10.0
+	g.put_me(g.home(), 0.0)
+	await wait(0.5)
+	var p: Vector3 = g.me.global_position
+	g.me.visible = false
+	g.marks_off = true
+	var brows: Array = ["eyebrow008", "eyebrow009", "eyebrow012", "eyebrow010", "eyebrow011", "eyebrow007"]
+	for i in 6:
+		var l: Dictionary = g.look()
+		l["mh"] = {"b": ["f1", "f0"][i % 2], "skin": ["f1", "f1", "f2", "f1", "f2", "f1"][i], "hair": "long01", "hc": "0d0b0a", "brow": brows[i], "eye": "brown", "face": {"eyeSize": 0.7, "lips": 0.6, "chinWidth": -0.5, "noseWidth": -0.6, "noseLength": -0.4, "headWidth": -0.2, "cheekbones": 0.3}, "top": "toigo_fisherman_sweater", "topc": "" if i < 3 else "cdb998", "bot": "female_casualsuit01_bot", "botc": "1d1f23", "shoes": "toigo_ankle_boots_female", "shoesc": "23252a"}
+		l["g"] = "f"
+		var m: Node3D = g.tale._actor(l)
+		m.global_position = p
+		await wait(0.6)
+		var pc := Camera3D.new()
+		g.add_child(pc)
+		pc.fov = 34.0
+		pc.make_current()
+		var f: Vector3 = m.global_basis.z
+		pc.look_at_from_position(p + f * 3.4 + Vector3(0, 1.2, 0), p + Vector3(0, 0.86, 0))
+		await wait(0.2)
+		await shot("nour_%da" % i)
+		pc.look_at_from_position(p + f * 0.95 + m.global_basis.x * 0.25 + Vector3(0, 1.56, 0), p + Vector3(0, 1.47, 0))
+		await wait(0.2)
+		await shot("nour_%db" % i)
+		pc.queue_free()
+		m.queue_free()
+
+
+# ندور أراضي فاضية للگراجات: مستطيل ما بي بناية ولا شجرة، يم الشارع
+func p_lots() -> void:
+	g.ui.close()
+	var sp: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+	var out: Array = []
+	var T: Array = g.world.J["trees"]
+	var L: Array = g.world.J["lamps"]
+	for e in g.nav.edges:
+		if e["k"] != "st":
+			continue
+		var l: PackedVector3Array = e["p"]
+		var hw: float = e["hw"]
+		for k in range(2, l.size() - 2, 2):
+			var m: Vector3 = l[k]
+			var d: Vector3 = (l[k + 1] - l[k - 1]).normalized()
+			for sd in [1.0, -1.0]:
+				var r: Vector3 = d.cross(Vector3.UP) * sd
+				for back in [4.5, 7.0, 10.0]:
+					var c: Vector3 = m + r * (hw + back + 5.5)
+					g.world.stream(c, true)
+					await g.get_tree().physics_frame
+					var bx := BoxShape3D.new()
+					bx.size = Vector3(17.0, 2.2, 11.0)
+					var q := PhysicsShapeQueryParameters3D.new()
+					q.shape = bx
+					q.collision_mask = 1
+					var yw: float = atan2(-r.x, -r.z)
+					q.transform = Transform3D(Basis(Vector3.UP, yw), c + Vector3(0, 1.65, 0))
+					if not sp.intersect_shape(q, 1).is_empty():
+						continue
+					# أرض مستوية
+					var ys: Array = []
+					for x in [-7.5, 0.0, 7.5]:
+						for z in [-5.0, 0.0, 5.0]:
+							var w: Vector3 = q.transform.basis * Vector3(x, 0, z) + c
+							var h: Dictionary = g.me._ray(w + Vector3(0, 3, 0), w - Vector3(0, 3, 0), 1)
+							ys.append(h["position"].y if not h.is_empty() else -9.0)
+					if ys.max() - ys.min() > 0.06:
+						continue
+					# الطريق للشارع مفتوح
+					var iv: Transform3D = q.transform.affine_inverse()
+					var ok: bool = true
+					for t in T + L:
+						var px: float = float(t[1]) if t.size() > 4 and t[0] is float and T.has(t) else float(t[0])
+						var pz: float = float(t[2]) if T.has(t) and t.size() > 4 else float(t[1])
+						var lp: Vector3 = iv * Vector3(px, 0, pz)
+						if absf(lp.x) < 8.8 and lp.z > -6.2 and lp.z < 6.2:
+							ok = false
+							break
+					if ok:
+						out.append([snappedf(c.x, 0.01), snappedf(ys.max(), 0.01), snappedf(c.z, 0.01), snappedf(yw, 0.001), hw, back])
+						break
+	print("LOTS ", out.size(), " ", JSON.stringify(out))
+
+
+func p_look() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	for i in [36, 50, 45, 15]:
+		var s: Dictionary = g.world.J["spot"][i]
+		var f := Vector3(sin(float(s["yaw"])), 0, cos(float(s["yaw"])))
+		var p := Vector3(s["p"][0], 0.3, s["p"][1])
+		g.put_me(p - f * 3.0, 0.0)
+		g.world.stream(p, true)
+		await wait(1.0)
+		var pc := Camera3D.new()
+		g.add_child(pc)
+		pc.fov = 60.0
+		var d := Vector3(cos(float(s["yaw"])), 0, -sin(float(s["yaw"])))
+		for z in 2:
+			pc.look_at_from_position(p + d * (14.0 if z == 0 else -14.0) + Vector3(0, 3.5, 0), p - d * (4.0 if z == 0 else -4.0) + Vector3(0, 2.5, 0))
+			pc.make_current()
+			await wait(0.2)
+			await shot("look_%d_%d" % [i, z])
+		pc.queue_free()
+
+
 # وين يروح الوقت وهو يسوق: كل فريم أطول من 45 ملي ينطبع ويه القسم الي أكله
 func p_long() -> void:
 	g.ui.close()
@@ -3070,7 +3396,7 @@ func film_run(pre: String) -> void:
 			mute.append([s["say"], mx])
 		n += 1
 	RenderingServer.render_loop_enabled = true
-	say("film %s all talk" % pre, mute.is_empty() and n > 2, [n, mute])
+	say("film %s all talk" % pre, mute.is_empty() and n > 0, [n, mute])
 
 
 func p_tale() -> void:

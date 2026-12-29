@@ -81,6 +81,9 @@ var boat: Node3D = null
 var boats: Array = []
 var ride: Node = null
 var tunes: Node = null
+const Lic = preload("res://lic.gd")
+var lic: Node3D = null
+var parks: Node3D = null
 var voice: Node = null
 var boat_v: float = 0.0
 var boat_h: float = 0.0
@@ -98,7 +101,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -159,6 +162,15 @@ func take_state(d: Dictionary) -> bool:
 		S["sl"] = ["stone", "", "", "", ""]
 	S["cur"] = clampi(int(S["cur"]), 0, maxi(0, S["cars"].size() - 1))
 	S["gem"] = int(S["gem"])
+	S["cent"] = clampi(int(S["cent"]), 0, 999)
+	# لاعب قديم: ياخذ إجازات المركبات الي عنده من قبل، حتى ما ينحرم منها
+	if not d.has("lic"):
+		if int(S["lvl"]) >= 3:
+			S["lic"]["car"] = int(Time.get_unix_time_from_system())
+		for q in S["cars"]:
+			var lk: String = Lic.kind_of(str(q["k"]))
+			if lk != "" and not q.get("lent", false):
+				S["lic"][lk] = int(Time.get_unix_time_from_system())
 	# الي يلعب من قبل: القصة ما تنعاد عليه
 	S["tale"] = int(S["tale"]) if d.has("tale") else -1
 	S["free"] = bool(d.get("free", false))
@@ -318,6 +330,13 @@ func _ready() -> void:
 	stones = load("res://toss.gd").new()
 	stones.game = self
 	add_child(stones)
+	parks = load("res://parks.gd").new()
+	parks.game = self
+	add_child(parks)
+	parks.setup()
+	lic = Lic.new()
+	lic.game = self
+	add_child(lic)
 	tale = load("res://tale.gd").new()
 	tale.game = self
 	add_child(tale)
@@ -364,6 +383,7 @@ func _ready() -> void:
 	me.visible = false
 	ui.loading(1.0)
 	await _tick()
+	await _lic_board()
 	ready_ok = true
 	print("INFO ready ms ", Time.get_ticks_msec())
 	ui.title()
@@ -373,6 +393,17 @@ func _ready() -> void:
 
 
 # صورة الخريطة: الجديدة من ملف الصور، وإذا ماكو فالقديمة
+func _lic_board() -> void:
+	var s: Dictionary = world.J["spot"][World.LIC]
+	var p := Vector3(s["p"][0], 1.2, s["p"][1])
+	world.stream(p, true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var f := Vector3(sin(float(s["yaw"])), 0, cos(float(s["yaw"])))
+	var h: Dictionary = me._ray(p, p - f * 14.0, 1)
+	world.lic_sign((p.distance_to(h["position"]) if not h.is_empty() else 4.5) - 1.35)
+
+
 func ui_map() -> Texture2D:
 	var t: Texture2D = Ui.Pages.tex("map")
 	return t if t != null else load("res://data/map.jpg")
@@ -683,7 +714,7 @@ func free_curb(p: Vector3, skip: Node3D = null) -> Array:
 
 func call_car(i: int, free: bool = false) -> bool:
 	var q: Dictionary = S["cars"][i]
-	if not free and not q.get("lent", false) and not pay(50, "استدعاء سيارة"):
+	if not free and not q.get("lent", false) and not pay(5, "استدعاء سيارة"):
 		return false
 	S["cur"] = i
 	var r: Array = free_curb(me.global_position)
@@ -709,6 +740,17 @@ func earn(k: int, xp: int, why: String) -> void:
 	S["money"] = int(S["money"]) + k
 	snd.hit("cash", 1.0)
 	ui.toast("%s   \u200e+%s" % [why, Data.cash(k)])
+	add_xp(xp)
+	pad.queue_redraw()
+
+
+# مبلغ بالدينار: الكسور تنجمع لحد ما تصير ألف
+func earn_d(d: int, xp: int, why: String) -> void:
+	var a: int = int(S["cent"]) + d
+	S["money"] = int(S["money"]) + int(floor(a / 1000.0))
+	S["cent"] = posmod(a, 1000)
+	snd.hit("cash", 1.0)
+	ui.toast("%s   \u200e+%s" % [why, Data.din(d)])
 	add_xp(xp)
 	pad.queue_redraw()
 
@@ -752,11 +794,12 @@ func add_xp(x: int) -> void:
 	while int(S["xp"]) >= need_xp():
 		S["xp"] = int(S["xp"]) - need_xp()
 		S["lvl"] = int(S["lvl"]) + 1
-		S["money"] = int(S["money"]) + 250
+		var lg: int = mini(4 + int(S["lvl"]), 30)
+		S["money"] = int(S["money"]) + lg
 		var gm: int = 6 if int(S["lvl"]) % 5 == 0 else 1
 		S["gem"] = int(S["gem"]) + gm
 		snd.hit("level", 1.0)
-		ui.big("مستوى %d" % int(S["lvl"]), "هدية: %s و %d نادرة" % [Data.cash(250), gm])
+		ui.big("مستوى %d" % int(S["lvl"]), "هدية: %s و %d نادرة" % [Data.cash(lg), gm])
 
 
 func hurt(h: float) -> void:
@@ -1777,6 +1820,8 @@ func enter() -> void:
 	if ride.shut(c):
 		ui.toast("السيارة مقفولة. افتحها من دائرة النقاط", true)
 		return
+	if not lic.may(c):
+		return
 	car = c
 	mode = "enter"
 	# من جهة الراكب: يصعد من بابه وبعدها يتحول لمكان السايق
@@ -2457,6 +2502,11 @@ func _process(dt: float) -> void:
 	_pf("move")
 	_audio()
 	_pf("audio")
+	if tale.cam_on != marks_off:
+		marks_off = tale.cam_on
+		for n in life.circles:
+			if is_instance_valid(n):
+				n.visible = not marks_off
 	if stage != null:
 		_stage_cam(dt)
 	elif tale.cam_on:
@@ -2470,6 +2520,8 @@ func _process(dt: float) -> void:
 	nav.step(dt)
 	jobs.step(dt)
 	tale.step(dt)
+	lic.step(dt)
+	parks.step(dt)
 	room.step(dt)
 	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص
@@ -2483,6 +2535,8 @@ func _process(dt: float) -> void:
 	_pf("end")
 
 
+# علامات المحلات تختفي بالمشاهد
+var marks_off: bool = false
 # آخر مرة گلناله المحرك مطفي
 var cold_t: float = -9.0
 

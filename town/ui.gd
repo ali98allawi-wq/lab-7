@@ -289,7 +289,7 @@ func header(v: VBoxContainer, title_t: String, icon_k: String, tint: Color, back
 		m.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var mr := row(m, 6)
 		mr.add_child(pic("cash", 24, Color("7ee2a0")))
-		lab(mr, Data.full(int(game.S["money"])), 20)
+		lab(mr, Data.full(int(game.S["money"]), int(game.S.get("cent", 0))), 20)
 		h.add_child(m)
 		var gm := PanelContainer.new()
 		gm.add_theme_stylebox_override("panel", sb(BOX, 14, Color.TRANSPARENT, 10))
@@ -563,7 +563,7 @@ func menu() -> void:
 	var v := open("menu", "القائمة", "menu", 620.0)
 	var s := scroll(v, 12)
 	var g := grid(s, 3, 12)
-	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["pals", "الأصدقاء", "user", func() -> void: pals.open()], ["chat", "الدردشة", "chat", chat], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
+	for q in [["map", "الخريطة", "map", map], ["bag", "الجنطة", "bag", bag], ["cars", "سياراتي", "car", garage], ["jobs", "الشغل", "jobs", work], ["docs", "المستندات", "key", func() -> void: game.lic.wallet()], ["task", "مهمات اليوم", "task", tasks], ["acts", "حركات", "dance", acts], ["pals", "الأصدقاء", "user", func() -> void: pals.open()], ["chat", "الدردشة", "chat", chat], ["guide", "شلون ألعب", "info", welcome], ["acc", "حسابي", "user", func() -> void: account("")], ["set", "الإعدادات", "gear", func() -> void: settings("screen")]]:
 		_tile(g, q[1], q[2], q[3]).name = q[0]
 	var r := row(v, 12)
 	btn(r, "رجّعني للشارع", func() -> void:
@@ -836,27 +836,7 @@ func radio() -> void:
 # ============ سياراتي ============
 
 func garage() -> void:
-	var v := open("garage", "سياراتي", "car", 580.0, GOLD, menu)
-	var s := scroll(v)
-	for i in game.S["cars"].size():
-		var q: Dictionary = game.S["cars"][i]
-		var d: Dictionary = Cars.DATA[q["k"]]
-		var here: bool = false
-		for c in game.fleet:
-			if c.has_meta("card") and c.get_meta("card") == q:
-				here = true
-		item(s, "car", "سيارة " + game.tale.gn() if q.get("lent", false) else d["n"], "بانزين %d%%   حالتها %d%%   نظافة %d%%" % [int(float(q["f"]) * 100.0), int(float(q["e"]) * 100.0), int(float(q["d"]) * 100.0)], "دليني عليها" if here else ("استدعيها\nمجاناً" if q.get("lent", false) else "استدعيها\n50 ألف"), func() -> void:
-			if here:
-				for c in game.fleet:
-					if c.has_meta("card") and c.get_meta("card") == q:
-						game.nav.go(c.global_position, "سيارتك", "car")
-				close()
-			elif game.mode == "drive":
-				toast("انزل من السيارة أول", true)
-			elif game.call_car(i):
-				close()
-				toast("سيارتك وصلت يمك"), Color(str(q["c"])).lightened(0.25), true, GREEN if not here else Color("3b82f6"))
-	lab(v, "تشتري سيارات جديدة من معارض الحبيبية", 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	game.parks.menu(-1)
 
 
 # ============ حركات ============
@@ -918,19 +898,63 @@ func tasks() -> void:
 
 # ============ الشغل ============
 
+# الشغل: نوعه فوگ، وتحته ثلاث مستويات بصورة
+var work_k: String = "taxi"
+
+
 func work() -> void:
-	var v := open("work", "مكتب الشغل", "jobs", 580.0, Color("ff9d2e"))
-	var s := scroll(v)
-	for k in game.jobs.KINDS:
-		var d: Array = game.jobs.KINDS[k]
-		var here: bool = game.jobs.busy() and game.jobs.now["k"] == k
-		item(s, d[1], d[0], d[2], "إلغاء" if here else "ابدي", func() -> void:
+	var J: Node = game.jobs
+	if J.busy():
+		work_k = J.now["k"]
+	var v := open("work", "الشغل", "jobs", 900.0, Color("ff9d2e"))
+	var tb := row(v, 8)
+	for k in J.KINDS:
+		var z: String = k
+		btn(tb, J.KINDS[k][0], func() -> void:
+			work_k = z
+			work(), GOLD if k == work_k else BOX2, INK if k == work_k else TXT, J.KINDS[k][1], 50.0, 19).name = "tab_" + k
+	if not game.lic.has("car"):
+		lab(v, "تحتاج إجازة سيارات حتى تشتغل. دائرة الإجازات على الخريطة" if game.tale.lent().is_empty() else "تگدر تشتغل هسه بسيارة %s، وبعدها تحتاج إجازة سيارات" % game.tale.gn(), 18, Color("ffb199"), HORIZONTAL_ALIGNMENT_CENTER)
+	var g := row(v, 12)
+	g.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var may: bool = game.lic.has("car") or not game.tale.lent().is_empty()
+	for i in 3:
+		var t: Array = J.TIERS[i]
+		var on: bool = int(game.S["lvl"]) >= int(t[0]) and may
+		var pc := PanelContainer.new()
+		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pc.add_theme_stylebox_override("panel", sb(BOX, 18, GOLD if on and J.tier(work_k) == i else LINE, 12))
+		g.add_child(pc)
+		var c := col(pc, 6)
+		var im := TextureRect.new()
+		im.texture = Pages.tex("job_%s%d" % [work_k, i + 1])
+		im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		im.custom_minimum_size = Vector2(0, 128)
+		im.modulate = Color.WHITE if on else Color(0.45, 0.45, 0.5)
+		im.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.add_child(im)
+		lab(c, "المستوى %s" % ["الأول", "الثاني", "الثالث"][i], 22, GOLD if on else SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		for q in [["الأجرة", "%s - %s دينار" % [Data.din(int(round(500.0 * float(t[3]) / 50.0)) * 50), Data.din(int(round(2500.0 * float(t[3]) / 50.0)) * 50)]], ["بالساعة", "%dK" % int(t[1])], ["الغرامة", "%dK" % int(t[2])], ["الخبرة", "%d لكل طلب" % int(t[4])]]:
+			var r := row(c, 6)
+			var a := lab(r, q[0], 16, SUB)
+			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lab(r, q[1], 16, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
+		lab(c, str(t[5]), 15, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+		var sp := Control.new()
+		sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		c.add_child(sp)
+		var run: bool = J.busy() and J.now["k"] == work_k and int(J.now["tr"]) == i
+		var bt := btn(c, "إلغاء" if run else ("ابدي" if on else ("من مستوى %d" % int(t[0]) if int(game.S["lvl"]) < int(t[0]) else "تحتاج إجازة")), func() -> void:
 			close()
-			if here:
-				game.jobs.cancel("انلغى الشغل")
+			if run:
+				J.cancel("انلغى الشغل")
 			else:
-				game.jobs.start(k), Color("ff9d2e"), true, RED if here else GREEN).name = k
-	lab(v, "خلصت %d طلب لحد هسه" % int(game.S["jobs"]), 18, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+				game.S["tier"][work_k] = i
+				J.start(work_k), RED if run else GREEN, Color.WHITE, "", 50.0, 20)
+		bt.name = work_k if i == 0 else "%s_%d" % [work_k, i + 1]
+		bt.disabled = not on and not run
+	lab(v, "خلصت %d طلب لحد هسه" % int(game.S["jobs"]), 17, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 
 
 # ============ المحلات ============
@@ -958,6 +982,8 @@ func shop(s: Dictionary, i: int) -> void:
 			pg.tune_open()
 		"jobs":
 			work()
+		"lic":
+			game.lic.menu()
 		_:
 			pg.goods()
 
@@ -1196,7 +1222,10 @@ func map() -> void:
 	btn(f, "سيارتي", func() -> void:
 		var c: Node3D = game.ride.own()
 		if c == null:
-			toast("سيارتك بالموقف. استدعيها من «سياراتي»", true)
+			if game.S["cars"].is_empty():
+				toast("ما عندك سيارة بعد", true)
+				return
+			game.parks.find(game.S["cars"][game.S["cur"]])
 			return
 		if game.mode == "drive" and game.car == c:
 			toast("أنت گاعد بيها")

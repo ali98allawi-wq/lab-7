@@ -565,7 +565,7 @@ func lobby() -> void:
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	w.add_child(_at(m, 1, 0, Rect2(-440, 22, 408, 40)))
 	m.add_child(ui.pic("cash", 32, Color("7ee2a0")))
-	ui.lab(m, Data.full(int(S["money"])), 27)
+	ui.lab(m, Data.full(int(S["money"]), int(S.get("cent", 0))), 27)
 	var gp := Control.new()
 	gp.custom_minimum_size.x = 12
 	m.add_child(gp)

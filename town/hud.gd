@@ -848,7 +848,7 @@ func _card() -> void:
 	word(self, c, str(int(S["lvl"])), 18)
 	var x: float = size.x - 80.0 if not room else size.x - 26.0
 	icon(self, "cash", Vector2(x - 12, 84), 23, Color("7ee2a0"))
-	word(self, Vector2(x - 30, 84), game.Data.full(int(S["money"])), 21, Color.WHITE, 1)
+	word(self, Vector2(x - 30, 84), game.Data.full(int(S["money"]), int(S.get("cent", 0))), 21, Color.WHITE, 1)
 	var gt: Texture2D = game.ui.Pages.tex("gem")
 	if gt != null:
 		draw_texture_rect(gt, Rect2(x - 25, 98, 26, 26), false)
