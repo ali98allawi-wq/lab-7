@@ -2513,13 +2513,16 @@ func p_fix() -> void:
 	await wait(0.5)
 	await shot("fix_arrow")
 	g.nav.stop()
-	g.put_me(b.global_transform * Vector3(0.0, 0.1, -4.6), c[1])
-	g.cam_far = 2
-	g.cy = c[1]
-	g.cp = -0.1
-	await wait(0.8)
+	# اللوحة من قريب، بكاميرا ثانية
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 40.0
+	pc.look_at_from_position(b.global_transform * Vector3(0.5, 1.15, -4.3), b.global_transform * Vector3(0, 0.75, -2.4))
+	pc.make_current()
+	await wait(0.4)
 	await shot("fix_plate")
-	g.cam_far = 0
+	g.cam.make_current()
+	pc.queue_free()
 	# الدخان: فوگ البنيد وما يوصل للجام
 	g.put_me(b.global_transform * Vector3(float(g.Cars.DATA["sedan"]["side"]), 0.1, 0.0), c[1])
 	await wait(0.3)
