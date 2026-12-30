@@ -40,6 +40,7 @@ void vertex() {
 		vec2 o = vec2(0.98, 0.52);
 		v.yz = rot(r) * (v.yz - o) + o;
 		n.yz = rot(r) * n.yz;
+		v.y -= 0.13 * a * COLOR.r;
 		v.x += b * COLOR.r * 0.10 + sin(c) * COLOR.g * 0.16 * clamp((1.25 - v.y), 0.0, 1.0);
 	}
 	VERTEX = v;
@@ -55,7 +56,7 @@ var ms: Dictionary = {}
 var birds: Array = []
 var rabs: Array = []
 var cows: Array = []
-var tk: float = 0.0
+var hold: bool = false
 # الأسراب: وسطها، نصف قطرها، ارتفاعها، عددها. مكانها يمشي ويه الساعة المشتركة
 const FLOCKS := [[-49.0, 86.0, 26.0, 13.0, 5], [36.0, 430.0, 38.0, 11.0, 5], [-169.0, 131.0, 22.0, 21.0, 4], [170.0, 250.0, 30.0, 17.0, 4], [-350.0, 90.0, 28.0, 14.0, 4], [420.0, 60.0, 30.0, 18.0, 4]]
 const PARK := Vector3(-49.1, 0.15, 86.2)
@@ -162,7 +163,7 @@ func _cows() -> void:
 
 
 func step(dt: float) -> void:
-	if ms.is_empty():
+	if ms.is_empty() or hold:
 		return
 	var c: Vector3 = game.cam.global_position
 	var now: float = fmod(game.now_s(), 86400.0)
@@ -171,19 +172,43 @@ func step(dt: float) -> void:
 		_bird(b, now, dt, c, ngt)
 	for r in rabs:
 		_rab(r, dt, c)
-	tk += dt
 	for q in cows:
 		var n: MeshInstance3D = q["n"]
-		n.visible = n.global_position.distance_to(c) < 175.0
+		var far: float = n.global_position.distance_to(c)
+		n.visible = far < 175.0
+		if far < 110.0 and not q.has("ok"):
+			_clear(q, n)
 		if not n.visible:
 			continue
 		# يرعى أغلب الوقت، ويرفع راسه يباوع كل شوية
 		var k: float = fmod(now + q["o"], 34.0)
 		var near: bool = n.global_position.distance_to(game.here()) < 7.0
 		q["g"] = lerpf(q["g"], 0.0 if k > 25.0 or near else 1.0, 1.0 - exp(-dt * 1.1))
-		n.set_instance_shader_parameter("a", -(1.18 * float(q["g"]) + 0.035 * sin(now * 3.4 + q["o"]) * float(q["g"])))
+		n.set_instance_shader_parameter("a", (1.38 * float(q["g"]) + 0.035 * sin(now * 3.4 + q["o"]) * float(q["g"])))
 		n.set_instance_shader_parameter("b", sin(now * 0.45 + q["o"]) * (0.6 if q["g"] > 0.5 else 1.3))
 		n.set_instance_shader_parameter("c", now * 1.9 + q["o"])
+
+
+# ما توگف بنص شجرة أو سياج: تتزحزح لمكان فارغ
+func _clear(q: Dictionary, n: MeshInstance3D) -> void:
+	q["ok"] = true
+	var s := BoxShape3D.new()
+	s.size = Vector3(2.4, 1.0, 3.4)
+	var pq := PhysicsShapeQueryParameters3D.new()
+	pq.shape = s
+	pq.collision_mask = 1
+	pq.exclude = [(n.get_child(0) as StaticBody3D).get_rid()]
+	var sp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var p0: Vector3 = n.global_position
+	for i in 24:
+		var a: float = i * 2.4
+		var p: Vector3 = p0 + Vector3(cos(a), 0, sin(a)) * 0.9 * i
+		p.y = game.world.ground_y(p.x, p.z)
+		pq.transform = Transform3D(n.global_basis, p + n.global_basis.y * 1.15)
+		if sp.intersect_shape(pq, 1).is_empty():
+			n.global_position = p
+			return
+	n.scale = Vector3.ONE * 0.001
 
 
 func _at(f: Array, j: int, t: float) -> Vector3:
@@ -254,7 +279,7 @@ func _rab(r: Dictionary, dt: float, c: Vector3) -> void:
 		r["p"] = (r["from"] as Vector3).lerp(r["to"], k)
 		n.global_transform = Transform3D(Basis(Vector3.UP, r["y"]) * Basis(Vector3.RIGHT, (k - 0.45) * 0.75 * float(r["hh"]) / 0.24), r["p"] + Vector3(0, sin(k * PI) * float(r["hh"]), 0))
 		# الورا يدفع ويمتد، والگدام يمد إيديه للنزلة
-		n.set_instance_shader_parameter("a", -1.15 * sin(k * PI) * (1.0 - k * 0.4))
+		n.set_instance_shader_parameter("a", -0.62 * sin(k * PI) * (1.0 - k * 0.4))
 		n.set_instance_shader_parameter("b", lerpf(-0.75, 0.85, smoothstep(0.2, 0.8, k)) * sin(k * PI))
 		n.set_instance_shader_parameter("c", -0.12 * sin(k * PI))
 		if k >= 1.0:

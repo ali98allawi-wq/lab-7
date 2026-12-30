@@ -145,3 +145,4 @@ Mask first. Includes all of the two lists above plus:
 - Body limits (_shield/_limit) and clash measuring tool
 - Story chapters 1-3 pass
 - البحر والحيوانات
+- القصة كلها تعبر، الحيوانات والبحر

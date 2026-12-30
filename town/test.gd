@@ -2889,26 +2889,37 @@ func p_zoo() -> void:
 	for i in 4:
 		await wait(0.12)
 		var r: Dictionary = Z.rabs[0]
+		Z.hold = true
 		pc.make_current()
 		pc.look_at_from_position(r["p"] + Vector3(1.1, 0.4, 1.1), r["p"] + Vector3(0, 0.15, 0))
 		await shot("zoo_hop%d" % i)
+		Z.hold = false
 		g.cam.make_current()
-	for i in 3:
-		var n: Node3D = Z.birds[i]["n"]
+	for i in 5:
+		await wait(0.13)
+		Z.hold = true
+		var n: Node3D = Z.birds[0]["n"]
 		pc.make_current()
-		pc.look_at_from_position(n.global_position + Vector3(0.9, 0.35 - i * 0.4, 0.8), n.global_position + Vector3(0, 0.12, 0))
+		pc.look_at_from_position(n.global_position + Vector3(0.75, [0.4, -0.35, 0.3, -0.3, 0.6][i], 0.7), n.global_position + Vector3(0, 0.12, 0))
 		await shot("zoo_bird%d" % i)
 		g.cam.make_current()
-		await wait(0.1)
+		Z.hold = false
 	if not Z.cows.is_empty():
 		var c: Node3D = Z.cows[0]["n"]
 		g.put_me(c.global_position + Vector3(12, 1.0, 0), 0.0)
 		await wait(4.0)
 		pc.make_current()
 		pc.look_at_from_position(c.global_position + Vector3(4.2, 2.0, 4.2), c.global_position + Vector3(0, 0.6, 0))
+		Z.cows[0]["g"] = 1.0
+		await wait(0.1)
 		await shot("zoo_cow0")
 		pc.look_at_from_position(c.global_position + Vector3(14, 5.0, 14), c.global_position + Vector3(0, 0.6, 0))
 		await shot("zoo_cow1")
+		pc.look_at_from_position(Z.cows[1]["n"].global_position + Z.cows[1]["n"].global_basis.x * 3.6 + Vector3(0, 1.2, 0), Z.cows[1]["n"].global_position + Vector3(0, 0.6, 0))
+		Z.cows[1]["g"] = 1.0
+		Z.cows[1]["o"] = -fmod(g.now_s(), 34.0) + 3.0
+		await wait(1.0)
+		await shot("zoo_cow2")
 	g.cam.make_current()
 	pc.queue_free()
 	g.pad.visible = true

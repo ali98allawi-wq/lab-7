@@ -16,6 +16,7 @@ const GIFT := [[5, 0, "water", 2], [7, 0, "band", 1], [0, 1, "", 0], [10, 0, "ca
 var game: Node = null
 var tab: int = 0
 var tk: float = 0.0
+var dn: int = 0
 var acc: Dictionary = {}
 var was: Vector3 = Vector3.INF
 
@@ -158,6 +159,17 @@ func step(dt: float) -> void:
 	if tk < 1.0:
 		return
 	tk = 0.0
+	# رقصة ويه لاعب ثاني قريب
+	if game.mode == "walk" and game.me != null and str(game.me.act_on).begins_with("dn_"):
+		for i in game.net.others:
+			var h = game.net.others[i]["man"]
+			if h != null and is_instance_valid(h) and str(h.act_on).begins_with("dn_") and h.global_position.distance_to(game.here()) < 6.0:
+				dn += 1
+				if dn == 5:
+					count("f_dance")
+				break
+	else:
+		dn = 0
 	var p: Vector3 = game.here()
 	var d: float = p.distance_to(was) / 1000.0 if was != Vector3.INF else 0.0
 	was = p

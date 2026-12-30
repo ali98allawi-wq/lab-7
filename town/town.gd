@@ -253,6 +253,13 @@ void fragment() {
 		crest += W[i].w * sin(f);
 	}
 	vec3 n = normalize(vec3(sl.x, 1.0, sl.y));
+	// الانعكاس دايماً من السما، ما ياخذ من تحت الأفق
+	vec3 vv = normalize(CAMERA_POSITION_WORLD - wp);
+	vec3 rr = reflect(-vv, n);
+	if (FRONT_FACING && rr.y < 0.10) {
+		rr.y = 0.10 + 0.25 * max(0.0, 0.10 - rr.y);
+		n = normalize(vv + normalize(rr));
+	}
 	float h = texture(deep, (p - box.xy) / box.zw).r;
 	float sh = wp.y - h;
 	float d = clamp(sh / 7.0, 0.0, 1.0);
@@ -266,7 +273,7 @@ void fragment() {
 	// رغوة الساحل: خطين يجون ورا بعض، وراس الموج بالهوا القوي
 	float w = sin(sh * 4.2 + t * 0.95 + (a.r - 0.5) * 5.0) * 0.5 + 0.5;
 	float lace = smoothstep(0.35, 0.75, b.g * 0.6 + c3.r * 0.4 + 0.12);
-	float foam = smoothstep(0.95, 0.05, sh) * smoothstep(0.45, 0.95, w + (b.g - 0.5) * 0.9) * (0.35 + 0.65 * lace) + smoothstep(0.20, 0.02, sh) * 0.7;
+	float foam = smoothstep(0.70, 0.05, sh) * smoothstep(0.62, 1.0, w + (b.g - 0.5) * 0.9) * (0.15 + 0.60 * lace) + smoothstep(0.10, 0.01, sh) * 0.45;
 	foam += smoothstep(0.40 - storm * 0.16, 0.66, crest * amp) * lace * (0.35 + storm * 0.65) * (1.0 - far);
 	foam += clamp(wake, 0.0, 1.0) * (0.45 + 0.55 * lace);
 	foam = clamp(foam, 0.0, 1.0);

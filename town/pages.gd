@@ -487,6 +487,8 @@ func _all_mine() -> bool:
 
 
 func save() -> void:
+	if str(game.S["wear"]) != str(wr):
+		ui.count("wear", 1)
 	game.S["wear"] = wr.duplicate(true)
 	game._make_me()
 	game.me.visible = false
