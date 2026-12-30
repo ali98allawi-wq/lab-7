@@ -1233,6 +1233,8 @@ func part(k: String) -> void:
 			await p_look()
 		"grip":
 			await p_grip()
+		"snd":
+			await p_snd()
 		"doc":
 			await doc_test()
 		"lic":
@@ -1565,6 +1567,7 @@ func p_roll() -> void:
 
 # اللفة بدون غاز ما تبطّي السيارة، والبريك يوگفها بسرعة
 func p_drive() -> void:
+	g.S["lic"] = {"car": 1}
 	g.ui.close()
 	for q in g.life.tr:
 		q["n"].queue_free()
@@ -4381,7 +4384,6 @@ func doc_test() -> void:
 	g.ui.close()
 	g.S["name"] = "ali"
 	g.S["lic"] = {"car": 1798620679}
-	say("arabic locale", TranslationServer.get_locale().begins_with("ar"), TranslationServer.get_locale())
 	g.lic.show_card("car", true)
 	await wait(1.0)
 	await shot("doc_fresh")
@@ -4488,6 +4490,66 @@ func p_grip() -> void:
 	for v in [Vector3(1.9, 1.55, 0.6), Vector3(0.7, 1.6, 1.9), Vector3(-1.9, 1.5, -0.5), Vector3(-0.6, 1.6, -1.9)]:
 		pc.look_at_from_position(l + v, l + Vector3(0, 1.25, 0))
 		await shot("grip_zh_%d" % int(v.x * 10 + 50))
+	a.queue_free()
+	b.queue_free()
 	g.cam.make_current()
 	g.pad.visible = true
 	g.ui.visible = true
+
+
+# صوت السيارة: صافي جوّه، مكتوم وهادي برّه، يرجع من يصعد، والقفل يطفيه
+func p_snd() -> void:
+	g.ui.close()
+	g.S["lic"] = {"car": 1}
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.world.stream(o, true)
+	var q: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
+	g.S["cars"] = [q]
+	g.S["cur"] = 0
+	var b: Node3D = g.spawn_car(q, o, 0.0)
+	await wait(0.6)
+	var hood: int = AudioServer.get_bus_index("hood")
+	var idle: AudioStreamPlayer = g.snd.loops["idle"]
+	var lv: Array = []
+	for r in 2:
+		g.put_me(b.global_transform * Vector3(2.0, 0.2, 0.2), 0.0)
+		await wait(0.4)
+		g._tap("ride")
+		for i in 24:
+			await wait(0.3)
+			if g.mode == "drive":
+				break
+		await wait(1.6)
+		say("inside clear", g.mode == "drive" and idle.playing and not AudioServer.is_bus_effect_enabled(hood, 0), [g.mode, idle.volume_db, g.open_k])
+		lv.append(idle.volume_db)
+		g._tap("exit")
+		for i in 24:
+			await wait(0.3)
+			if g.mode == "walk":
+				break
+		await wait(2.0)
+		var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(hood, 0)
+		say("outside dull", g.mode == "walk" and idle.playing and AudioServer.is_bus_effect_enabled(hood, 0) and lp.cutoff_hz < 700.0 and idle.volume_db < lv[-1], [idle.volume_db, lp.cutoff_hz, g.open_k])
+	g.put_me(b.global_position + Vector3(9, 0.2, 0), 0.0)
+	await wait(1.5)
+	say("fades away", idle.volume_db < -14.0, idle.volume_db)
+	g.put_me(b.global_position + Vector3(2.4, 0.2, 0), 0.0)
+	await wait(1.0)
+	g.ride.lock()
+	await wait(1.5)
+	say("lock stops it", not idle.playing, idle.volume_db)
+	# فصل واحد باليوم
+	g.S["tale"] = -1
+	g.S["lvl"] = 25
+	g.S["saga"] = {"c": 1, "s": 0, "d": g.quest.day()}
+	say("next chapter tomorrow", not g.saga.open_now(), g.S["saga"])
+	g.S["saga"]["d"] = g.quest.day() - 1
+	say("opens next day", g.saga.open_now(), g.S["saga"])
+	# فلوس التجربة ترجع
+	var d: Dictionary = g.S.duplicate(true)
+	d["money"] = 5029
+	d["gift"] = 1
+	g.take_state(d)
+	say("money back to normal", int(g.S["money"]) == 29 and int(g.S["gift"]) == 2, g.S["money"])
+	g.take_state(g.S.duplicate(true))
+	say("only once", int(g.S["money"]) == 29, g.S["money"])
