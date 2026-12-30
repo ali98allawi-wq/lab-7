@@ -1036,7 +1036,7 @@ func gas() -> void:
 	lab(s, "التانكي %d%%" % int(f * 100.0), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	for z in [[1.0, "فل التانكي"], [0.5, "نص تانكي"], [0.25, "ربع تانكي"]]:
 		var add: float = minf(z[0], 1.0 - f)
-		var p: int = maxi(1, int(ceilf(add * 40.0)))
+		var p: int = maxi(1, int(ceilf(add * Data.TANK_COST)))
 		item(s, "fuel", z[1], "يضيف %d%%" % int(add * 100.0), game.tag(p), func() -> void:
 			if game.pay(game.due(p)):
 				q["f"] = minf(1.0, float(q["f"]) + add)
@@ -1045,8 +1045,8 @@ func gas() -> void:
 				toast("تعبّى البانزين"), Color("ff4d3d"), add > 0.01)
 	# بالدروس: حبة وحدة من كل غرض
 	var full: bool = game.free_here() and int(game.S["bag"].get("can", 0)) > 0
-	item(s, "can", "دبة بانزين", "تنفعك إذا خلص بالطريق", "عندك وحدة" if full else game.tag(18), func() -> void:
-		if game.pay(game.due(18)):
+	item(s, "can", "دبة بانزين", "تنفعك إذا خلص بالطريق", "عندك وحدة" if full else game.tag(9), func() -> void:
+		if game.pay(game.due(9)):
 			game.S["bag"]["can"] = int(game.S["bag"].get("can", 0)) + 1
 			gas()
 			toast("انحطت بالجنطة"), Color("ff4d3d"), not full)

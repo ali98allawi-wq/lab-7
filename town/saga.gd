@@ -510,7 +510,7 @@ func _floor(p: Vector3) -> bool:
 func _fire(from: Vector3, l: float, m: Man, k: String) -> void:
 	var me: Vector3 = game.here() + Vector3(0, 1.1 if game.mode != "drive" else 0.8, 0)
 	var v: float = game.me.vel if game.mode == "walk" else (absf(game.car.v) if game.mode == "drive" else 4.0)
-	var p: float = clampf(0.50 - l * 0.010 - v * (0.045 if game.mode == "walk" else 0.012), 0.06, 0.46)
+	var p: float = clampf(0.50 - l * 0.010 - v * 0.045, 0.06, 0.46) if game.mode == "walk" else clampf(0.46 - l * 0.008 - v * 0.010, 0.08, 0.40)
 	var ok: bool = randf() < p
 	var to: Vector3 = me
 	if not ok:
@@ -525,8 +525,8 @@ func _fire(from: Vector3, l: float, m: Man, k: String) -> void:
 		if game.mode == "drive":
 			var c: Dictionary = game.card()
 			if not c.is_empty():
-				c["e"] = maxf(0.0, float(c["e"]) - 0.012)
-			if randf() < 0.3:
+				c["e"] = maxf(0.0, float(c["e"]) - 0.016)
+			if randf() < 0.15:
 				game.guns.hurt(3.0, -n, "")
 		else:
 			game.guns.hurt(4.5, -n, "")
@@ -552,16 +552,47 @@ func chaser(back: float, k: String, c: String, shoot: bool) -> void:
 	add_child(n)
 	game.cars.lights(n, 1.0, 0.0)
 	n.visible = false
-	cars_l.append({"n": n, "s": -back, "v": 0.0, "shoot": shoot, "t": 2.0 + cars_l.size(), "b": 0, "bt": 0.0, "x": 0.9 if cars_l.size() % 2 == 0 else -0.9, "spin": 0.0, "gone": false})
+	cars_l.append({"n": n, "s": -back, "v": maxf(16.0, (absf(game.car.v) if game.mode == "drive" else 0.0) + 3.0), "shoot": shoot, "t": 2.0 + cars_l.size(), "b": 0, "bt": 0.0, "x": 0.9 if cars_l.size() % 2 == 0 else -0.9, "spin": 0.0, "gone": false, "esc": 0.0, "see": 0.0, "los": true, "oops": 0.0, "slip": 14.0 + 5.0 * cars_l.size()})
+	if cars_l.size() == 1:
+		hunt = 0.0
 
 
 func _trail_len() -> float:
 	return (trail.size() - 1) * 3.0 if not trail.is_empty() else 0.0
 
 
+var hunt: float = 0.0
+# أقصى سرعة للفة الي گدامه، ومرات يغلط بيها
+func _bend(s: float, v: float) -> float:
+	var o: float = 99.0
+	var q: Dictionary = {}
+	for z in cars_l:
+		if z["s"] == s:
+			q = z
+	for k in range(0, 9):
+		var i: int = int((s + 60.0) / 3.0) + k
+		if i < 2 or i > trail.size() - 3:
+			continue
+		var a: Vector3 = (trail[i] - trail[i - 2]) * Vector3(1, 0, 1)
+		var b: Vector3 = (trail[i + 2] - trail[i]) * Vector3(1, 0, 1)
+		var g: float = a.angle_to(b) if a.length() > 0.5 and b.length() > 0.5 else 0.0
+		if g < 0.12:
+			continue
+		var c: float = clampf(sqrt(7.2 * 6.0 / g), 7.0, 40.0)
+		o = minf(o, sqrt(c * c + 14.0 * 3.0 * k))
+		if k < 2 and g > 0.35 and hunt > float(q.get("slip", 99.0)):
+			q["slip"] = hunt + randf_range(16.0, 25.0)
+			q["oops"] = 2.6
+			game.snd.hit("skid1", 1.0, clampf(1.0 - q["n"].global_position.distance_to(game.here()) / 60.0, 0.0, 0.8))
+	return o
+
+
 func _chasers(dt: float) -> void:
 	if cars_l.is_empty():
-		trail.clear()
+		if not trail.is_empty():
+			trail.clear()
+			game.pad.timer = ""
+			game.pad.queue_redraw()
 		return
 	var p: Vector3 = game.here()
 	if game.mode == "drive":
@@ -576,15 +607,44 @@ func _chasers(dt: float) -> void:
 	while trail[-1].distance_to(p) >= 3.0:
 		trail.append(trail[-1] + (p - trail[-1]).normalized() * 3.0)
 	var end: float = _trail_len() + trail[-1].distance_to(p)
-	var mv: float = absf(game.car.v) if game.mode == "drive" else game.me.vel
+	var drv: bool = game.mode == "drive"
+	var mv: float = absf(game.car.v) if drv else game.me.vel
+	hunt += dt
+	var flee: float = 0.0
 	for i in cars_l.size():
 		var q: Dictionary = cars_l[i]
 		if q["gone"]:
 			q["v"] = maxf(0.0, q["v"] - 9.0 * dt)
 		else:
-			var gap: float = end - q["s"] - 60.0 - 11.0 * i
-			var w: float = clampf(mv + (gap - 9.0) * 0.55, 0.0, 34.0)
-			q["v"] = move_toward(q["v"], w, (9.0 if w > q["v"] else 16.0) * dt)
+			# سرعتهم إلها حد وعجلتهم مثل السيارات، يخففون باللفات ويغلطون أحياناً، وكل ما طالت يتعبون
+			var gap: float = end - q["s"] - 60.0 - 5.0
+			var top: float = maxf(10.0, minf(24.0 - 2.0 * i, game.car.vmax * 0.85 if drv else 24.0) - maxf(0.0, hunt - 30.0) * 0.15)
+			var w: float = clampf(mv + (gap - 5.0 - 11.0 * i) * 0.40, 0.0, minf(top, _bend(q["s"], q["v"])))
+			if q["oops"] > 0.0:
+				q["oops"] -= dt
+				w = minf(w, 3.5)
+			q["v"] = move_toward(q["v"], w, (5.6 * (1.0 - 0.5 * q["v"] / 24.0) if w > q["v"] else 11.0) * dt)
+			# يضيع: ابتعدت هواي، أو لفيت وما يشوفك
+			q["see"] -= dt
+			if q["see"] <= 0.0:
+				q["see"] = 0.25
+				q["los"] = not q["n"].visible or game.me._ray(q["n"].global_position + Vector3(0, 1.4, 0), p + Vector3(0, 1.2, 0), 1).is_empty()
+			var away: bool = gap > 75.0 or not q["los"] and gap > 26.0
+			q["esc"] = maxf(0.0, q["esc"] + (dt if away else -0.8 * dt))
+			flee = maxf(flee, q["esc"]) if away else flee
+			if q["esc"] > 4.0:
+				q["gone"] = true
+				if cars_l.all(func(z: Dictionary) -> bool: return z["gone"]):
+					game.ui.big("ضيّعتهم!", "كمل طريقك على راحتك")
+					game.snd.hit("level", 1.0)
+				else:
+					game.ui.toast("ضيّعت واحد منهم، بقى الثاني")
+	var tx: String = "" if cars_l.all(func(z: Dictionary) -> bool: return z["gone"]) else ("راح تضيعهم..." if flee > 0.6 else "يلحگوك! اسرع ولف بالشوارع")
+	if game.pad.timer != tx:
+		game.pad.timer = tx
+		game.pad.queue_redraw()
+	for i in cars_l.size():
+		var q: Dictionary = cars_l[i]
 		q["s"] += q["v"] * dt
 		var s: float = clampf((q["s"] + 60.0) / 3.0, 0.0, trail.size() - 1.001)
 		var a: Vector3 = trail[int(s)]
@@ -599,18 +659,18 @@ func _chasers(dt: float) -> void:
 		var g: float = game._gy(n.global_position + Vector3(0, 0.6, 0))
 		if absf(g - n.global_position.y) < 1.2:
 			n.global_position.y = g
-		n.visible = true
+		n.visible = not q["gone"] or n.global_position.distance_to(p) < 70.0
 		q["spin"] = fposmod(q["spin"] + q["v"] * dt / 0.36, TAU)
 		game.cars.roll(n, q["spin"], 0.0, q["v"], true)
 		var l: float = n.global_position.distance_to(p)
-		if not q["shoot"] or q["gone"] or game.guns.down or l > 46.0 or l < 3.0:
+		if not q["shoot"] or q["gone"] or game.guns.down or not q["los"] or hunt < 5.0 or l > 42.0 or l < 3.0:
 			continue
 		q["t"] -= dt
 		q["bt"] -= dt
 		# كل ما خففت أكثر، يرمون أكثر
 		if q["t"] <= 0.0 and q["b"] == 0:
 			q["b"] = 3
-			q["t"] = lerpf(1.0, 3.0, clampf(mv / 22.0, 0.0, 1.0))
+			q["t"] = lerpf(1.5, 3.2, clampf(mv / 20.0, 0.0, 1.0))
 		if q["b"] > 0 and q["bt"] <= 0.0:
 			q["bt"] = 0.13
 			q["b"] -= 1
@@ -839,11 +899,11 @@ func _c0() -> bool:
 		if cars_l.is_empty() and game.mode == "drive" and game.car.global_position.distance_to(m) > 90.0:
 			chaser(38.0, "suv", "0c0d0f", true)
 			chaser(62.0, "sedan", "23262b", true)
-			game.ui.big("يلحگوك!", "لا تخفف، كل ما تبطئ يصيبوك أكثر")
+			game.ui.big("يلحگوك!", "اسرع ولف بالشوارع حتى تضيعهم")
 			game.snd.hit("skid1", 1.0)
 		var c: Dictionary = game.card()
 		return not (game.mode == "drive" and not c.is_empty() and float(c["e"]) <= 0.0)
-	if not await reach(pier, "وصّل الظرف", "ودّيه للمينا، وسلّمه لواحد لابس أصفر. لا تخفف.", "flag", 16.0, 0.0, on_f):
+	if not await reach(pier, "وصّل الظرف", "ودّيه للمينا، وسلّمه لواحد لابس أصفر.", "flag", 16.0, 0.0, on_f):
 		return _fail("لازم تكون أسرع. عيدها من المهمات ← القصة")
 	await fade()
 	for z in cars_l:
@@ -938,7 +998,7 @@ func _c1() -> bool:
 				z["n"].visible = false
 			L.clear()
 			chaser(30.0, "suv", "0c0d0f", true)
-			game.ui.big("يلحگوك!", "ودّي السيارة لسنان")
+			game.ui.big("يلحگوك!", "ضيّعهم وودّي السيارة لسنان")
 		return float(c["e"]) > 0.0 and not (game.mode == "drive" and game.card() != c)
 	if not await reach(shop, "ودّيها لسنان", "السيارة لازم توصل سالمة.", "fix", 11.0, 0.0, out):
 		return _fail("سيارة سنان ما وصلت. عيدها من المهمات ← القصة")

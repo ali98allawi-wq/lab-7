@@ -1,1 +1,1 @@
-bld5 p:free p:day p:tale p:talk p:gun p:hug p:doc p:lic p:hud p:cabin p:moto npc duo lan apk
+bld5 p:chase p:free p:saga p:lic

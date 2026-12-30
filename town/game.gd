@@ -2811,9 +2811,9 @@ func _drive(dt: float, ok: bool) -> void:
 	if not q.is_empty():
 		var km: float = absf(car.v) * dt / 1000.0
 		S["km"] = float(S["km"]) + km
-		# التانكي يكفي 75 كم بعداد اللعبة، والعداد أسرع من الحقيقي 5 مرات
+		# التانكي يكفي 300 كم بعداد اللعبة، والعداد أسرع من الحقيقي 5 مرات
 		if car.on and not car.dead:
-			q["f"] = maxf(0.0, float(q["f"]) - km * 5.0 / 75.0 - dt * 0.00002)
+			q["f"] = maxf(0.0, float(q["f"]) - km * 5.0 / Data.TANK_KM - dt * 0.000005)
 		q["d"] = maxf(0.0, float(q["d"]) - km * 0.03 * (3.0 if wet_t > 0.4 else 1.0))
 		# فوگ النص سليمة، وتحته تضعف شوي، وبالصفر تزحف زحف لحد ما تتصلح
 		var en: float = float(q["e"])
@@ -2832,7 +2832,8 @@ func _drive(dt: float, ok: bool) -> void:
 			fuel_warn = 60.0
 			ui.toast("البانزين قليل. أقرب محطة على الخريطة", true)
 	if car.hit > 1.6 and not q.is_empty():
-		q["e"] = maxf(0.0, float(q["e"]) - car.hit * 0.010 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
+		# الحكة ما تنقص شي، والضربة القوية بحدود 4%
+		q["e"] = maxf(0.0, float(q["e"]) - maxf(0.0, car.hit - 3.0) * 0.0055 * (1.0 - 0.2 * float(q["m"].get("ar", 0))))
 		if car.hit > 3.0:
 			quest.bang()
 		if car.hit > 7.0:

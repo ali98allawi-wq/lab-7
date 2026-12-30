@@ -1261,6 +1261,9 @@ func part(k: String) -> void:
 		"talk":
 			await foot()
 			await p_talk()
+		"chase":
+			await foot()
+			await p_chase()
 		"free":
 			await foot()
 			await p_free()
@@ -4601,6 +4604,91 @@ func p_snd() -> void:
 
 
 # أزرار اللعب: أماكنها، ما تتداخل، والمايك 10 أمتار واللاسلكي للفريق بس
+# المطاردة: سايق ضعيف وعادي وقوي، بعد شگد يضيعهم وشگد تنضر سيارته
+func p_chase() -> void:
+	var Z: Node = g.saga
+	var far: Vector3 = g.here()
+	for q in g.world.J["spot"]:
+		var p := Vector3(q["p"][0], 0.3, q["p"][1])
+		if p.distance_to(g.here()) > far.distance_to(g.here()):
+			far = p
+	for dr in [["weak", 13.0, 6.0], ["normal", 18.0, 8.0], ["good", 23.0, 10.5]]:
+		await foot()
+		g.S["hp"] = 100.0
+		var q: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 1.0, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
+		g.S["cars"] = [q]
+		g.S["cur"] = 0
+		var ph: PackedVector3Array = g.nav.find(g.here(), far)
+		var back: PackedVector3Array = ph.duplicate()
+		back.reverse()
+		for i in 3:
+			ph.append_array(back if i % 2 == 0 else g.nav.find(back[-1], far))
+		g.world.stream(ph[0], true)
+		g.car = g.spawn_car(q, ph[0] + Vector3(0, 0.3, 0), 0.0)
+		g._drive_on()
+		var i: int = 1
+		var v: float = 0.0
+		var pos: Vector3 = ph[0]
+		var t: float = 0.0
+		var one: float = -1.0
+		var all: float = -1.0
+		var on: bool = false
+		# بدون رسم حتى يخلص أسرع (يحتاج --fixed-fps)
+		RenderingServer.render_loop_enabled = false
+		while t < 200.0 and i < ph.size() - 1 and all < 0.0:
+			var dt: float = 1.0 / Engine.physics_ticks_per_second
+			await g.get_tree().physics_frame
+			t += dt
+			var want: float = dr[1]
+			var ahead: float = pos.distance_to(ph[i])
+			for k in range(i, mini(i + 12, ph.size() - 1)):
+				if (ph[k] - ph[k - 1]).angle_to(ph[k + 1] - ph[k]) > 0.45 and ahead < (v * v - dr[2] * dr[2]) / 14.0 + 3.0:
+					want = dr[2]
+				ahead += ph[k].distance_to(ph[k + 1])
+			v = move_toward(v, want, (4.6 if want > v else 9.0) * dt)
+			var st: float = v * dt
+			while i < ph.size() - 1 and pos.distance_to(ph[i]) < st:
+				st -= pos.distance_to(ph[i])
+				pos = ph[i]
+				i += 1
+			var d: Vector3 = (ph[i] - pos).normalized()
+			pos += d * st
+			var y: float = atan2(d.x, d.z)
+			g.car.global_transform = Transform3D(Basis(Vector3.UP, lerp_angle(g.car.global_basis.get_euler().y, y, 0.15)), Vector3(pos.x, g._gy(pos + Vector3(0, 0.6, 0)) + 0.12, pos.z))
+			g.car.linear_velocity = d * v
+			g.car.last_v = d * v
+			g.car.v = v
+			g.car.hit = 0.0
+			g.cy = y + PI
+			if not on and t > 4.0:
+				on = true
+				Z.chaser(38.0, "suv", "0c0d0f", true)
+				Z.chaser(62.0, "sedan", "23262b", true)
+			if on:
+				pass
+				if dr[0] == "normal" and absf(t - 12.0) < dt * 0.51:
+					RenderingServer.render_loop_enabled = true
+					await shot("chase_mid")
+					RenderingServer.render_loop_enabled = false
+				if fmod(t, 1.0) < dt:
+					var z0: Dictionary = Z.cars_l[0]
+					var hh: Dictionary = g.me._ray(z0["n"].global_position + Vector3(0, 1.4, 0), pos + Vector3(0, 1.2, 0), 1)
+					print("CH %.0f v %.1f gap %.0f v0 %.1f los %s esc %.1f oops %.1f hit %s" % [t, v, Z._trail_len() - z0["s"] - 65.0, z0["v"], z0["los"], z0["esc"], z0["oops"], hh.get("collider", null)])
+				var n: int = Z.cars_l.filter(func(z: Dictionary) -> bool: return z["gone"]).size()
+				if n > 0 and one < 0.0:
+					one = t - 4.0
+				if n == 2:
+					all = t - 4.0
+		RenderingServer.render_loop_enabled = true
+		print("CHASE ", dr[0], " first ", one, " all ", all, " car ", q["e"], " hp ", g.S["hp"])
+		say("chase " + dr[0], all > 0.0 and float(q["e"]) > 0.35 and float(g.S["hp"]) > 40.0, [one, all, q["e"], g.S["hp"]])
+		for z in Z.cars_l:
+			z["n"].queue_free()
+		Z.cars_l.clear()
+		Z._chasers(0.01)
+		say("timer clears", g.pad.timer == "", g.pad.timer)
+
+
 # كل فحص يبدي وهو نازل من السيارة
 func foot() -> void:
 	g.ui.close()
