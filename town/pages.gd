@@ -373,7 +373,10 @@ func _card(p: Node, id: String) -> void:
 	if has(id):
 		ui.lab(c, "لابسه" if worn(id, game.S["wear"]) else "عندك", 15, GOLD if worn(id, game.S["wear"]) else SUB, HORIZONTAL_ALIGNMENT_CENTER)
 	else:
-		price(c, a[1], a[3], 16)
+		if gift(id):
+			ui.lab(c, "مجاني", 16, Color("7ee2a0"), HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			price(c, a[1], a[3], 16)
 	var ln := ColorRect.new()
 	ln.color = Color(str(Data.RARE[int(a[2])][1]))
 	ln.anchor_top = 1.0
@@ -413,16 +416,15 @@ func choose(id: String) -> void:
 	_foot()
 
 
-# الطقم المجاني: قطعة من كل قسم، أول مرة بس
+# بالدروس كل الملابس مجانية (غير النادرة)، بس قطعة وحدة من كل جزء: الجديدة تشيل القديمة
 func gift(id: String) -> bool:
-	if not bool(game.S["free"]) or int(about(id)[3]) > 0 or int(about(id)[2]) > 2:
-		return false
-	for i in cart:
-		if i == id:
-			return true
-		if slot(i) == slot(id) and int(about(i)[3]) == 0 and int(about(i)[2]) <= 2:
-			return false
-	return true
+	return game.free_at("clothes") and int(about(id)[3]) == 0
+
+
+func _unmark(id: String) -> void:
+	var m: Node = cards[id].get_node_or_null("inbag") if cards.has(id) and is_instance_valid(cards[id]) else null
+	if m != null:
+		m.queue_free()
 
 
 func _sum() -> Array:
@@ -449,7 +451,7 @@ func _foot() -> void:
 		r.add_child(pc)
 		if not has(pick):
 			if gift(pick):
-				ui.lab(r, "هدية أول مرة", 21, Color("7ee2a0"))
+				ui.lab(r, "مجاني بالدروس", 21, Color("7ee2a0"))
 			else:
 				price(r, a[1], a[3], 21, HORIZONTAL_ALIGNMENT_LEFT)
 	else:
@@ -460,10 +462,13 @@ func _foot() -> void:
 		ui.btn(c, "شيلها من السلة" if inn else "حطها بالسلة", func() -> void:
 			if inn:
 				cart.erase(pick)
-				var m: Node = cards[pick].get_node_or_null("inbag") if cards.has(pick) else null
-				if m != null:
-					m.queue_free()
+				_unmark(pick)
 			else:
+				if gift(pick):
+					for i in cart.duplicate():
+						if gift(i) and slot(i) == slot(pick):
+							cart.erase(i)
+							_unmark(i)
 				cart.append(pick)
 				if cards.has(pick):
 					_mark(cards[pick])
@@ -474,7 +479,7 @@ func _foot() -> void:
 		b.disabled = same or not _all_mine()
 		b.name = "put"
 	var t: Array = _sum()
-	var cb: Button = ui.btn(c, "السلة  %d" % cart.size() if cart.is_empty() else "السلة %d   %s" % [cart.size(), Data.cash(t[0])], basket, GOLD if not cart.is_empty() else BOX2, INK if not cart.is_empty() else SUB, "bag", 58.0, 22)
+	var cb: Button = ui.btn(c, "السلة  %d" % cart.size() if cart.is_empty() else "السلة %d   %s" % [cart.size(), "مجاني" if t[0] == 0 and t[1] == 0 else Data.cash(t[0])], basket, GOLD if not cart.is_empty() else BOX2, INK if not cart.is_empty() else SUB, "bag", 58.0, 22)
 	cb.disabled = cart.is_empty()
 	cb.name = "cart"
 
@@ -515,7 +520,7 @@ func basket() -> void:
 		ui.lab(c, a[0], 22)
 		ui.lab(c, Data.RARE[int(a[2])][0], 16, Color(str(Data.RARE[int(a[2])][1])).lightened(0.2))
 		if gift(id):
-			ui.lab(r, "هدية", 21, Color("7ee2a0"))
+			ui.lab(r, "مجاني", 21, Color("7ee2a0"))
 		else:
 			price(r, a[1], a[3], 21)
 		var x: Button = ui.btn(r, "", func() -> void:
@@ -530,13 +535,24 @@ func basket() -> void:
 	var q: Array = _sum()
 	var r2: HBoxContainer = ui.row(v, 10)
 	ui.lab(r2, "المجموع", 22, SUB)
-	price(r2, q[0], q[1], 26, HORIZONTAL_ALIGNMENT_LEFT)
+	if q[0] == 0 and q[1] == 0:
+		ui.lab(r2, "مجاني", 26, Color("7ee2a0"))
+	else:
+		price(r2, q[0], q[1], 26, HORIZONTAL_ALIGNMENT_LEFT)
 	ui.btn(v, "اشتري الكل والبسها", func() -> void:
 		if not game.pay_all(q[0], q[1]):
 			return
 		for id in cart:
+			if gift(id):
+				for i in game.S["gw"].duplicate():
+					if slot(str(i)) == slot(id):
+						game.S["gw"].erase(i)
+						game.S["have"].erase(i)
+				game.S["gw"].append(id)
+				wr[slot(id)] = id
+			else:
+				ui.count("buy", 1)
 			game.S["have"].append(id)
-			ui.count("buy", 1)
 		game.S["free"] = false
 		cart = []
 		# الي مجربها وما شراها ترجع لقطعته القديمة
@@ -942,7 +958,12 @@ func goods() -> void:
 	var t: Label = ui.lab(c, d[4], 20, SUB, HORIZONTAL_ALIGNMENT_CENTER)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui.lab(c, "عندك %d بالجنطة" % int(game.S["bag"].get(g_k, 0)), 19, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	ui.btn(c, "اشتري   %s" % Data.cash(d[2]), func() -> void: _buy(g_k), GREEN, Color.WHITE, "cash", 64.0, 24).name = "buy"
+	# بالدروس: حبة وحدة من كل غرض
+	var fr: bool = game.free_here()
+	var full: bool = fr and int(game.S["bag"].get(g_k, 0)) > 0
+	var yb: Button = ui.btn(c, "عندك وحدة، تكفي للدروس" if full else ("خذها   مجاني" if fr else "اشتري   %s" % Data.cash(d[2])), func() -> void: _buy(g_k), GREEN, Color.WHITE, "check" if fr else "cash", 64.0, 24)
+	yb.name = "buy"
+	yb.disabled = full
 	var s: VBoxContainer = ui.scroll(r)
 	var g: GridContainer = ui.grid(s, 3, 14)
 	for k in l:
@@ -967,15 +988,21 @@ func goods() -> void:
 		i.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		m.add_child(i)
 		ui.lab(m, q[0], 22, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-		price(m, q[2], 0, 20)
+		if fr:
+			ui.lab(m, "مجاني", 20, Color("7ee2a0"), HORIZONTAL_ALIGNMENT_CENTER)
+		else:
+			price(m, q[2], 0, 20)
 		g.add_child(x)
 
 
 func _buy(k: String) -> void:
 	var d: Array = Data.ITEMS[k]
-	if game.pay(d[2]):
+	if game.free_here() and int(game.S["bag"].get(k, 0)) > 0:
+		return
+	if game.pay(game.due(d[2])):
 		game.S["bag"][k] = int(game.S["bag"].get(k, 0)) + 1
-		ui.count("buy", 1)
+		if not game.free_here():
+			ui.count("buy", 1)
 		goods()
 		ui.toast("%s انحطت بالجنطة" % d[0])
 

@@ -983,8 +983,8 @@ func clinic() -> void:
 	var hp: float = game.S["hp"]
 	lab(s, "دمك هسه %d من 100" % int(hp), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
 	for q in [["band", "علاج سريع", "يرجع 40 من دمك", 15, 40.0], ["clinic", "علاج كامل", "يرجع دمك كله", 35, 100.0]]:
-		item(s, q[0], q[1], q[2], Data.cash(q[3]), func() -> void:
-			if game.pay(q[3]):
+		item(s, q[0], q[1], q[2], game.tag(q[3]), func() -> void:
+			if game.pay(game.due(q[3])):
 				game.heal(q[4])
 				clinic()
 				toast("سلامات"), Color(str(h[2])), hp < 99.5)
@@ -999,8 +999,8 @@ func fix() -> void:
 	if game.saga.st().get("half", false):
 		p = maxi(1, p / 2)
 	lab(s, "حالة السيارة %d%%" % int(float(q.get("e", 1.0)) * 100.0), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	item(s, "fix", "تصليح كامل", "الماكنة والبدي يرجعون جداد", Data.cash(p), func() -> void:
-		if game.pay(p):
+	item(s, "fix", "تصليح كامل", "الماكنة والبدي يرجعون جداد", game.tag(p), func() -> void:
+		if game.pay(game.due(p)):
 			q["e"] = 1.0
 			q["b"] = 1.0
 			count("fix", 1)
@@ -1014,8 +1014,8 @@ func wash() -> void:
 	var v := open("wash", _head()[0], "wash", 560.0, Color("39b6ff"))
 	var s := scroll(v)
 	lab(s, "نظافة السيارة %d%%" % int(float(q.get("d", 1.0)) * 100.0), 26, TXT, HORIZONTAL_ALIGNMENT_CENTER)
-	item(s, "wash", "غسل كامل", "رغوة وماي وتنشيف", Data.cash(12), func() -> void:
-		if game.pay(12):
+	item(s, "wash", "غسل كامل", "رغوة وماي وتنشيف", game.tag(12), func() -> void:
+		if game.pay(game.due(12)):
 			q["d"] = 1.0
 			count("wash", 1)
 			_repaint(q)
@@ -1037,16 +1037,19 @@ func gas() -> void:
 	for z in [[1.0, "فل التانكي"], [0.5, "نص تانكي"], [0.25, "ربع تانكي"]]:
 		var add: float = minf(z[0], 1.0 - f)
 		var p: int = maxi(1, int(ceilf(add * 40.0)))
-		item(s, "fuel", z[1], "يضيف %d%%" % int(add * 100.0), Data.cash(p), func() -> void:
-			if game.pay(p):
+		item(s, "fuel", z[1], "يضيف %d%%" % int(add * 100.0), game.tag(p), func() -> void:
+			if game.pay(game.due(p)):
 				q["f"] = minf(1.0, float(q["f"]) + add)
 				count("gas", 1)
 				gas()
 				toast("تعبّى البانزين"), Color("ff4d3d"), add > 0.01)
-	item(s, "can", "دبة بانزين", "تنفعك إذا خلص بالطريق", Data.cash(18), func() -> void:
-		if game.pay(18):
+	# بالدروس: حبة وحدة من كل غرض
+	var full: bool = game.free_here() and int(game.S["bag"].get("can", 0)) > 0
+	item(s, "can", "دبة بانزين", "تنفعك إذا خلص بالطريق", "عندك وحدة" if full else game.tag(18), func() -> void:
+		if game.pay(game.due(18)):
 			game.S["bag"]["can"] = int(game.S["bag"].get("can", 0)) + 1
-			toast("انحطت بالجنطة"), Color("ff4d3d"))
+			gas()
+			toast("انحطت بالجنطة"), Color("ff4d3d"), not full)
 
 
 # ============ بيع السيارات ============

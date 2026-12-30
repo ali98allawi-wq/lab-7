@@ -700,7 +700,8 @@ func set_hour(h: float, all: bool = true) -> void:
 	var ld: Vector3 = Vector3(sd.x, maxf(sd.y, 0.10), sd.z) if day else Vector3(md.x, maxf(md.y, 0.35), md.z)
 	sun.basis = Basis.looking_at(-ld.normalized(), Vector3.UP)
 	sun.light_color = c[5]
-	sun.light_energy = e * (1.0 - gr * 0.72)
+	# لحظة تبديل الشمس بالگمر الضوة يخفت ويرجع، حتى ما ينقلب الظل فجأة
+	sun.light_energy = e * (1.0 - gr * 0.72) * smoothstep(0.0, 0.10, absf(sd.y + 0.03))
 	night = smoothstep(0.10, -0.10, sd.y)
 	RenderingServer.global_shader_parameter_set("night", night)
 	if all or absf(hour - sky_h) > 0.028 or absf(cloud - sky_c) > 0.02:
