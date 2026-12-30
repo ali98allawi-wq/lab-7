@@ -321,7 +321,7 @@ func physics(dt: float) -> void:
 		return
 	var me: Vector3 = game.here()
 	var walk: bool = game.mode in ["walk", "enter", "leave"]
-	var pc: Node3D = game.car
+	var pc: Node3D = game.car if is_instance_valid(game.car) else null
 	# باقي اللاعبين: يمشون أو بسياراتهم، والزحمة توگف الهم مثل ما توگف الي
 	var men: Array = [me] if walk else []
 	var cars: Array = game.fleet.duplicate()

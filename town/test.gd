@@ -1198,107 +1198,154 @@ func cloth() -> void:
 func part(k: String) -> void:
 	match k:
 		"drive":
+			await foot()
 			await p_drive()
 		"kinds":
+			await foot()
 			await p_kinds()
 		"cut":
+			await foot()
 			await p_cut()
 		"hud":
+			await foot()
 			await p_hud()
 		"park":
+			await foot()
 			await p_park()
 		"gun":
+			await foot()
 			await p_gun()
 		"spots":
+			await foot()
 			await p_spots()
 		"saga":
+			await foot()
 			await p_saga()
 		"saga1", "saga2", "saga3", "saga4", "saga5", "saga6", "saga7":
+			await foot()
 			await p_saga(int(k.right(1)) - 1)
 		"saga3b":
 			way0 = 1
+			await foot()
 			await p_saga(2)
 		"sea":
+			await foot()
 			await p_sea()
 		"quest":
+			await foot()
 			await p_quest()
 		"cabin":
+			await foot()
 			await p_cabin()
 		"hug":
+			await foot()
 			await p_hug()
 		"zoo":
+			await foot()
 			await p_zoo()
 		"nour":
+			await foot()
 			await p_nour()
 		"lots":
+			await foot()
 			await p_lots()
 		"look":
+			await foot()
 			await p_look()
 		"grip":
+			await foot()
 			await p_grip()
 		"snd":
+			await foot()
 			await p_snd()
 		"talk":
+			await foot()
 			await p_talk()
 		"free":
+			await foot()
 			await p_free()
 		"day":
+			await foot()
 			await p_day()
 		"doc":
 			await doc_test()
 		"lic":
+			await foot()
 			await p_lic()
 		"jobpics":
+			await foot()
 			await p_jobpics()
 		"net":
+			await foot()
 			await p_net()
 		"girl":
 			g.look()
 			g.S["wear"] = {"g": "f", "b": "f1", "skin": 1, "hair": "ponytail01", "hc": "241a14", "brow": "eyebrow008", "eye": "brown", "top": "fw1", "bot": "fj2", "shoes": "h1", "mask": ""}
+			await foot()
 			await p_tale()
 		"fix":
+			await foot()
 			await p_fix()
 		"long":
+			await foot()
 			await p_long()
 		"moto":
+			await foot()
 			await p_moto()
 		"sky":
+			await foot()
 			await p_sky()
 		"mock":
+			await foot()
 			await p_mock()
 		"worn":
 			g.ui.close()
 			var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
 			var a0: Vector3 = e0["p"][0]
 			var b0: Vector3 = e0["p"][e0["p"].size() - 1]
+			await foot()
 			await p_worn(a0.lerp(b0, 0.1), (b0 - a0).normalized())
 		"roll":
+			await foot()
 			await p_roll()
 		"box":
+			await foot()
 			await p_box()
 		"hurt":
+			await foot()
 			await p_hurt()
 		"room":
+			await foot()
 			await p_room()
 		"gate":
+			await foot()
 			await p_gate()
 		"tale":
+			await foot()
 			await p_tale()
 		"pals":
+			await foot()
 			await p_pals()
 		"toss":
+			await foot()
 			await p_toss()
 		"iraq":
+			await foot()
 			await p_iraq()
 		"bike":
+			await foot()
 			await p_bike()
 		"dent":
+			await foot()
 			await p_dent()
 		"ui":
+			await foot()
 			await p_ui()
 		"walk":
+			await foot()
 			await p_walk()
 		"ship":
+			await foot()
 			await p_ship()
 		"crash":
 			await crash()
@@ -1639,6 +1686,7 @@ func p_drive() -> void:
 		g.bot = {}
 		g.leave()
 		await wait(3.5)
+	await foot()
 	await p_worn(best[0] + d * 6.0, d)
 	g.life.add_t = 0.0
 
@@ -1679,6 +1727,7 @@ func p_worn(c0: Vector3, d: Vector3) -> void:
 		g.cy = atan2(d.x, d.z)
 	# الي ينرسل للباقين، والي يوصل منهم
 	say("smoke is sent", g.net._state()[0] == 1 and g.hood_e <= 0.004, g.hood_e)
+	await foot()
 	await p_others(c0, d)
 	car_to(c0, atan2(d.x, d.z))
 	q["e"] = 0.0
@@ -2043,7 +2092,7 @@ func p_hud() -> void:
 	say("slot filled", g.S["sl"][4] == "water" and g.ui.win == null, g.S["sl"])
 	g.pad.slots_on = false
 	await tapw("dots")
-	say("wheel", g.pad.wheel == "main" and g.pad.wheel_items().size() >= 3, g.pad.wheel_items())
+	say("wheel", g.pad.wheel == "main" and g.pad.wheel_items().size() >= 2, g.pad.wheel_items())
 	await shot("h_wheel")
 	var wc: Vector2 = g.pad.wheel_at()
 	await finger(wc + Vector2.from_angle(-PI / 2.0 + TAU / g.pad.wheel_items().size() * 0.5) * 115.0)
@@ -2512,6 +2561,7 @@ func p_gun() -> void:
 	g.S["money"] = 20000
 	g.S["lvl"] = 15
 	g.S["guns"] = {}
+	g.S["lic"] = {"car": 1, "gun": 1}
 	g.S["ammo"] = {}
 	g.S["sl"] = ["stone", "", "", "", ""]
 	var s: Dictionary = g.world.J["spot"][43]
@@ -4551,6 +4601,21 @@ func p_snd() -> void:
 
 
 # أزرار اللعب: أماكنها، ما تتداخل، والمايك 10 أمتار واللاسلكي للفريق بس
+# كل فحص يبدي وهو نازل من السيارة
+func foot() -> void:
+	g.ui.close()
+	for i in 12:
+		if g.mode == "walk" or not g.mode in ["drive", "leave"]:
+			return
+		if g.car == null:
+			g.mode = "walk"
+			g.pad.driving = false
+		elif g.mode == "drive":
+			g.car.v = 0.0
+			g.leave()
+		await wait(0.5)
+
+
 func p_talk() -> void:
 	g.ui.close()
 	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
@@ -4703,7 +4768,7 @@ func p_free() -> void:
 		await shot("fr_" + k)
 		if k == "gas":
 			for z in g.ui.win.find_children("*", "Button", true, false):
-				if z.text == g.tag(5):
+				if z.custom_minimum_size.x == 134.0 and not z.disabled:
 					z.pressed.emit()
 					break
 		else:
