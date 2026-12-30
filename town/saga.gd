@@ -899,7 +899,7 @@ func _c0() -> bool:
 		if cars_l.is_empty() and game.mode == "drive" and game.car.global_position.distance_to(m) > 90.0:
 			chaser(38.0, "suv", "0c0d0f", true)
 			chaser(62.0, "sedan", "23262b", true)
-			game.ui.big("يلحگوك!", "اسرع ولف بالشوارع حتى تضيعهم")
+			game.ui.big("يلحگوك!", "اسرع حتى تضيعهم")
 			game.snd.hit("skid1", 1.0)
 		var c: Dictionary = game.card()
 		return not (game.mode == "drive" and not c.is_empty() and float(c["e"]) <= 0.0)
@@ -998,7 +998,7 @@ func _c1() -> bool:
 				z["n"].visible = false
 			L.clear()
 			chaser(30.0, "suv", "0c0d0f", true)
-			game.ui.big("يلحگوك!", "ضيّعهم وودّي السيارة لسنان")
+			game.ui.big("يلحگوك!", "ودّي السيارة لسنان")
 		return float(c["e"]) > 0.0 and not (game.mode == "drive" and game.card() != c)
 	if not await reach(shop, "ودّيها لسنان", "السيارة لازم توصل سالمة.", "fix", 11.0, 0.0, out):
 		return _fail("سيارة سنان ما وصلت. عيدها من المهمات ← القصة")
