@@ -75,6 +75,11 @@ func go() -> void:
 	g.S["hp"] = 100.0
 	var L: RefCounted = g.net.lan
 	L.bind_ip = "127.0.0.2" if A else "127.0.0.3"
+	if bad == 9:
+		# السيرفر الحقيقي، بغرفة فحص وحدها
+		bad = 0
+		L.open_t = 1.0e9
+		g.net.room_n = "duotest"
 	if bad > 0:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
@@ -228,11 +233,14 @@ func go() -> void:
 	# 8: النت يقطع 4 ثواني ويرجع
 	if A:
 		off_net = true
-		L.peers.clear()
-		var u = L.udp
-		L.udp = null
-		L.open_t = 4.0
-		u.close()
+		if L.udp != null:
+			L.peers.clear()
+			var u = L.udp
+			L.udp = null
+			L.open_t = 4.0
+			u.close()
+		else:
+			g.net.ws.close()
 		await at(79.0)
 		off_net = false
 	await at(84.0)

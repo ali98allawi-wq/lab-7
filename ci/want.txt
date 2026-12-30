@@ -1,1 +1,1 @@
-bld5 p:quest p:sea p:saga7 p:saga5 p:saga6 p:saga4 p:saga3 p:saga2 p:saga1
+bld5 p:moto p:fix p:lic p:park duo
