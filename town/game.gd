@@ -2583,6 +2583,11 @@ func _process(dt: float) -> void:
 		ride.near_o = ride.near_ride(me.global_position) if mode == "walk" and not swim_on else ""
 		pad.can_ride = (c != null or ride.near_o != "") and not swim_on
 		pad.can_boat = c == null and not pad.can_climb and mode == "walk" and near_boat() != null
+	elif mode == "drive" and not is_instance_valid(car):
+		# السيارة اختفت وهو بيها: يرجع يمشي
+		car = null
+		mode = "walk"
+		put_me(me.global_position, me.yaw)
 	elif mode == "drive":
 		_drive(dt, ok)
 	elif mode == "boat":

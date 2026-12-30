@@ -1221,6 +1221,8 @@ func part(k: String) -> void:
 			await p_quest()
 		"cabin":
 			await p_cabin()
+		"hug":
+			await p_hug()
 		"zoo":
 			await p_zoo()
 		"nour":
@@ -2987,6 +2989,48 @@ func p_cabin() -> void:
 	g.pad.visible = true
 
 
+func p_hug() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.pad.visible = false
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.05, 12.0)
+	g.put_me(o + Vector3(12, 0.3, 0), 0.0)
+	await wait(0.5)
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 36.0
+	var a: Node3D = g.tale._actor(g.look())
+	var b: Node3D = g.tale._actor(g.saga.l_sarmad())
+	g.saga.hc = [o, Vector3(0, 0, 1)]
+	var u: float = 0.0
+	fast(true)
+	for z in [0.6, 1.0, 2.6, 4.4]:
+		while u < z:
+			u += 1.0 / 60.0
+			g.saga.hug_step(a, b, u)
+			await process_frame
+		g.saga.hug_step(a, b, u)
+		pc.make_current()
+		pc.look_at_from_position(o + Vector3(1.9, 1.5, 0.7), o + Vector3(0, 1.25, 0))
+		await shot("hug_%02d" % int(z * 10))
+	if FileAccess.file_exists("/tmp/hugc.json"):
+		var L: Array = JSON.parse_string(FileAccess.get_file_as_string("/tmp/hugc.json"))
+		for i in L.size():
+			a.HUG = L[i]
+			for k in 30:
+				g.saga.hug_step(a, b, 2.5)
+				await process_frame
+			for v in 3:
+				pc.look_at_from_position(o + [Vector3(1.9, 1.6, 0.7), Vector3(-1.9, 1.6, 0.7), Vector3(0.7, 1.8, 2.1)][v], o + Vector3(0, 1.25, 0))
+				await shot("hug_c%d_%d" % [i, v])
+	fast(false)
+	a.queue_free()
+	b.queue_free()
+	pc.queue_free()
+	g.cam.make_current()
+	g.pad.visible = true
+
+
 func p_zoo() -> void:
 	g.ui.close()
 	g.world.hour = 11.0
@@ -3592,7 +3636,11 @@ func p_moto() -> void:
 	g.cp = -0.45
 	g.idle_look = 0.0
 	await shot("m_car_wheel")
+	g.bot = {"brake": 1.0}
+	await wait(3.0)
 	g.bot = {}
+	g.leave()
+	await wait(3.5)
 
 
 # الوقت والطقس واحد عند الكل، والمطر برّه بس

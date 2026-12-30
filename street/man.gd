@@ -1984,7 +1984,8 @@ func _bone_rest(b: int) -> Vector3:
 
 # حضن: يلف إيديه على ظهر الثاني بدون ما يدخل بي. القيم مختارة بالقياس
 # [ميلان، راس لگدام، راس على الجنب، يسار س ص ع، كوع، يمين س ص ع، كوع]
-static var HUG: Array = [0.009, 0.056, 0.171, 0.382, 1.134, 0.134, 0.414, -0.225, 1.669, 0.127, 0.528, -0.488, -1.297]
+static var FEM_HUG := Vector3(-0.04, 0.0, 0.0)
+static var HUG: Array = [-0.007, 0.072, 0.181, 0.34, 1.187, 0.068, 0.062, -0.21, 1.591, 0.008, -0.045, 0.127, -0.488, 0.392, -0.815, 0.216, -0.937, 0.153, 0.381, -0.478]
 var hug_w: float = 0.0
 var hug_on: bool = false
 var hug_m: Node3D = null
@@ -2007,13 +2008,18 @@ func _hug_pose(dt: float) -> void:
 	for q in [[ARM_L, 3, 1.0], [ARM_R, 7, -1.0]]:
 		var i: int = q[1]
 		var to := Vector3(HUG[i], HUG[i + 1] + up, hug_d + HUG[i + 2] + pat)
+		# البنية: چتفها أضيق وراسها أقرب، فالإيد العليا تبعد شوية
+		if i == 7 and (self.g == "f" or hug_m != null and is_instance_valid(hug_m) and hug_m.g == "f"):
+			to += FEM_HUG
 		# يفتح إيديه أول وبعدها يلفها
 		var open := Vector3(0.42 * q[2], to.y - 0.02, 0.22)
 		var k: float = smoothstep(0.35, 1.0, hug_w)
 		var at: Vector3 = open.lerp(to, k) + Vector3(0.20 * float(q[2]) * sin(k * PI), 0, 0)
 		var a: int = q[0]
 		_ik(a, at, at + Vector3(float(q[2]) * 0.6, float(HUG[11]) if a == ARM_R else float(HUG[12]), -float(HUG[i + 3])), e, false)
-		_palm(a, Vector3(-0.98 * float(q[2]), 0.03, -0.03), Vector3(-0.03 * float(q[2]), 0.0, -1.0), e * k)
+		# الكف على ظهره: العليا أصابعها لجوّه تحت، والسفلى لجوّه
+		var f := Vector3(HUG[13], HUG[14], HUG[15]) if a == ARM_R else Vector3(HUG[16], HUG[17], HUG[18])
+		_palm(a, f.normalized(), Vector3(0, float(HUG[19]) if a == ARM_R else 0.0, -1.0).normalized(), e * k)
 		_grip(a, 0.16 * e, 0.20 * e, 0.1)
 
 
