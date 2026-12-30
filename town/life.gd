@@ -277,6 +277,9 @@ func physics(dt: float) -> void:
 	var walk: bool = game.mode in ["walk", "enter", "leave"]
 	var pc: Node3D = game.car
 	for q in tr.duplicate():
+		if not is_instance_valid(q["n"]):
+			tr.erase(q)
+			continue
 		var n: RigidBody3D = q["n"]
 		var at: Vector3 = n.global_position
 		if at.distance_to(me) > NEAR + 45.0 or at.y < -8.0:
