@@ -2156,13 +2156,17 @@ func _clasp() -> void:
 	var o: Vector3 = iv * pal.global_position
 	var d: Vector3 = (o * Vector3(1, 0, 1)).normalized()
 	var lf: Vector3 = Vector3.UP.cross(d)
-	var p: Vector3 = o * 0.5 + Vector3(0, 1.02 + 0.022 * sin(t * 9.0) * smoothstep(1.0, 1.3, t), 0) + lf * -0.03
-	p.y = 1.02 + 0.022 * sin(t * 9.0) * smoothstep(1.0, 1.3, t) + o.y * 0.5
-	var f: Vector3 = (d + Vector3(0, 0.10, 0)).normalized()
-	var wr: Vector3 = p - f * CLASP[0] - lf * CLASP[1]
+	# النقطة بالنص بالضبط، نفسها عند الاثنين
+	var p: Vector3 = o * 0.5 + Vector3(0, 1.03 + 0.024 * sin(t * 9.0) * smoothstep(1.05, 1.35, t) * w, 0)
+	var ax := func(v: Vector3) -> Vector3: return lf * v.x + Vector3.UP * v.y + d * v.z
+	var wr: Vector3 = p + ax.call(CLASP[0]) - d * 0.05 * (1.0 - w)
 	_ik(ARM_R, wr, wr + Vector3(-0.95, -0.55, -0.05), w, false)
-	_palm(ARM_R, f, lf, w)
-	_grip(ARM_R, CLASP[2] * w, CLASP[3] * w, 0.2 * w)
+	_palm(ARM_R, ax.call(CLASP[1]), ax.call(CLASP[2]), w)
+	# الأصابع تنغلق بس من تتلاگى الكفين
+	if w > 0.86:
+		hp_to[1] = CLASP_Q
 
 
-static var CLASP: Array = [0.080, 0.042, 0.14, 0.20]
+# محسوبة على شكل الكف نفسه (work/shake3.py): الرسغ، اتجاه الأصابع، باطن الكف
+const CLASP := [Vector3(-0.0478, 0.0113, -0.0745), Vector3(0.095, -0.140, 0.986), Vector3(0.994, -0.031, -0.101)]
+const CLASP_Q := [-0.10, 0.37, 0.21, -0.10, 0.45, 0.39, 0.41, 0.01, 0.94, 0.50, 0.33, 0.0, 0.90, 1.0, 0.60, 0.06, -0.17, -0.18, 0.0, 0.38, 0.51]

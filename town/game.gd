@@ -3041,7 +3041,7 @@ func _drink() -> void:
 	me.rotation.y = me.yaw
 	me.vel = 0.0
 	me.act("drink_m")
-	snd.hit("eat", 0.7)
+	snd.hit("take", 0.9)
 	if t - drank > 20.0:
 		drank = t
 		heal(8.0)

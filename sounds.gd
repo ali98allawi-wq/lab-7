@@ -62,7 +62,7 @@ func setup() -> void:
 		p.volume_db = -60.0
 		add_child(p)
 		loops[k] = p
-	for k in [["shutter", 1.7], ["slide", 0.5], ["weld", 0.7], ["paint", 2.5], ["pour", 1.0], ["snip", 0.24], ["whoosh", 0.22], ["punch", 0.2], ["stone", 0.16]]:
+	for k in [["shutter", 1.7], ["slide", 0.5], ["weld", 0.7], ["paint", 2.5], ["pour", 1.0], ["snip", 0.24], ["whoosh", 0.22], ["punch", 0.2], ["stone", 0.16], ["take", 0.17]]:
 		var p := AudioStreamPlayer.new()
 		p.stream = _synth(k[0], k[1], false)
 		p.bus = "fx"
@@ -218,6 +218,12 @@ func _synth(kind: String, sec: float, loop: bool) -> AudioStreamWAV:
 		var w: float = randf() * 2.0 - 1.0
 		var x: float = 0.0
 		match kind:
+			"take":
+				# أخذ غرض: حفّة قماش قصيرة وبعدها لمسة ناعمة، بدون طقطقة
+				lo += (w - lo) * 0.30
+				lo2 += (lo - lo2) * 0.16
+				var t2: float = maxf(0.0, t - 0.055)
+				x = (lo - lo2) * 1.1 * smoothstep(0.0, 0.025, t) * exp(-t * 26.0) + (0.55 * sin(TAU * lerpf(300.0, 190.0, minf(1.0, t2 * 14.0)) * t2) * smoothstep(0.0, 0.006, t2) * exp(-t2 * 48.0) if t > 0.055 else 0.0)
 			"spray":
 				lo += (w - lo) * 0.55
 				x = (w - lo) * 0.5 + lo * 0.35

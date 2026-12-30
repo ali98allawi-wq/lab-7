@@ -651,7 +651,7 @@ func use(k: String, again: bool = true) -> void:
 			toast("دمك كامل")
 			return
 		game.heal(float(d[3]))
-		game.snd.hit("eat", 1.0)
+		game.snd.hit("take", 1.0)
 		if game.mode == "walk" and k in ["water", "cola", "tea"]:
 			game.me.act("drink_m")
 	count("use", 1)

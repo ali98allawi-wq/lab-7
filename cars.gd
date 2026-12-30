@@ -70,6 +70,25 @@ float foam_of(vec3 p, out float puff) {
 	// بين الفقاعات يبقى فلم صابون خفيف، فالصبغ يبين باهت مو بقع
 	return max(smoothstep(need - 0.10, need + 0.10, v * 1.12 - 0.05), smoothstep(0.0, 0.5, v) * (0.5 + 0.2 * fine));
 }
+// انعكاس المدينة على الصبغ: سما وغيم، صف بنايات بشبابيك، وشارع. يتحرك ويه السيارة
+varying vec3 wp;
+float h1(float n) { return fract(sin(n * 91.7) * 4375.5); }
+vec3 city(vec3 r, float soft) {
+	float az = atan(r.x, r.z) * 3.8197 + (wp.x + wp.z) * 0.10;
+	float i = floor(az);
+	float u = fract(az);
+	float hb = mix(0.06, 0.30, h1(i));
+	float hn = mix(0.06, 0.30, h1(i + 1.0));
+	hb = mix(hb, hn, smoothstep(0.86 - soft, 0.86 + soft, u));
+	vec3 sky = mix(sky_hor * 1.12, sky_top, smoothstep(0.05, 0.75, r.y));
+	float cl = smoothstep(0.35, 0.95, sin(r.x * 5.0 + wp.x * 0.05) * sin(r.z * 4.0 + 1.3 + wp.z * 0.05) + 0.35 * sin(r.x * 11.0 - r.z * 7.0));
+	sky += sky_hor * cl * 0.30 * smoothstep(0.15, 0.5, r.y);
+	vec3 b = sky_hor * mix(0.06, 0.30, h1(i * 1.7 + 3.0));
+	b += sky_hor * 0.22 * step(0.45, fract(r.y * 42.0)) * step(0.35, fract(u * 6.0)) * (1.0 - smoothstep(0.05, 0.4, soft));
+	vec3 c = mix(b, sky, smoothstep(hb - soft * 0.4, hb + 0.015 + soft * 0.4, r.y));
+	vec3 road = mix(sky_hor * 0.22, sky_hor * 0.06, smoothstep(0.0, -0.45, r.y));
+	return mix(road, c, smoothstep(-0.03 - soft * 0.2, 0.02 + soft * 0.2, r.y));
+}
 void vertex() {
 	if (foam_on > 0.5) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
@@ -78,6 +97,7 @@ void vertex() {
 	kind = floor(COLOR.a * 8.0 + 0.5);
 	COLOR.rgb = pow(COLOR.rgb, vec3(2.2));
 	lp = VERTEX;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
 	vec3 c = COLOR.rgb;
@@ -92,14 +112,25 @@ void fragment() {
 		metal *= 1.0 - dirt;
 	}
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-	vec3 env = mix(sky_hor * 0.28, sky_hor, smoothstep(-0.12, 0.06, r.y));
-	env = mix(env, sky_top, smoothstep(0.06, 0.7, r.y));
-	float f = 0.04 + 0.96 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float f = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
 	float gl = 1.0 - rough;
-	ALBEDO = c * (1.0 - metal * 0.75);
-	ROUGHNESS = clamp(rough, 0.12, 1.0);
+	vec3 env = city(r, 0.02 + rough * 0.7);
 	SPECULAR = 0.5;
-	EMISSION = env * (metal * c * (0.35 + 0.65 * gl) + f * gl * 0.7);
+	ROUGHNESS = clamp(rough, 0.12, 1.0);
+	if (kind == 1.0) {
+		// صبغ معدني: يغمگ بالحافات، وفوگه طبقة لماعة شفافة تعكس المدينة
+		float cc = (1.0 - dirt * 0.85);
+		c *= mix(1.12, 0.62, pow(1.0 - nv, 1.6));
+		ALBEDO = c * (0.78 / max(0.78, max(c.r, max(c.g, c.b)))) * mix(0.55, 0.86, smoothstep(-0.55, 0.35, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
+		vec3 deep = mix(vec3(dot(c, vec3(0.33))), c, 0.8);
+		EMISSION = city(r, 0.45) * deep * 0.30 + env * (0.24 + 0.72 * pow(1.0 - nv, 2.6)) * cc;
+		ROUGHNESS = mix(0.13, 0.95, dirt);
+		SPECULAR = 0.65;
+	} else {
+		ALBEDO = c * (1.0 - metal * 0.75);
+		EMISSION = env * (metal * c * (0.35 + 0.65 * gl) + f * gl * 0.7);
+	}
 	if (kind == 2.0) { EMISSION += vec3(1.0, 0.95, 0.82) * lamp * 1.6; }
 	if (kind == 3.0) { EMISSION += vec3(0.9, 0.02, 0.01) * (lamp * 0.35 + stop * 1.6); }
 	if (kind == 5.0) { EMISSION += c * 0.6; }
@@ -160,7 +191,27 @@ float foam_of(vec3 p, out float puff) {
 	float need = drip * 0.45 + big * 0.35 + (1.0 - clamp(p.y / foam_z.y, 0.0, 1.0)) * 0.12;
 	return smoothstep(need - 0.06, need + 0.1, v * 1.12 - 0.04);
 }
+// انعكاس المدينة على الصبغ: سما وغيم، صف بنايات بشبابيك، وشارع. يتحرك ويه السيارة
+varying vec3 wp;
+float h1(float n) { return fract(sin(n * 91.7) * 4375.5); }
+vec3 city(vec3 r, float soft) {
+	float az = atan(r.x, r.z) * 3.8197 + (wp.x + wp.z) * 0.10;
+	float i = floor(az);
+	float u = fract(az);
+	float hb = mix(0.06, 0.30, h1(i));
+	float hn = mix(0.06, 0.30, h1(i + 1.0));
+	hb = mix(hb, hn, smoothstep(0.86 - soft, 0.86 + soft, u));
+	vec3 sky = mix(sky_hor * 1.12, sky_top, smoothstep(0.05, 0.75, r.y));
+	float cl = smoothstep(0.35, 0.95, sin(r.x * 5.0 + wp.x * 0.05) * sin(r.z * 4.0 + 1.3 + wp.z * 0.05) + 0.35 * sin(r.x * 11.0 - r.z * 7.0));
+	sky += sky_hor * cl * 0.30 * smoothstep(0.15, 0.5, r.y);
+	vec3 b = sky_hor * mix(0.06, 0.30, h1(i * 1.7 + 3.0));
+	b += sky_hor * 0.22 * step(0.45, fract(r.y * 42.0)) * step(0.35, fract(u * 6.0)) * (1.0 - smoothstep(0.05, 0.4, soft));
+	vec3 c = mix(b, sky, smoothstep(hb - soft * 0.4, hb + 0.015 + soft * 0.4, r.y));
+	vec3 road = mix(sky_hor * 0.22, sky_hor * 0.06, smoothstep(0.0, -0.45, r.y));
+	return mix(road, c, smoothstep(-0.03 - soft * 0.2, 0.02 + soft * 0.2, r.y));
+}
 void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (foam_on > 0.5) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - foam_at;
 		fp = vec3(w.x * foam_h.y - w.z * foam_h.x, w.y, w.x * foam_h.x + w.z * foam_h.y);
@@ -168,8 +219,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-	vec3 env = mix(sky_hor * 0.4, sky_hor, smoothstep(-0.12, 0.06, r.y));
-	env = mix(env, sky_top, smoothstep(0.06, 0.7, r.y));
+	vec3 env = city(r, 0.03);
 	float f = 0.05 + 0.95 * pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 4.0);
 	// الجام: تضليل واحد على كل الشبابيك، طبقة وحدة بس (الوجه الي يمك)، والمصابيح ما تتضلل
 	float win = step(max(abs(COLOR.r - 0.0627), max(abs(COLOR.g - 0.0863), abs(COLOR.b - 0.102))), 0.012);
@@ -438,7 +488,13 @@ func model(kind: String, hex: String, lv: int) -> Node3D:
 		nodes.append(hold if not wheel else n)
 		var m: ArrayMesh = _mesh(art, "%d_%d" % [i if not wheel else _same(h, i), lv], p["l"][lv])
 		if m != null:
-			hold.add_child(_inst(m, bm, gm))
+			var mi: Node3D = _inst(m, bm, gm)
+			hold.add_child(mi)
+			# فواصل الأبواب أنعم: الباب يكبر 3 ملم من كل جهة حوالين مركزه
+			if nm.begins_with("Door") or nm in ["Hood", "Trunk", "Tailgate", "Bonnet"]:
+				var ab: AABB = m.get_aabb()
+				var sc := Vector3(1.0, 1.0 + 0.007 / maxf(ab.size.y, 0.3), 1.0 + 0.007 / maxf(ab.size.z, 0.3))
+				mi.transform = Transform3D(Basis.from_scale(sc), ab.get_center() * (Vector3.ONE - sc)) * mi.transform
 		if p.has("open") and nm.begins_with("Door"):
 			var ax: Array = p["open"]["axis"]
 			var bb: AABB = m.get_aabb() if m != null else AABB(Vector3(-0.1, -0.3, -1.0), Vector3(0.2, 0.8, 1.0))
