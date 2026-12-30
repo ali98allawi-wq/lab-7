@@ -84,7 +84,6 @@ vec3 city(vec3 r, float soft) {
 	float cl = smoothstep(0.35, 0.95, sin(r.x * 5.0 + wp.x * 0.05) * sin(r.z * 4.0 + 1.3 + wp.z * 0.05) + 0.35 * sin(r.x * 11.0 - r.z * 7.0));
 	sky += sky_hor * cl * 0.30 * smoothstep(0.15, 0.5, r.y);
 	vec3 b = sky_hor * mix(0.06, 0.30, h1(i * 1.7 + 3.0));
-	b += sky_hor * 0.22 * step(0.45, fract(r.y * 42.0)) * step(0.35, fract(u * 6.0)) * (1.0 - smoothstep(0.05, 0.4, soft));
 	vec3 c = mix(b, sky, smoothstep(hb - soft * 0.4, hb + 0.015 + soft * 0.4, r.y));
 	vec3 road = mix(sky_hor * 0.22, sky_hor * 0.06, smoothstep(0.0, -0.45, r.y));
 	return mix(road, c, smoothstep(-0.03 - soft * 0.2, 0.02 + soft * 0.2, r.y));
@@ -121,10 +120,10 @@ void fragment() {
 	if (kind == 1.0) {
 		// صبغ معدني: يغمگ بالحافات، وفوگه طبقة لماعة شفافة تعكس المدينة
 		float cc = (1.0 - dirt * 0.85);
-		c *= mix(1.12, 0.62, pow(1.0 - nv, 1.6));
+		c *= mix(1.0, 0.62, pow(1.0 - nv, 1.6));
 		ALBEDO = c * (0.78 / max(0.78, max(c.r, max(c.g, c.b)))) * mix(0.55, 0.86, smoothstep(-0.55, 0.35, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y));
 		vec3 deep = mix(vec3(dot(c, vec3(0.33))), c, 0.8);
-		EMISSION = city(r, 0.45) * deep * 0.30 + env * (0.24 + 0.72 * pow(1.0 - nv, 2.6)) * cc;
+		EMISSION = city(r, 0.45) * deep * 0.16 + env * (0.10 + 0.62 * pow(1.0 - nv, 2.6)) * cc;
 		ROUGHNESS = mix(0.13, 0.95, dirt);
 		SPECULAR = 0.65;
 	} else {
@@ -205,7 +204,6 @@ vec3 city(vec3 r, float soft) {
 	float cl = smoothstep(0.35, 0.95, sin(r.x * 5.0 + wp.x * 0.05) * sin(r.z * 4.0 + 1.3 + wp.z * 0.05) + 0.35 * sin(r.x * 11.0 - r.z * 7.0));
 	sky += sky_hor * cl * 0.30 * smoothstep(0.15, 0.5, r.y);
 	vec3 b = sky_hor * mix(0.06, 0.30, h1(i * 1.7 + 3.0));
-	b += sky_hor * 0.22 * step(0.45, fract(r.y * 42.0)) * step(0.35, fract(u * 6.0)) * (1.0 - smoothstep(0.05, 0.4, soft));
 	vec3 c = mix(b, sky, smoothstep(hb - soft * 0.4, hb + 0.015 + soft * 0.4, r.y));
 	vec3 road = mix(sky_hor * 0.22, sky_hor * 0.06, smoothstep(0.0, -0.45, r.y));
 	return mix(road, c, smoothstep(-0.03 - soft * 0.2, 0.02 + soft * 0.2, r.y));

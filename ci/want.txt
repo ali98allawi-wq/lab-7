@@ -1,1 +1,1 @@
-bld5 p:hud p:park p:cabin p:free p:moto
+bld5 p:park

@@ -2037,6 +2037,7 @@ func tapw(k: String) -> void:
 
 # الشاشة الجديدة كلها: مشي، سياقة، الدائرة، المربعات، القفل، المقاعد، راكب، بلم، سكرول
 func p_hud() -> void:
+	g.S["lic"] = {"car": 1}
 	g.ui.close()
 	g.world.hour = 11.0
 	g.S["tale"] = -1
