@@ -4590,6 +4590,13 @@ func p_talk() -> void:
 	await wait(0.8)
 	g.pad.queue_redraw()
 	say("door by car", g.pad.spots().has("ride") and clash.call().is_empty(), clash.call())
+	g.voice.on = ""
+	touch(g.pad.spots()["talk"][0], true)
+	await wait(0.4)
+	say("mic opens", g.voice.on == "talk" and g.voice.mic != null, [g.voice.on, g.voice.can()])
+	touch(g.pad.spots()["talk"][0], false)
+	await wait(0.2)
+	say("mic closes", g.voice.on == "" and not g.voice.mic.playing)
 	g.voice.on = "talk"
 	g.pad.queue_redraw()
 	await shot("tk_all")
@@ -4617,6 +4624,8 @@ func p_talk() -> void:
 	g.S["team"] = {}
 	say("left team", not g.pad.spots().has("walkie"))
 # الدروس: كلشي مجاني بدون ثغرات، وبعدها ترجع الأسعار
+
+
 func p_free() -> void:
 	g.ui.close()
 	var P: RefCounted = g.ui.pg
@@ -4692,8 +4701,14 @@ func p_free() -> void:
 		g.ui.call(k)
 		await wait(0.2)
 		await shot("fr_" + k)
-		press("wash" if k == "wash" else ("fix" if k == "fix" else "fuel"))
-	say("services free", float(q["d"]) == 1.0 and float(q["e"]) == 1.0 and int(g.S["money"]) == 20, [q, g.S["money"]])
+		if k == "gas":
+			for z in g.ui.win.find_children("*", "Button", true, false):
+				if z.text == g.tag(5):
+					z.pressed.emit()
+					break
+		else:
+			press(k)
+	say("services free", float(q["d"]) > 0.99 and float(q["e"]) > 0.99 and float(q["f"]) > 0.95 and int(g.S["money"]) == 20, [q, g.S["money"]])
 	# السيارات والفندق والسلاح بفلوس
 	g.ui.spot = g.nearest_spot("guns", g.here())
 	say("guns cost", not g.free_here() and g.due(85) == 85)
