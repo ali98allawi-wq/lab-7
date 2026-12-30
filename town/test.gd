@@ -2154,7 +2154,7 @@ func p_hud() -> void:
 	for z in range(200, 2000):
 		er = maxf(er, absf(back[z].x - tone[z] * 1.6 * 32000.0 / 32768.0))
 	say("voice survives packing", pkb.size() == 1000 and er < 0.12, [pkb.size(), er])
-	N._hear("a", {"i": id, "d": Marshalls.raw_to_base64(pkb), "h": [0, 0]})
+	N._hear("a", {"i": id, "k": "talk", "d": Marshalls.raw_to_base64(pkb), "h": [0, 0]})
 	await wait(0.2)
 	say("friend's voice plays", g.voice.talk.has(id), g.voice.names())
 	await shot("h_voice")
