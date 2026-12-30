@@ -83,6 +83,19 @@ func count(k: String, n: float = 1.0) -> void:
 		game.pad.queue_redraw()
 
 
+# كل لاعب ينحسب مرة وحدة بالأسبوع
+func shook(pid: String) -> void:
+	fresh()
+	var q: Dictionary = game.S["q"]
+	var l: Array = q["sh"] if q.get("sh") is Array and int(q.get("shw", -1)) == week() else []
+	if pid in l:
+		return
+	l.append(pid)
+	q["sh"] = l.slice(-40)
+	q["shw"] = week()
+	count("f_shake")
+
+
 # [نوع، رقم، المهمة، وصل كم، ماخوذة]
 func list(z: String) -> Array:
 	fresh()
@@ -278,7 +291,7 @@ func _gift(v: Node) -> void:
 	var now: int = step_n()
 	if not on:
 		now = int(game.S["q"].get("n", 1))
-	var g: GridContainer = ui.grid(v, 4, 10)
+	var g: GridContainer = ui.grid(v, 4, 12)
 	for i in 7:
 		var q: Array = GIFT[i]
 		var got: bool = i < now
@@ -286,10 +299,12 @@ func _gift(v: Node) -> void:
 		var bx := PanelContainer.new()
 		bx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bx.add_theme_stylebox_override("panel", ui.sb(ui.BOX if not today else Color("3a3420"), 16, ui.GOLD if today else Color.TRANSPARENT, 10))
+		bx.custom_minimum_size.y = 152
 		g.add_child(bx)
-		var c: VBoxContainer = ui.col(bx, 2)
+		var c: VBoxContainer = ui.col(bx, 9)
 		ui.lab(c, "اليوم %d" % (i + 1), 17, ui.GOLD if today else ui.SUB, HORIZONTAL_ALIGNMENT_CENTER)
-		var im: TextureRect = ui.pic("gem" if int(q[1]) > 0 else (game.Data.ITEMS[q[2]][1] if q[2] != "" else "cash"), 44, ui.SUB if got else (ui.GOLD if int(q[1]) > 0 else Color("6fe0a0")))
+		var im: Control = ui.pg.gem(58) if int(q[1]) > 0 else ui.pic(game.Data.ITEMS[q[2]][1], 58, ui.SUB if got else Color("6fe0a0"))
+		im.modulate.a = 0.35 if got and int(q[1]) > 0 else 1.0
 		im.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		c.add_child(im)
 		var l: Array = []

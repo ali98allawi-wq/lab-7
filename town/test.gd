@@ -1217,6 +1217,8 @@ func part(k: String) -> void:
 			await p_saga(2)
 		"sea":
 			await p_sea()
+		"quest":
+			await p_quest()
 		"zoo":
 			await p_zoo()
 		"nour":
@@ -2866,6 +2868,88 @@ func p_sea() -> void:
 	say("sailing", g.mode == "boat" and g.boat_v > 3.0, [g.mode, g.boat_v])
 	await shot("sea_sail")
 	g.bot = {}
+	await wait(3.0)
+	g._unboard()
+	await wait(1.0)
+	g.put_me(g.home(), 0.0)
+	await wait(0.5)
+	say("off boat", g.mode == "walk", g.mode)
+
+
+func p_quest() -> void:
+	g.ui.close()
+	g.S["q"] = {}
+	g.S["money"] = 100
+	g.S["gem"] = 5
+	var Q: Node = g.quest
+	Q.fresh()
+	for i in 5:
+		Q.tab = i
+		Q.menu()
+		await wait(0.3)
+		await shot("qs_tab%d" % i)
+	Q.tab = 3
+	Q.menu()
+	await wait(0.2)
+	say("login gift", press("login") and int(g.S["money"]) == 105 and not g.S["q"]["in"], g.S["money"])
+	await wait(0.2)
+	await shot("qs_gift2")
+	# سبعة أيام ورا بعض، وبعدها يوم فايت
+	var seen: Array = []
+	for i in range(1, 9):
+		g.off_s += 86400.0
+		Q.fresh()
+		seen.append(Q.step_n())
+		Q.login()
+	say("seven days then again", seen == [1, 2, 3, 4, 5, 6, 0, 1], seen)
+	g.off_s += 86400.0 * 3
+	Q.fresh()
+	say("missed day restarts", Q.step_n() == 0)
+	Q.login()
+	# كل مهمة تنعد وتنوخذ مرة وحدة
+	var ok_all: bool = true
+	for d in 30:
+		var p: Array = Q.pick(d)
+		var ks: Dictionary = {}
+		for i in p:
+			ks[Q.DAY[i][0]] = 1
+		ok_all = ok_all and p.size() == 6 and ks.size() == 6
+	say("six different tasks every day", ok_all)
+	var gem0: int = int(g.S["gem"])
+	for z in Q.list("d"):
+		Q.count(z[2][0], float(z[2][1]))
+	say("all done", Q.gifts() >= 6, Q.gifts())
+	Q.tab = 0
+	Q.menu()
+	await wait(0.3)
+	await shot("qs_done")
+	var m0: int = int(g.S["money"])
+	var sum: int = 0
+	for z in Q.list("d"):
+		sum += int(z[2][4])
+		say("take " + z[2][0], press("d%d" % z[1]))
+		await wait(0.05)
+	for z in Q.list("d"):
+		Q.take(z)
+	say("paid once", int(g.S["money"]) - m0 >= sum and int(g.S["money"]) - m0 < sum + 60 and int(g.S["gem"]) > gem0, [int(g.S["money"]) - m0, sum, g.S["gem"], gem0])
+	Q.shook("aa")
+	Q.shook("aa")
+	Q.shook("bb")
+	say("handshake once per player", float(g.S["q"]["wc"].get("f_shake", 0)) == 2.0, g.S["q"]["wc"])
+	g.ui.close()
+	# يتعبى من اللعب نفسه
+	g.S["q"] = {}
+	Q.fresh()
+	g.S["money"] = 5000
+	g.put_me(g.home(), 0.0)
+	g.bot = {"stick": Vector2(0, -1), "fast": true}
+	await wait(6.0)
+	g.bot = {}
+	say("walking counts", float(g.S["q"]["c"].get("walk", 0.0)) > 0.008 or float(Q.acc.get("walk", 0.0)) > 0.008, [g.S["q"]["c"], Q.acc])
+	g._drink()
+	g.off_s = 0.0
+	g.S["q"] = {}
+	Q.fresh()
 
 
 func p_zoo() -> void:

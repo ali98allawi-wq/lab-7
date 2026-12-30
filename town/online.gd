@@ -1095,7 +1095,7 @@ func _together(i: String, a: String, go: bool) -> void:
 		var p: Vector3 = m.global_position + d * (1.26 if a == "shake" else 1.55) + (Vector3(d.z, 0, -d.x) * 0.03 if a == "shake" else Vector3.ZERO)
 		game.me.global_position = Vector3(p.x, game.me.global_position.y, p.z)
 	_face(m.global_position)
-	game.quest.count("f_shake")
+	game.quest.shook(str(others[i]["pid"]))
 	if a == "shake":
 		game.me.pal = m
 		m.pal = game.me
