@@ -1235,6 +1235,8 @@ func part(k: String) -> void:
 			await p_grip()
 		"snd":
 			await p_snd()
+		"talk":
+			await p_talk()
 		"doc":
 			await doc_test()
 		"lic":
@@ -4553,3 +4555,42 @@ func p_snd() -> void:
 	say("money back to normal", int(g.S["money"]) == 29 and int(g.S["gift"]) == 2, g.S["money"])
 	g.take_state(g.S.duplicate(true))
 	say("only once", int(g.S["money"]) == 29, g.S["money"])
+
+
+# زر التحدث دايماً، واللاسلكي بس لعضو الفصيل أو العصابة
+func p_talk() -> void:
+	g.ui.close()
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.put_me(o, 0.0)
+	await wait(0.6)
+	var clash := func() -> Array:
+		var s: Dictionary = g.pad.spots()
+		var bad: Array = []
+		for a in s:
+			for b in s:
+				if a < b and (a in ["talk", "walkie"] or b in ["talk", "walkie"]) and (s[a][0] as Vector2).distance_to(s[b][0]) < float(s[a][1]) + float(s[b][1]) + 3.0:
+					bad.append([a, b])
+		return bad
+	say("talk shows", g.pad.spots().has("talk") and not g.pad.spots().has("walkie"), g.pad.spots().keys())
+	await shot("tk_no_team")
+	g.S["team"] = {"k": "gang", "id": "x1", "n": "عصابة"}
+	g.pad.queue_redraw()
+	await wait(0.3)
+	say("walkie for members", g.pad.spots().has("walkie") and clash.call().is_empty(), clash.call())
+	await shot("tk_team")
+	touch(g.pad.spots()["walkie"][0], true)
+	await wait(0.2)
+	touch(g.pad.spots()["walkie"][0], false)
+	say("not live yet", not g.voice.on and g.voice.mic == null)
+	await shot("tk_press")
+	for k in ["sedan", "scooter"]:
+		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
+		g.S["cars"] = [q]
+		g.S["cur"] = 0
+		g.car = g.spawn_car(q, o, 0.0)
+		g._drive_on()
+		await wait(0.8)
+		say("no clash " + k, g.pad.spots().has("walkie") and clash.call().is_empty(), clash.call())
+		await shot("tk_" + k)
+	g.S["team"] = {}
+	say("left team", not g.pad.spots().has("walkie"))

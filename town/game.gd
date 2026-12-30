@@ -107,7 +107,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "team": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -164,6 +164,8 @@ func take_state(d: Dictionary) -> bool:
 		S["kit"] = 1
 		for k in ["can", "tools"]:
 			S["bag"][k] = int(S["bag"].get(k, 0)) + 1
+	if not (S["team"] is Dictionary):
+		S["team"] = {}
 	if not (S["sl"] is Array) or S["sl"].size() != 5:
 		S["sl"] = ["stone", "", "", "", ""]
 	S["title"] = str(S["title"]).substr(0, 14)

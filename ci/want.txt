@@ -1,1 +1,1 @@
-bld5 p:hug p:snd p:nour p:lic p:quest p:saga7 p:saga1 p:saga4 p:fix npc apk
+bld5 p:talk apk

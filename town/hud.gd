@@ -303,8 +303,11 @@ func _spots() -> Dictionary:
 			d["s%d" % i] = [Vector2(w / 2.0 + (i - 2) * 72.0, y), 31.0]
 	if game.mode != "boat":
 		d["dots"] = [_r(1110, 392), 33.0 * b]
-	if game.voice != null and game.voice.pals() > 0:
-		d["mic"] = [_r(1212, 432), 32.0 * b]
+	# التحدث دايماً، واللاسلكي فوگه للي بفصيل أو عصابة
+	if game.voice != null:
+		d["talk"] = [_r(1212, 432), 32.0 * b]
+		if game.voice.team():
+			d["walkie"] = [_r(1212, 352), 32.0 * b]
 	if driving and game.car != null and game.mode == "drive" and game.car.at_seat >= 0:
 		# گاعد بمقعد راكب: ماكو سياقة، بس ينزل أو يبدل مقعده من دائرة النقاط
 		d["exit"] = [_r(1214, 536), 38.0 * b]
@@ -334,8 +337,10 @@ func _spots() -> Dictionary:
 		d["aim"] = [_r(1040, 648), 40.0 * b]
 		d["load"] = [_r(952, 664), 32.0 * b]
 	d["dots"] = [_r(1086, 446), 33.0 * b]
-	if d.has("mic"):
-		d["mic"] = [_r(1212, 384), 32.0 * b]
+	if d.has("talk"):
+		d["talk"] = [_r(1212, 384), 32.0 * b]
+	if d.has("walkie"):
+		d["walkie"] = [_r(1212, 304), 32.0 * b]
 	if can_ride or can_boat or can_climb:
 		d["ride"] = [_r(1040, 584), 44.0 * b]
 	return d
@@ -498,8 +503,8 @@ func _input(e: InputEvent) -> void:
 					if k.length() == 2:
 						slot_k = int(k.right(1))
 						slot_t = 0.0
-					elif k == "mic":
-						game.voice.press()
+					elif k in ["talk", "walkie"]:
+						game.voice.press(k)
 					else:
 						tap.emit(k)
 					queue_redraw()
@@ -523,7 +528,7 @@ func _input(e: InputEvent) -> void:
 			held.erase(k)
 			if k == "steer":
 				steer = 0.0
-			if k == "mic":
+			if k in ["talk", "walkie"]:
 				game.voice.release()
 			if k.length() == 2 and slot_k >= 0:
 				var sk: int = slot_k
@@ -685,7 +690,7 @@ func _draw() -> void:
 		if k.length() == 2:
 			_slot(c, r, int(k.right(1)))
 			continue
-		var lit: bool = (k == "lamp" and game.lamp_on) or (k == "radio" and (game.fm >= 0 or game.tunes.on)) or (k == "hand" and held.has(k)) or (k == "slots" and slots_on) or (k == "dots" and wheel != "") or (k == "mic" and game.voice.on)
+		var lit: bool = (k == "lamp" and game.lamp_on) or (k == "radio" and (game.fm >= 0 or game.tunes.on)) or (k == "hand" and held.has(k)) or (k == "slots" and slots_on) or (k == "dots" and wheel != "") or (k in ["talk", "walkie"] and game.voice.on)
 		if k in SQ:
 			_box(c, r, k, lit)
 		else:
@@ -721,7 +726,7 @@ func _draw() -> void:
 		var vw: float = font.get_string_size(vt, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 56.0
 		var vr := Rect2(size.x - 26.0 - vw, 136, vw, 38)
 		_pill(vr, Color(0.05, 0.065, 0.09, 0.7))
-		icon(self, "mic", Vector2(vr.end.x - 20, 155), 24, Color("4be08a"))
+		icon(self, "talk", Vector2(vr.end.x - 20, 155), 24, Color("4be08a"))
 		word(self, Vector2(vr.position.x + (vw - 30) / 2.0, 155), vt, 18)
 	_card()
 	# نقطة التأشير: بس من تكون الحجارة بإيده

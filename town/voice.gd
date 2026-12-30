@@ -1,5 +1,8 @@
 extends Node
-# اللاسلكي: تضغط وتحچي، والأصدقاء الي بالمدينة يسمعوك. الصوت 8 كيلو هرتز مضغوط أربع مرات
+# زر التحدث (للي قريب) واللاسلكي (للفصيل أو العصابة). الصوت 8 كيلو هرتز مضغوط أربع مرات
+# LIVE = false: الأزرار تبين بس وما تشتغل. الصلاحيات والمايك موجودين بالتطبيق، فالتشغيل يجي بتحديث بدون نسخة جديدة
+
+const LIVE := false
 
 const RATE := 8000
 const PART := 2000
@@ -26,12 +29,22 @@ func pals() -> int:
 	return n
 
 
+# بفصيل وظيفي أو عصابة؟ وقتها بس يبين اللاسلكي. S["team"]: {k: job أو gang, id, n}
+func team() -> bool:
+	var q: Variant = game.S.get("team", {})
+	return q is Dictionary and str(q.get("k", "")) in ["job", "gang"] and str(q.get("id", "")) != ""
+
+
 static func can() -> bool:
 	return bool(ProjectSettings.get_setting("audio/driver/enable_input", false))
 
 
-func press() -> void:
+func press(k: String = "talk") -> void:
 	if on:
+		return
+	if not LIVE:
+		game.snd.hit("click", 0.8)
+		game.ui.toast("اللاسلكي يشتغل قريباً" if k == "walkie" else "التحدث بالصوت يشتغل قريباً")
 		return
 	if not can():
 		game.ui.toast("اللاسلكي يحتاج نسخة التطبيق الجديدة. نزّلها مرة وحدة", true)
@@ -174,6 +187,8 @@ static func open(b: PackedByteArray, st: Array) -> PackedVector2Array:
 
 # وصل كلام من صديق
 func hear(i: String, d: Dictionary) -> void:
+	if not LIVE:
+		return
 	var o: Dictionary = game.net.others.get(i, {})
 	if o.is_empty() or o["no"] or not game.ui.pals.has("friends", o["pid"]) or game.ui.pals.has("mutes", o["pid"]):
 		return
