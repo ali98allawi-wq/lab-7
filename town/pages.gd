@@ -392,9 +392,9 @@ func _card(p: Node, id: String) -> void:
 func _mark(b: Button) -> void:
 	var i: TextureRect = ui.pic("bag", 26, GOLD)
 	i.name = "inbag"
+	b.add_child(i)
 	i.position = Vector2(8, 8)
 	i.size = Vector2(26, 26)
-	b.add_child(i)
 
 
 func choose(id: String) -> void:

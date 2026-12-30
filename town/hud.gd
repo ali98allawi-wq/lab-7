@@ -167,10 +167,9 @@ func _pin_up() -> void:
 	s.set_border_width_all(3)
 	s.set_corner_radius_all(28)
 	b.add_theme_stylebox_override("panel", s)
-	b.position = Vector2(-28, -28)
-	b.size = Vector2(56, 56)
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.add_child(b)
+	_at(b, Rect2(-28, -28, 56, 56))
 	pin_i = TextureRect.new()
 	var a := AtlasTexture.new()
 	a.atlas = icons
@@ -178,21 +177,19 @@ func _pin_up() -> void:
 	pin_i.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pin_i.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pin.layout_direction = Control.LAYOUT_DIRECTION_LTR
-	pin_i.position = Vector2(-18, -18)
-	pin_i.size = Vector2(36, 36)
 	pin_i.modulate = GOLD
 	pin_i.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.add_child(pin_i)
+	_at(pin_i, Rect2(-18, -18, 36, 36))
 	pin_t = Label.new()
 	pin_t.add_theme_font_override("font", font)
 	pin_t.add_theme_font_size_override("font_size", 19)
 	pin_t.add_theme_constant_override("outline_size", 7)
 	pin_t.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.6))
 	pin_t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	pin_t.position = Vector2(-70, 28)
-	pin_t.size = Vector2(140, 28)
 	pin_t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pin.add_child(pin_t)
+	_at(pin_t, Rect2(-70, 28, 140, 28))
 
 
 func _pin_step() -> void:
@@ -1011,3 +1008,12 @@ func _marks(p: Vector3, f: Vector2) -> void:
 	m.set_shader_parameter("seg", sg)
 	m.set_shader_parameter("turn", angle_difference(game.cy, game.facing()))
 	m.set_shader_parameter("nn", (at.call(p.x, p.z - 100.0) as Vector2).normalized())
+
+
+# مكان ثابت من اليسار حتى لو لغة الجهاز عربية
+static func _at(c: Control, r: Rect2) -> void:
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	c.offset_left = r.position.x
+	c.offset_top = r.position.y
+	c.offset_right = r.end.x
+	c.offset_bottom = r.end.y

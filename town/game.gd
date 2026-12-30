@@ -106,7 +106,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -210,7 +210,16 @@ func take_state(d: Dictionary) -> bool:
 	for q in S["rooms"]:
 		if q["how"] == "rent" and not q.has("end"):
 			q["end"] = Time.get_unix_time_from_system() + 604800.0
+	# فلوس تجربة لحساب صاحب اللعبة، مرة وحدة
+	S["gift"] = int(S["gift"])
+	if tester() and int(S["gift"]) < 1:
+		S["gift"] = 1
+		S["money"] += 5000
 	return true
+
+
+func tester() -> bool:
+	return str(S["pid"]).sha256_text().begins_with("90d3e387c54d173a")
 
 
 func save() -> void:

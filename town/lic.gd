@@ -452,12 +452,22 @@ static func _num(s: String) -> String:
 	return "%08d" % (absi(s.hash()) % 100000000)
 
 
+# مكان ثابت من اليسار. position قبل الاضافة ينقلب بالاجهزة العربية، فنحط الحواف بعد الاضافة
+static func _at(c: Control, r: Rect2) -> void:
+	c.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	c.offset_left = r.position.x
+	c.offset_top = r.position.y
+	c.offset_right = r.end.x
+	c.offset_bottom = r.end.y
+
+
 # بطاقة كاملة. z: id أو نوع الإجازة. w العرض
 func card(z: String, w: float) -> Control:
 	var ui: Control = game.ui
 	var h: float = w * 0.625
 	var u: float = w / 640.0
 	var c := Control.new()
+	c.name = "card_in"
 	c.custom_minimum_size = Vector2(w, h)
 	c.size = Vector2(w, h)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -467,11 +477,12 @@ func card(z: String, w: float) -> Control:
 	var ph := TextureRect.new()
 	ph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	ph.position = Vector2(30, 126) * u
-	ph.size = Vector2(158, 190) * u
+	# القياس من اليسار حتى لو لغة الجهاز عربية
+	ph.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	ph.clip_contents = true
 	ph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(ph)
+	_at(ph, Rect2(Vector2(30, 126) * u, Vector2(158, 190) * u))
 	face(func(t: Texture2D) -> void:
 		if is_instance_valid(ph):
 			ph.texture = t)
@@ -531,9 +542,7 @@ func card(z: String, w: float) -> Control:
 # البطاقة كبيرة بنص الشاشة
 func show_card(z: String, fresh: bool = false) -> void:
 	var ui: Control = game.ui
-	var v: VBoxContainer = ui.open("card", "هوية المدينة" if z == "id" else str(KINDS[z][0]), "key", 720.0, GOLD, func() -> void:
-		if not fresh:
-			wallet())
+	var v: VBoxContainer = ui.open("card", "هوية المدينة" if z == "id" else str(KINDS[z][0]), "key", 720.0, GOLD, Callable() if fresh else wallet)
 	var b := CenterContainer.new()
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(b)
@@ -552,6 +561,7 @@ func wallet() -> void:
 	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(b)
 	var w := Control.new()
+	w.layout_direction = Control.LAYOUT_DIRECTION_LTR
 	w.custom_minimum_size = Vector2(980, 460)
 	b.add_child(w)
 	w.draw.connect(func() -> void:
@@ -583,25 +593,25 @@ func wallet() -> void:
 		var o := Vector2(38 + (i / 2) * 496, 34 + (i % 2) * 206)
 		var pk := Button.new()
 		pk.name = "doc_" + str(l[i][0])
+		pk.layout_direction = Control.LAYOUT_DIRECTION_LTR
 		pk.focus_mode = Control.FOCUS_NONE
-		pk.position = o
-		pk.size = Vector2(408, 192)
 		pk.clip_contents = true
 		for s in ["normal", "hover", "pressed", "disabled"]:
 			pk.add_theme_stylebox_override(s, ui.sb(Color("3b200f"), 12, Color("2b160a"), 0))
 		w.add_child(pk)
+		_at(pk, Rect2(o, Vector2(408, 192)))
 		var on: bool = l[i][2]
 		if on:
 			var c: Control = card(l[i][0], 360.0)
-			c.position = Vector2(24, 14)
 			pk.add_child(c)
+			_at(c, Rect2(Vector2(24, 14), c.custom_minimum_size))
 		# شفة الجيب
 		var lip := Panel.new()
+		lip.layout_direction = Control.LAYOUT_DIRECTION_LTR
 		lip.add_theme_stylebox_override("panel", ui.sb(Color("7d4a27"), 8, Color("d9a26a"), 0))
-		lip.position = Vector2(0, 140)
-		lip.size = Vector2(408, 52)
 		lip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pk.add_child(lip)
+		_at(lip, Rect2(0, 140, 408, 52))
 		var t: Label = ui.lab(lip, str(l[i][1]) if on else str(l[i][1]) + "   (فارغ)", 21, Color("ffe6c4") if on else Color(1, 0.9, 0.77, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 		t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

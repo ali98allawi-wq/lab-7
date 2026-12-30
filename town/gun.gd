@@ -1016,7 +1016,7 @@ func shop(i: int = 0, keep: bool = false) -> void:
 	var st: Array = [["الضرر", float(g["dmg"]) / 24.0, "%d" % int(g["dmg"])], ["السرعة", 0.085 / float(g["gap"]), "%d بالدقيقة" % int(60.0 / float(g["gap"]))], ["الدقة", 1.0 - float(g["sp"]) * 32.0, "%d%%" % int(100.0 - float(g["sp"]) * 1000.0)], ["المدى", float(g["far"]) / 150.0, "%d م" % int(g["far"])]]
 	pg.bars(s, st, st)
 	if q.is_empty():
-		var low: bool = int(game.S["lvl"]) < int(g["lvl"])
+		var low: bool = int(game.S["lvl"]) < int(g["lvl"]) and not game.tester()
 		if low:
 			ui.lab(s, "ينفتح من المستوى %d" % int(g["lvl"]), 19, ui.RED, HORIZONTAL_ALIGNMENT_CENTER)
 		var w: Button = ui.btn(v, "اشتري   %s" % game.Data.cash(int(g["cost"])), func() -> void:

@@ -1231,6 +1231,8 @@ func part(k: String) -> void:
 			await p_lots()
 		"look":
 			await p_look()
+		"doc":
+			await doc_test()
 		"lic":
 			await p_lic()
 		"jobpics":
@@ -4370,3 +4372,44 @@ func parts() -> void:
 	for k in w.split(" ", false):
 		if k.strip_edges().begins_with("p:"):
 			await part(k.strip_edges().substr(2))
+
+
+# المستندات: كل شي داخل اطاره بلغة عربية، وزر الاغلاق يشتغل
+func doc_test() -> void:
+	g.ui.close()
+	g.S["name"] = "ali"
+	g.S["lic"] = {"car": 1798620679}
+	say("arabic locale", TranslationServer.get_locale().begins_with("ar"), TranslationServer.get_locale())
+	g.lic.show_card("car", true)
+	await wait(1.0)
+	await shot("doc_fresh")
+	var pc: Control = g.ui.win.find_child("card_in", true, false)
+	var ph: Control = pc.get_child(0)
+	say("photo in card", pc.get_global_rect().encloses(ph.get_global_rect()) and absf(ph.position.x - 30.0) < 1.0, [pc.get_global_rect(), ph.get_global_rect()])
+	press("close")
+	await wait(0.3)
+	say("fresh card closes", g.ui.kind == "" and g.ui.win == null, g.ui.kind)
+	for r in 2:
+		g.lic.wallet()
+		await wait(0.8)
+		await shot("doc_wallet%d" % r)
+		for k in ["id", "car", "moto", "big"]:
+			var b: Control = g.ui.win.find_child("doc_" + k, true, false)
+			var pr: Rect2 = b.get_parent().get_global_rect()
+			var c: Control = b.find_child("card_in", true, false)
+			say("pocket %s" % k, pr.encloses(b.get_global_rect()) and ((c != null) == (k in ["id", "car"])) and (c == null or absf(c.global_position.x - b.global_position.x - 24.0) < 2.0), [pr, b.get_global_rect(), c.get_global_rect() if c != null else null])
+		press("doc_car")
+		await wait(0.6)
+		press("close")
+		await wait(0.4)
+		say("back to wallet", g.ui.kind == "wallet", g.ui.kind)
+	g.ui.close()
+	# فلوس التجربة مرة وحدة، وبس لحسابه
+	var keep: Dictionary = g.S.duplicate(true)
+	var d: Dictionary = keep.duplicate(true)
+	d["money"] = 29
+	d["tale"] = -1
+	d["jobs"] = 3
+	g.take_state(d)
+	say("others get nothing", int(g.S["money"]) == 29, g.S["money"])
+	g.S = keep
