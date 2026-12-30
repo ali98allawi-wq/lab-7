@@ -36,6 +36,8 @@ jobs:
           mv shots s2/gl; mv s2 shots
           fi
           grep -qw lan $GITHUB_WORKSPACE/ci/want.txt && bash $GITHUB_WORKSPACE/town/tools/lan_test.sh ~/gd/godot $GITHUB_WORKSPACE > lan.log 2>&1 || true
+          if grep -qw duo $GITHUB_WORKSPACE/ci/want.txt; then cp $GITHUB_WORKSPACE/town/tools/duo.gd .
+          for m in 0 1 2 9; do echo "=== NET $m"; bash $GITHUB_WORKSPACE/town/tools/duo.sh ~/gd/godot $m 40; done > duo.log 2>&1; fi
           zip -qr $GITHUB_WORKSPACE/town.zip shots *.log
       - uses: actions/cache@v4
         if: contains(steps.w.outputs.w, 'apk')

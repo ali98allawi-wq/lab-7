@@ -1,1 +1,1 @@
-bld5 p:moto p:fix p:lic p:park duo
+bld5 p:cabin p:moto p:saga3b p:saga2 p:gun p:fix duo

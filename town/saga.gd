@@ -336,7 +336,7 @@ func l_sinan() -> Dictionary:
 
 
 func l_gang(i: int) -> Dictionary:
-	return look({"b": ["m2", "m0", "m3"][i % 3], "skin": ["m2", "m1", "m3"][i % 3], "hair": ["short01", "short02", "short03"][i % 3], "hc": "17120f", "brow": "eyebrow003", "eye": "brown", "beard": ["", "full", "stub"][i % 3], "face": {}, "top": ["male_casualsuit04_top", "male_casualsuit05_top", "male_casualsuit01_top"][i % 3], "topc": ["1d1f23", "3a1f22", "2a2d33"][i % 3], "bot": "male_casualsuit04_bot", "botc": "23262b", "shoes": "shoes01", "mask": "111418" if i % 2 == 0 else ""})
+	return look({"b": ["m2", "m0", "m3"][i % 3], "skin": ["m2", "m1", "m3"][i % 3], "hair": ["short01", "short02", "short03"][i % 3], "hc": "17120f", "brow": "eyebrow003", "eye": "brown", "beard": ["", "full", "stub"][i % 3], "face": {}, "top": ["male_casualsuit04_top", "male_casualsuit05_top", "male_casualsuit06_top"][i % 3], "topc": ["1d1f23", "3a1f22", "2a2d33"][i % 3], "bot": "male_casualsuit04_bot", "botc": "23262b", "shoes": "shoes01", "mask": "111418" if i % 2 == 0 else ""})
 
 
 # ============ رجال العصابة ============
@@ -902,7 +902,7 @@ func _c1() -> bool:
 		stage(shop, float(fx["yaw"]), 17.0)
 		var me: Man = man(game.look(), 0.9, 0.6, -0.4, -0.5)
 		var sn: Man = man(l_sinan(), -0.4, -0.5, 0.9, 0.6)
-		await film({"me": me, "sinan": sn}, [{"say": "gb00"}, {"say": "gb01"}, {"say": "gb02"}, {"say": "gb03"}, {"say": "gb04"}, {"say": "gb05"}, {"say": "gb06", "cam": "low"}])
+		await film({"me": me, "sinan": sn}, [{"say": "gb00"}, {"say": "gb01"}, {"say": "gb02"}, {"say": "gb03"}, {"say": "gb04"}, {"say": "gb05"}, {"say": "gb06"}])
 		after(0.9, 0.6)
 		my_car()
 		q["s"] = 2
@@ -1125,51 +1125,151 @@ func _took(q: Dictionary) -> bool:
 
 func _chair() -> Node3D:
 	var n := Node3D.new()
-	for q in [[Vector3(0.44, 0.04, 0.50), Vector3(0, 0.45, -0.01)], [Vector3(0.44, 0.34, 0.03), Vector3(0, 0.96, -0.245)], [Vector3(0.04, 0.45, 0.04), Vector3(0.19, 0.22, 0.06)], [Vector3(0.04, 0.45, 0.04), Vector3(-0.19, 0.22, 0.06)], [Vector3(0.035, 1.12, 0.035), Vector3(0.20, 0.56, -0.245)], [Vector3(0.035, 1.12, 0.035), Vector3(-0.20, 0.56, -0.245)]]:
+	for q in [[Vector3(0.50, 0.04, 0.50), Vector3(0, 0.45, -0.01)], [Vector3(0.50, 0.19, 0.03), Vector3(0, 1.035, -0.245)], [Vector3(0.04, 0.45, 0.04), Vector3(0.19, 0.22, 0.06)], [Vector3(0.04, 0.45, 0.04), Vector3(-0.19, 0.22, 0.06)], [Vector3(0.035, 1.12, 0.035), Vector3(0.238, 0.56, -0.245)], [Vector3(0.035, 1.12, 0.035), Vector3(-0.238, 0.56, -0.245)]]:
 		var m: MeshInstance3D = box(q[0], "6b4a2f")
 		m.position = q[1]
 		n.add_child(m)
 	return n
 
 
-static var ROPE: Array = [0.86, 0.268, 0.120]
+# حبل يلف على صدره وإيديه وظهر الكرسي سوا، لازگ عليهم من برّه مهما تحرك: كل لفة تنحسب من جسمه نفسه
+class Rope extends MeshInstance3D:
+	const R := 0.0095
+	const Y0 := 0.895
+	const N := 4
+	const GAP := 0.052
+	var m: Man = null
+	var sel: Array = []
+	var bind: Array = []
+	var tick: int = 0
+	var slack: float = 0.0
+
+	func setup(man: Man) -> void:
+		m = man
+		process_priority = 90
+		var mt := StandardMaterial3D.new()
+		mt.albedo_color = Color("a8905f")
+		mt.roughness = 1.0
+		mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material_override = mt
+		cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in m.sk.get_bone_count():
+			bind.append(m.mi.skin.get_bind_pose(i))
+
+	func _xf() -> Array:
+		var o: Array = []
+		var g: Transform3D = m.global_transform.affine_inverse() * m.sk.global_transform
+		for i in bind.size():
+			o.append(g * m.sk.get_bone_global_pose(i) * bind[i])
+		return o
+
+	# أبعد نقطة بكل اتجاه حوالين كل لفة: هاي بس الي نتابعها
+	func pick() -> void:
+		var xf: Array = _xf()
+		var far: Array = []
+		sel = []
+		for r in N:
+			var f := PackedFloat32Array()
+			f.resize(72)
+			far.append(f)
+			var e: Array = []
+			e.resize(72)
+			sel.append(e)
+		for s in m.mi.mesh.get_surface_count():
+			var a: Array = m.mi.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			if a[Mesh.ARRAY_BONES] == null:
+				continue
+			var bi: Variant = a[Mesh.ARRAY_BONES]
+			var bw: Variant = a[Mesh.ARRAY_WEIGHTS]
+			var k: int = bi.size() / v.size()
+			for i in v.size():
+				var p := Vector3.ZERO
+				for j in k:
+					var w: float = bw[i * k + j]
+					if w > 0.0:
+						p += (xf[bi[i * k + j]] as Transform3D) * v[i] * w
+				var r: int = roundi((p.y - Y0) / GAP)
+				if r < 0 or r >= N or absf(p.y - Y0 - r * GAP) > 0.026 or p.z > -0.05:
+					continue
+				var c := Vector2(p.x, p.z + 0.47)
+				var b: int = int(fposmod(c.angle(), TAU) / TAU * 71.99)
+				if c.length() > far[r][b]:
+					far[r][b] = c.length()
+					var l: Array = []
+					for j in k:
+						if bw[i * k + j] > 0.0:
+							l.append([bi[i * k + j], bw[i * k + j]])
+					sel[r][b] = [v[i], l]
+		_make()
+
+	func _process(_dt: float) -> void:
+		tick += 1
+		if tick == 3:
+			pick()
+		elif tick > 3 and tick % 2 == 0:
+			_make()
+
+	func _make() -> void:
+		var xf: Array = _xf()
+		var V := PackedVector3Array()
+		var I := PackedInt32Array()
+		var NN := PackedVector3Array()
+		for r in N:
+			var y: float = Y0 + r * GAP
+			var pt := PackedVector2Array()
+			for q in sel[r]:
+				if q == null:
+					continue
+				var p := Vector3.ZERO
+				for w in q[1]:
+					p += (xf[w[0]] as Transform3D) * (q[0] as Vector3) * w[1]
+				pt.append(Vector2(p.x, p.z))
+			# ظهر الكرسي
+			for x in [-0.2555, 0.2555]:
+				for z in [-0.6925, -0.6575]:
+					pt.append(Vector2(x, z))
+			var h: PackedVector2Array = Geometry2D.convex_hull(pt)
+			if h.size() < 4:
+				continue
+			var big: Array = Geometry2D.offset_polygon(h, R + 0.003 + slack, Geometry2D.JOIN_ROUND)
+			if big.is_empty():
+				continue
+			h = big[0]
+			var n: int = h.size()
+			var b0: int = V.size()
+			for i in n:
+				var t: Vector2 = (h[(i + 1) % n] - h[(i + n - 1) % n]).normalized()
+				var u := Vector3(t.y, 0, -t.x)
+				var c := Vector3(h[i].x, y + 0.005 * sin(TAU * i / n * 2.0 + r * 1.7), h[i].y)
+				for j in 6:
+					var a: float = TAU * j / 6.0
+					var d: Vector3 = u * cos(a) + Vector3.UP * sin(a)
+					V.append(c + d * R)
+					NN.append(d)
+			for i in n:
+				for j in 6:
+					var p0: int = b0 + i * 6 + j
+					var p1: int = b0 + i * 6 + (j + 1) % 6
+					var p2: int = b0 + (i + 1) % n * 6 + j
+					var p3: int = b0 + (i + 1) % n * 6 + (j + 1) % 6
+					I.append_array([p0, p2, p1, p1, p2, p3])
+		if V.is_empty():
+			return
+		var A: Array = []
+		A.resize(Mesh.ARRAY_MAX)
+		A[Mesh.ARRAY_VERTEX] = V
+		A[Mesh.ARRAY_NORMAL] = NN
+		A[Mesh.ARRAY_INDEX] = I
+		var ms := ArrayMesh.new()
+		ms.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A)
+		mesh = ms
 
 
-# حبل يلف على صدره وإيديه وظهر الكرسي سوا، من برّه كلهم
 func _rope(m: Man) -> Node3D:
-	m._girth()
-	var n := MeshInstance3D.new()
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in 4:
-		var y: float = ROPE[0] + 0.050 * r
-		var g := Vector3(ROPE[1], m._front() + ROPE[2], 0.285)
-		var p: Array = []
-		for i in 41:
-			var a: float = TAU * i / 40.0
-			var c: float = cos(a)
-			var s: float = sin(a)
-			var k: float = pow(pow(absf(c), 2.6) + pow(absf(s), 2.6), -1.0 / 2.6)
-			p.append(Vector3(c * k * g.x, y + 0.006 * sin(a * 2.0 + r), s * k * (g.y if s > 0.0 else g.z)))
-		for i in 40:
-			var d: Vector3 = (p[i + 1] - p[i]).normalized()
-			var u: Vector3 = d.cross(Vector3.UP).normalized()
-			for j in 6:
-				var b0: float = TAU * j / 6.0
-				var b1: float = TAU * (j + 1) / 6.0
-				var o0: Vector3 = (u * cos(b0) + Vector3.UP * sin(b0)) * 0.0095
-				var o1: Vector3 = (u * cos(b1) + Vector3.UP * sin(b1)) * 0.0095
-				for v in [p[i] + o0, p[i + 1] + o0, p[i + 1] + o1, p[i] + o0, p[i + 1] + o1, p[i] + o1]:
-					st.add_vertex(v)
-	st.generate_normals()
-	var mt := StandardMaterial3D.new()
-	mt.albedo_color = Color("b8a27a")
-	mt.roughness = 1.0
-	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
-	st.set_material(mt)
-	n.mesh = st.commit()
+	var n := Rope.new()
+	n.setup(m)
 	m.add_child(n)
-	n.position.z = -0.43 + 0.0
 	return n
 
 
@@ -1220,6 +1320,8 @@ func _loyal(q: Dictionary) -> bool:
 	room.add_child(ch_n)
 	var me: Man = T()._actor(game.look())
 	_sit(me, at)
+	if T().girl():
+		ch_n.position.y = -0.021
 	_rope(me)
 	var ab: Man = T()._actor(l_raad())
 	ab.global_position = at + Vector3(0.3, 0, 1.55)
@@ -1273,7 +1375,7 @@ func _loyal(q: Dictionary) -> bool:
 		game.ui.gate._at(bar, 0.5, 1, Rect2(-150, -56, 300 * mash, 12))
 		me.global_position = at + Vector3(0, 0, 0.43)
 		me.tied = 1.0 - mash * 0.4
-		rp.position.x = sin(t0 * 23.0) * 0.012 * minf(1.0, mash * 3.0)
+		rp.slack = mash * 0.05
 		cam_at(at + Vector3(1.1, 1.35, 2.0), at + Vector3(0, 0.95, 0), 42.0)
 	await fade()
 	win.queue_free()
@@ -1733,7 +1835,7 @@ func _roof(foot: Vector3) -> void:
 		{"len": 4.6, "tick": func(u: float, _d: float) -> void:
 			me.global_position = foot + B * Vector3(0, 0, -0.42) + Vector3(0, 0.4 + 1.25 * u, 0)
 			me.act_step(false)
-			cam_at(foot + B * Vector3(2.8 - 0.2 * u, 0, -3.6) + up * (1.2 + 1.35 * u), me.global_position + up * 1.0, 46.0)},
+			cam_at(foot + B * Vector3(3.0 - 0.2 * u, 0, -3.9) + up * (1.9 + 1.35 * u), me.global_position + up * 1.45, 48.0)},
 		{"len": 3.0, "do": func() -> void:
 			me.act_stop()
 			put.call(me, rf.call(0.0, -4.4), sh.global_position), "tick": func(u: float, dt: float) -> void:

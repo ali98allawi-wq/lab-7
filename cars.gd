@@ -21,7 +21,7 @@ const DATA := {
 	"tour": {"n": "Nomad", "t": "ماطور سفر", "v": 0.8, "mx": 190.0, "acc": 6.4, "art": "tour", "top": 1.3, "seat": [0, 0.90, -0.40], "grip": [0.37, 1.08, 0.13], "peg": [0.25, 0.38, 0.10], "lean": 0.12, "l": 1.2, "w": 0.5, "side": 1.4},
 	"race": {"n": "Gale", "t": "ماطور سباق", "v": 1.2, "mx": 285.0, "acc": 10.5, "art": "race", "top": 1.15, "seat": [0, 0.95, -0.34], "grip": [0.33, 0.92, 0.32], "peg": [0.20, 0.46, -0.16], "lean": 0.62, "l": 1.0, "w": 0.4, "side": 1.3},
 	"taxi": {"n": "City Cab", "t": "تكسي", "v": 0.5, "mx": 150.0, "acc": 5.0, "art": "taxi", "floor": 0.22, "rec": -0.3, "seat": [0.36, 0.55, -0.22], "back": [-0.42, 0.55, -1.10], "l": 2.4, "w": 1.0, "top": 1.45, "side": 1.75},
-	"tipper": {"n": "Hauler", "t": "شاحنة", "v": 6.0, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.9, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
+	"tipper": {"n": "Hauler", "t": "شاحنة", "v": 6.0, "mx": 95.0, "acc": 2.6, "art": "tipper", "floor": 1.36, "rec": -0.05, "seat": [0.66, 1.80, 2.72], "back": [-0.66, 1.9, 2.72], "l": 4.0, "w": 1.35, "top": 3.2, "side": 2.4},
 	"semi": {"n": "Roadmaster", "t": "رأس تريلة", "v": 7.0, "mx": 125.0, "acc": 3.2, "art": "semi", "floor": 1.22, "rec": -0.05, "seat": [0.52, 1.60, 0.70], "back": [-0.52, 1.60, 0.70], "l": 3.85, "w": 1.3, "top": 3.4, "side": 2.4},
 }
 const TWO := ["bike", "scooter", "chopper", "tour", "race"]
@@ -511,6 +511,9 @@ func _mount(n: Node3D, kind: String, seat: Vector3) -> void:
 
 
 # السگف فوگ راس السايق والراكب الي ورا. الي راسه يطلع ينزل بمقعده ويرجع ليورا
+static var RIM_Y: float = 0.02
+static var RIM_Z: float = -0.122
+const SW_UP := {"classic": [0.07, 0.03], "roadster": [0.065, 0.025], "semi": [0.07, 0.04], "suv": [0.042, 0.015], "pickup": [0.02, 0.01], "tipper": [0.22, 0.03]}
 const ROOF := {"sedan": [1.32, 1.18], "taxi": [1.32, 1.18], "sport": [1.07, 1.07], "royal": [1.58, 1.46]}
 
 
@@ -723,10 +726,16 @@ func make_player(c: Dictionary, look: Dictionary, lv: int = -1) -> Node3D:
 	var fl: float = d["floor"]
 	var ft: Array = _fit(kind, false, d["rec"])
 	seat.y -= float(ft[0])
-	var man2: Node3D = _rider(look, seat, [], [Vector3(seat.x + 0.13, fl, seat.z + 0.74), Vector3(seat.x - 0.13, fl, seat.z + 0.76)], ft[2])
+	# الركب مفتوحة شوية، والستيرن مرفوع: ما يدخل بالفخذ
+	var man2: Node3D = _rider(look, seat, [], [Vector3(seat.x + 0.185, fl, seat.z + 0.76), Vector3(seat.x - 0.185, fl, seat.z + 0.78)], ft[2])
 	hull.add_child(man2)
 	var sw: Array = g.get_meta("sw")
-	man2.set_meta("h", [Vector3(sw[0].position.x + 0.15, sw[0].position.y + 0.02, sw[0].position.z - 0.10), Vector3(sw[0].position.x - 0.15, sw[0].position.y + 0.02, sw[0].position.z - 0.10)])
+	sw[0].position += Vector3(0, SW_UP.get(kind, [0.0, 0.0])[0], SW_UP.get(kind, [0.0, 0.0])[1])
+	# المعصم على حافة الستيرن من جهة السايق، والأصابع تلف عليها
+	var rr: float = 0.205 if kind in ["tipper", "semi"] else (0.175 if kind == "sport" else 0.195)
+	man2.set_meta("rim", rr)
+	var ry: float = 0.05 if kind == "sport" else RIM_Y
+	man2.set_meta("h", [Vector3(sw[0].position.x + rr, sw[0].position.y + ry, sw[0].position.z + RIM_Z), Vector3(sw[0].position.x - rr, sw[0].position.y + ry, sw[0].position.z + RIM_Z)])
 	_sit_at(man2, seat, ft[1])
 	g.set_meta("driver", man2)
 	_mount(man2, kind, seat)
@@ -1061,9 +1070,9 @@ static func roll(n: Node3D, spin: float, steer: float, v: float, on: bool) -> fl
 	if not two and man.has_meta("h"):
 		# اليدين تلف ويه الستيرن
 		var c: Vector3 = ((man.get_meta("h")[0] + man.get_meta("h")[1]) * 0.5 - man.position) / man.scale.x
-		var a: float = clampf(steer * 1.1, -1.2, 1.2)
+		var a: float = clampf(steer * 0.9, -0.62, 0.62)
 		for i in 2:
-			var s: float = 0.16 if i == 0 else -0.16
+			var s: float = float(man.get_meta("rim", 0.16)) / man.scale.x * (1.0 if i == 0 else -1.0)
 			man.grips[i] = c + Vector3(cos(a) * s, -sin(a) * s, 0)
 	if not two:
 		return steer * minf(1.0, absf(v) / 20.0) * 0.012 if on else 0.0

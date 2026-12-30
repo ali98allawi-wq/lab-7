@@ -1219,6 +1219,8 @@ func part(k: String) -> void:
 			await p_sea()
 		"quest":
 			await p_quest()
+		"cabin":
+			await p_cabin()
 		"zoo":
 			await p_zoo()
 		"nour":
@@ -2952,6 +2954,37 @@ func p_quest() -> void:
 	Q.fresh()
 
 
+# السايق والراكب بكل سيارة من قريب: ماكو شي داخل بشي
+func p_cabin() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.pad.visible = false
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.05, 12.0)
+	g.world.stream(o, true)
+	g.put_me(o + Vector3(12, 0.3, 0), 0.0)
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 46.0
+	pc.near = 0.02
+	for k in g.Data.CARS:
+		var c: Node3D = g.cars.make_player({"k": k, "c": "8a2430", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}, g.look(), 1)
+		g.add_child(c)
+		c.global_position = o
+		await wait(0.3)
+		var d: Node3D = c.get_meta("driver")
+		var p: Vector3 = d.global_position
+		pc.make_current()
+		pc.look_at_from_position(p + Vector3(-0.55, 1.05, 1.35), p + Vector3(0, 0.75, 0.25))
+		await shot("cab_%s_a" % k)
+		pc.look_at_from_position(p + Vector3(1.25, 1.0, 0.35), p + Vector3(0, 0.72, 0.25))
+		await shot("cab_%s_b" % k)
+		c.queue_free()
+		await wait(0.05)
+	g.cam.make_current()
+	pc.queue_free()
+	g.pad.visible = true
+
+
 func p_zoo() -> void:
 	g.ui.close()
 	g.world.hour = 11.0
@@ -3450,6 +3483,7 @@ func p_fix() -> void:
 # الماطور: ما ينقلب، ما يطير، ما يبطّي باللفة، الواگف يبقى واگف، والإيد على المقود
 func p_moto() -> void:
 	g.ui.close()
+	g.S["lic"] = {"car": 1, "moto": 1, "bike": 1, "truck": 1, "taxi": 1}
 	g.world.hour = 11.0
 	for q in g.life.tr:
 		q["n"].queue_free()

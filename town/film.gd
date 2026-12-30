@@ -127,6 +127,9 @@ func play(c: Dictionary, s: Array, end: Callable, nm: Dictionary = {}) -> void:
 	cast = c
 	names = nm
 	steps = s
+	# العنوان الكبير ما يجي فوگ وجه الممثل
+	if game.ui.bigl != null and is_instance_valid(game.ui.bigl):
+		game.ui.bigl.queue_free()
 	fin = end
 	on = true
 	i = -1
@@ -347,7 +350,8 @@ var lamp: OmniLight3D = null
 
 
 func _lamp() -> void:
-	var n: float = clampf(float(game.world.night), 0.0, 1.0)
+	# بالليل، وبعد من الشمس واطية والوجه بالظل
+	var n: float = maxf(clampf(float(game.world.night), 0.0, 1.0), 0.75 * smoothstep(7.6, 6.2, absf(game.world.hour)) if game.world.hour < 12.0 else 0.75 * smoothstep(16.8, 18.2, game.world.hour))
 	if lamp == null:
 		lamp = OmniLight3D.new()
 		lamp.light_color = Color("ffe6c8")
