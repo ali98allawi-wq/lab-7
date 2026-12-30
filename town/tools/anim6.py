@@ -211,7 +211,7 @@ def clear(k):
             g=(np.maximum(step(v[:,2]+.022),step(v[:,2]-.022)) if st else 0)+R0y; need[i]=max(0,(g-v[:,1]).max()+(.010 if spv[i,e]>1.5 else .002))
         c=con[:,e]; md='wrap' if lp else 'nearest'; w=need.copy()
         if need.max()>0:
-            x=need[:-1] if lp else need; y=np.maximum(gf(mf(x,3,mode=md),.9,mode=md),x); w=np.concatenate([y,y[:1]]) if lp else y
+            x=need[:-1] if lp else need; y=gf(mf(x,7,mode=md),1.8,mode=md) if st else np.maximum(gf(mf(x,3,mode=md),.9,mode=md),x); w=np.concatenate([y,y[:1]]) if lp else y
         sh[~c,e]=w[~c]
     D=D.copy(); D[:,1]-=.007; a['D']=D
     for i in range(n):
@@ -221,4 +221,16 @@ def clear(k):
     a['Q']=Q; print('clear',k,'shift cm',(sh.min()*100).round(1),(sh.max()*100).round(1),'stance frames',con.sum(0))
 for k in list(A_):
     if k!='idle': clear(k); clear(k)
+
+def calm(k,sg=1.3):
+    from scipy.ndimage import gaussian_filter1d as gf
+    a=A_[k]; Q=a['Q']; n=len(Q)-1; V=[skin(SOLE,Q[i],a['D'][i]) for i in range(n)]
+    for e,s in enumerate(('_l','_r')):
+        m=sl if e==0 else ~sl; b=np.array([v[m].mean(0) for v in V]); per=np.array([0,a['vy']*a['l'],a['v']*a['l']]); sp=np.linalg.norm(np.concatenate([b[1:],b[:1]+per])-b,axis=1)*30; w=gf((sp>.35).astype(float),.8,mode='wrap')[:,None]
+        for j in ('thigh','calf','foot'):
+            q=Q[:n,ix[j+s]].copy()
+            for i in range(1,n): q[i]*=np.sign((q[i]*q[i-1]).sum()) or 1
+            z=gf(q,sg,axis=0,mode='wrap') if (q[0]*q[-1]).sum()>0 else q; r=q*(1-w)+z*w; Q[:n,ix[j+s]]=r/np.linalg.norm(r,axis=1,keepdims=True)
+    Q[-1]=Q[0]
+calm('st_up'); calm('st_dn'); calm('st_up'); calm('st_dn')
 import pickle; pickle.dump({'A':A_,'bones':BN,'at':[a.tolist() for a in at]},open('/tmp/ch/anim6.pkl','wb'))
