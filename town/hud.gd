@@ -303,6 +303,7 @@ func _spots() -> Dictionary:
 			d["s%d" % i] = [Vector2(w / 2.0 + (i - 2) * 72.0, y), 31.0]
 	if game.mode != "boat":
 		d["dots"] = [_r(1110, 392), 33.0 * b]
+	d["view"] = [_l(44, 684), 23.0]
 	# التحدث دايماً، واللاسلكي فوگه للي بفصيل أو عصابة
 	if game.voice != null:
 		d["talk"] = [_r(1212, 432), 32.0 * b]
@@ -330,19 +331,19 @@ func _spots() -> Dictionary:
 	if riding:
 		d["exit"] = [_r(1214, 536), 38.0 * b]
 		return d
-	# البوكس كبير بالزاوية، والقفز صغير فوگه
-	d["hit"] = [_r(1172, 596), 66.0 * b]
-	d["jump"] = [_r(1186, 472), 40.0 * b]
+	# البوكس كبير بالنص، وعلى يمينه من فوگ لجوّه: المايك، باب السيارة، القفز. وفوگه اللاسلكي والنقاط
+	d["hit"] = [_r(1082, 574), 68.0 * b]
+	d["jump"] = [_r(1226, 664), 34.0 * b]
 	if game.Gun.G.has(game.held_k) and game.mode == "walk":
-		d["aim"] = [_r(1040, 648), 40.0 * b]
-		d["load"] = [_r(952, 664), 32.0 * b]
-	d["dots"] = [_r(1086, 446), 33.0 * b]
+		d["aim"] = [_r(960, 604), 38.0 * b]
+		d["load"] = [_r(984, 684), 32.0 * b]
+	d["dots"] = [_r(1130, 440), 33.0 * b]
 	if d.has("talk"):
-		d["talk"] = [_r(1212, 384), 32.0 * b]
+		d["talk"] = [_r(1226, 480), 35.0 * b]
 	if d.has("walkie"):
-		d["walkie"] = [_r(1212, 304), 32.0 * b]
+		d["walkie"] = [_r(1034, 440), 33.0 * b]
 	if can_ride or can_boat or can_climb:
-		d["ride"] = [_r(1040, 584), 44.0 * b]
+		d["ride"] = [_r(1226, 574), 34.0 * b]
 	return d
 
 
@@ -351,7 +352,7 @@ func pills() -> Array:
 	var o: Array = []
 	if driving or room or riding or not only.is_empty() or wheel != "":
 		return o
-	var e: Vector2 = _r(1040, 446)
+	var e: Vector2 = _r(988 if game.voice.team() else 1084, 440)
 	for i in mini(near.size(), 3):
 		var w: float = font.get_string_size(str(near[i][2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 72.0
 		o.append([near[i], Rect2(e.x - w, e.y - 24.0 - 56.0 * i, w, 48.0)])
@@ -373,7 +374,7 @@ func wheel_items() -> Array:
 		if float(q.get("e", 1.0)) < 0.12 or float(q.get("f", 1.0)) <= 0.0:
 			l.insert(4, ["w_tow", "tow", "السطحة", false])
 		return l
-	var o: Array = [["w_friend", "user", "إضافة صديق", false], ["w_cam", "cam", "الكاميرا", false]]
+	var o: Array = [["w_friend", "user", "إضافة صديق", false]]
 	if game.mode == "walk":
 		o.append(["w_move", "smile", "الحركات", false])
 	var song: bool = game.fm >= 0 or game.tunes.on
@@ -625,12 +626,15 @@ func _zoom() -> float:
 
 func _ring(c: Vector2, r: float, k: String, lit: bool = false) -> void:
 	var on: float = clampf(float(hot.get(k, 0.0)), 0.0, 1.0)
-	draw_circle(c, r, Color(0.04, 0.05, 0.07, 0.38))
+	draw_circle(c, r, Color(0.04, 0.05, 0.07, 0.30))
 	if lit:
 		draw_circle(c, r, Color(GOLD, 0.24))
 	if on > 0.0:
 		draw_circle(c, r, Color(GOLD, 0.42 * on))
-	draw_arc(c, r, 0, TAU, 56, Color(1, 1, 1, 0.34).lerp(GOLD, maxf(on, 0.8 if lit else 0.0)), 2.0, true)
+	# إطار رفيع، ألمع من فوگ
+	var rim: Color = Color(1, 1, 1, 0.26).lerp(GOLD, maxf(on, 0.8 if lit else 0.0))
+	draw_arc(c, r, 0, TAU, 56, rim, 2.0, true)
+	draw_arc(c, r, -PI * 0.86, -PI * 0.14, 28, Color(rim, minf(1.0, rim.a + 0.22)), 2.0, true)
 
 
 # زر مربع صغير
@@ -690,15 +694,19 @@ func _draw() -> void:
 		if k.length() == 2:
 			_slot(c, r, int(k.right(1)))
 			continue
-		var lit: bool = (k == "lamp" and game.lamp_on) or (k == "radio" and (game.fm >= 0 or game.tunes.on)) or (k == "hand" and held.has(k)) or (k == "slots" and slots_on) or (k == "dots" and wheel != "") or (k in ["talk", "walkie"] and game.voice.on)
+		var lit: bool = (k == "lamp" and game.lamp_on) or (k == "radio" and (game.fm >= 0 or game.tunes.on)) or (k == "hand" and held.has(k)) or (k == "slots" and slots_on) or (k == "dots" and wheel != "") or (k in ["talk", "walkie"] and game.voice.on == k)
 		if k in SQ:
 			_box(c, r, k, lit)
 		else:
 			_ring(c, r, k, lit)
-		var nm: String = {"act": "smile", "jump": "leap", "view": "cam", "ride": "climb" if can_climb else ("boat" if can_boat else "car"), "dots": "close" if wheel != "" else "dots"}.get(k, k)
+		var nm: String = {"act": "smile", "jump": "jump2", "view": "cam", "exit": "exit" if game.mode == "boat" else "door2", "ride": "climb" if can_climb else ("boat" if can_boat else "door2"), "dots": "close" if wheel != "" else "dots2"}.get(k, k)
 		if k == "hit":
-			nm = "stone" if game.held_k == "stone" else ("bullet" if game.Gun.G.has(game.held_k) else "fist")
-		icon(self, nm, c, r * (1.22 if not k in SQ else 1.34))
+			nm = "stone" if game.held_k == "stone" else ("bullet" if game.Gun.G.has(game.held_k) else "hit2")
+		var me_on: bool = k in ["talk", "walkie"] and game.voice.on == k
+		icon(self, nm, c, r * (1.34 if k in SQ else (1.0 if k == "hit" and nm == "hit2" else 1.22)), Color("ffe27a") if me_on else Color(1, 1, 1, 0.92))
+		# أحچي هسه: سماعة صفرة فوگ الزر
+		if me_on:
+			icon(self, "spk", c - Vector2(0, r + 21.0 * big), 32.0 * big, Color("ffd400"))
 		if k == "update" and game.live.has():
 			draw_circle(c + Vector2(20, -19), 7, Color("2fbf71"))
 		if k == "chat" and game.net != null:
@@ -806,7 +814,7 @@ func _cross() -> void:
 		for d in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			draw_line(o + d * 7.0, o + d * 15.0, Color(1.0, 0.35, 0.30, g.mark_t / 0.18), 3.0, true)
 	var q: Dictionary = g.mine(game.held_k)
-	var p: Vector2 = _r(1000, 592)
+	var p: Vector2 = _r(996, 542)
 	word(self, p, "%d / %d" % [int(q.get("n", 0)), int(game.S["ammo"].get(game.held_k, 0))], 24, Color("ff7b6b") if int(q.get("n", 0)) <= 5 else Color.WHITE, 3)
 
 

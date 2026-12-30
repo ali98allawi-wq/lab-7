@@ -1,8 +1,10 @@
 extends Node
 # زر التحدث (للي قريب) واللاسلكي (للفصيل أو العصابة). الصوت 8 كيلو هرتز مضغوط أربع مرات
-# LIVE = false: الأزرار تبين بس وما تشتغل. الصلاحيات والمايك موجودين بالتطبيق، فالتشغيل يجي بتحديث بدون نسخة جديدة
+# المايك يوصل لكل واحد بمسافة 10 أمتار. اللاسلكي يوصل لكل الفصيل أو العصابة وين ما چانوا
+# false: الزر يبين بس وما يشتغل. الصلاحيات والمايك موجودين بالتطبيق، فالتشغيل يجي بتحديث بدون نسخة جديدة
 
-const LIVE := false
+const LIVE := {"talk": false, "walkie": false}
+const FAR := 10.0
 
 const RATE := 8000
 const PART := 2000
@@ -11,7 +13,8 @@ const JUMP := [-1, -1, -1, -1, 2, 4, 6, 8]
 var game: Node = null
 var mic: AudioStreamPlayer = null
 var cap: AudioEffectCapture = null
-var on: bool = false
+# أي زر ضاغط هسه: talk أو walkie أو فاضي
+var on: String = ""
 var said: float = 0.0
 var left: PackedFloat32Array = PackedFloat32Array()
 var pos: float = 0.0
@@ -40,9 +43,9 @@ static func can() -> bool:
 
 
 func press(k: String = "talk") -> void:
-	if on:
+	if on != "":
 		return
-	if not LIVE:
+	if not LIVE[k]:
 		game.snd.hit("click", 0.8)
 		game.ui.toast("اللاسلكي يشتغل قريباً" if k == "walkie" else "التحدث بالصوت يشتغل قريباً")
 		return
@@ -53,8 +56,7 @@ func press(k: String = "talk") -> void:
 		OS.request_permission("android.permission.RECORD_AUDIO")
 		game.ui.toast("اسمح للمايك، وبعدها اضغط مرة ثانية")
 		return
-	if pals() == 0:
-		game.ui.toast("ماكو أصدقاء بالمدينة هسه", true)
+	if k == "walkie" and not team():
 		return
 	if mic == null:
 		var b: int = AudioServer.bus_count
@@ -74,21 +76,21 @@ func press(k: String = "talk") -> void:
 	pos = 0.0
 	enc = [0, 0]
 	said = 0.0
-	on = true
+	on = k
 	game.snd.beep(false, 0.5)
 
 
 func release() -> void:
-	if not on:
+	if on == "":
 		return
-	on = false
 	_flush()
+	on = ""
 	mic.stop()
 	game.snd.beep(true, 0.4)
 
 
 func _process(dt: float) -> void:
-	if on:
+	if on != "" and cap != null:
 		said += dt
 		_take()
 		if said > 20.0:
@@ -128,7 +130,13 @@ func _flush() -> void:
 	var h: Array = enc.duplicate()
 	var b: PackedByteArray = pack(left, enc)
 	left = PackedFloat32Array()
-	game.net.cast("a", {"d": Marshalls.raw_to_base64(b), "h": h})
+	var o: Dictionary = {"k": on, "d": Marshalls.raw_to_base64(b), "h": h}
+	if on == "walkie":
+		o["tm"] = str(game.S["team"]["id"])
+	elif not game.flock.near_pal(game.here(), FAR + 4.0):
+		# ماكو أحد قريب: ما نرسل صوته لأحد
+		return
+	game.net.cast("a", o)
 
 
 # أربع بتات لكل عينة
@@ -187,10 +195,12 @@ static func open(b: PackedByteArray, st: Array) -> PackedVector2Array:
 
 # وصل كلام من صديق
 func hear(i: String, d: Dictionary) -> void:
-	if not LIVE:
-		return
+	var k: String = str(d.get("k", ""))
 	var o: Dictionary = game.net.others.get(i, {})
-	if o.is_empty() or o["no"] or not game.ui.pals.has("friends", o["pid"]) or game.ui.pals.has("mutes", o["pid"]):
+	if not LIVE.get(k, false) or o.is_empty() or o["no"] or game.ui.pals.has("mutes", o["pid"]):
+		return
+	var gap: float = (o["at"] as Vector3).distance_to(game.here())
+	if k == "talk" and gap > FAR or k == "walkie" and (not team() or str(d.get("tm", "")) != str(game.S["team"]["id"])):
 		return
 	var t: String = str(d.get("d", ""))
 	var h: Variant = d.get("h")
@@ -216,6 +226,8 @@ func hear(i: String, d: Dictionary) -> void:
 		talk[i] = {"p": p, "t": 2.0}
 		game.pad.queue_redraw()
 	talk[i]["t"] = 2.0
+	# الصوت القريب يخف ويه المسافة، واللاسلكي ثابت
+	talk[i]["p"].volume_db = 5.0 if k == "walkie" else linear_to_db(lerpf(1.7, 0.35, clampf(gap / FAR, 0.0, 1.0)))
 	var pb: AudioStreamGeneratorPlayback = talk[i]["p"].get_stream_playback()
 	var f: PackedVector2Array = open(b, h)
 	if pb.can_push_buffer(f.size()):

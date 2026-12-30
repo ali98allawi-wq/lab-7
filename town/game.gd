@@ -280,6 +280,62 @@ func _keep_cars() -> void:
 				q["at"] = [snappedf(p.x, 0.1), snappedf(p.y, 0.01), snappedf(p.z, 0.1), snappedf(atan2(f.x, f.z), 0.01)]
 
 
+signal intro_done()
+var intro_n: CanvasLayer = null
+
+
+# شعار اللعبة أول ما تفتح: فيديو خمس ثواني بصوته. لمسة تتخطاه
+func _intro() -> Signal:
+	var f: String = "res://data/intro.ogv"
+	if DisplayServer.get_name() == "headless" or not FileAccess.file_exists(f):
+		return intro_done
+	intro_n = CanvasLayer.new()
+	intro_n.layer = 20
+	intro_n.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(intro_n)
+	var bg := ColorRect.new()
+	bg.color = Color(0, 0.004, 0.012)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	intro_n.add_child(bg)
+	var ar := AspectRatioContainer.new()
+	ar.ratio = 16.0 / 9.0
+	ar.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.add_child(ar)
+	var st := VideoStreamTheora.new()
+	st.file = f
+	var v := VideoStreamPlayer.new()
+	v.stream = st
+	v.expand = true
+	v.bus = "fx"
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# حواف الفيديو تذوب بالخلفية بالشاشات الطويلة
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nvoid fragment() { COLOR.a *= smoothstep(0.0, 0.14, min(UV.x, 1.0 - UV.x)) * smoothstep(0.0, 0.05, min(UV.y, 1.0 - UV.y)); }"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	v.material = m
+	ar.add_child(v)
+	var end := func() -> void:
+		if intro_n == null or intro_n.has_meta("end"):
+			return
+		intro_n.set_meta("end", true)
+		var tw: Tween = intro_n.create_tween()
+		tw.tween_property(bg, "modulate:a", 0.0, 0.35)
+		tw.tween_callback(func() -> void:
+			intro_n.queue_free()
+			intro_n = null
+			intro_done.emit())
+	v.finished.connect(end)
+	bg.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventScreenTouch and e.pressed or e is InputEventMouseButton and e.pressed:
+			end.call())
+	# احتياط: جهاز ما يگدر يشغل الفيديو ما يعلگ
+	get_tree().create_timer(7.0, true, false, true).timeout.connect(end)
+	v.play()
+	return intro_done
+
+
 func _ready() -> void:
 	randomize()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
@@ -310,10 +366,15 @@ func _ready() -> void:
 	acc.game = self
 	add_child(acc)
 	acc.setup()
+	# الشعار يمشي، وبنفس الوقت نسأل عن التحديث
+	var film: Signal = _intro()
 	ui.loading(0.02)
 	await _tick()
 	live.bell()
-	if await live.first():
+	var old: bool = await live.first()
+	if intro_n != null:
+		await film
+	if old:
 		return
 	ui.loading(0.05)
 	await _tick()
@@ -1159,8 +1220,6 @@ func _tap(k: String) -> void:
 		"w_friend":
 			pad.wheel = ""
 			ui.pals.around()
-		"w_cam":
-			cam_far = (cam_far + 1) % 3
 		"w_car":
 			pad.wheel = "car"
 		"w_back":

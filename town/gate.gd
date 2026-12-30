@@ -264,8 +264,14 @@ func title() -> void:
 	var logo := VBoxContainer.new()
 	logo.add_theme_constant_override("separation", -8)
 	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	w.add_child(_at(logo, 0, 0, Rect2(44, 18, 460, 130)))
-	var l1: Label = ui.lab(logo, "Akkr Start", 60, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+	w.add_child(_at(logo, 0, 0, Rect2(162, 24, 460, 130)))
+	var sg := TextureRect.new()
+	sg.texture = ui.Pages.tex("logo")
+	sg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	sg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	w.add_child(_at(sg, 0, 0, Rect2(34, 16, 118, 128)))
+	var l1: Label = ui.lab(logo, "AKKR Stars", 60, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 	l1.add_theme_constant_override("shadow_offset_y", 3)
 	l1.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
 	ui.lab(logo, "المدينة الجديدة", 24, TXT, HORIZONTAL_ALIGNMENT_LEFT)

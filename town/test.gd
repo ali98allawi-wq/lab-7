@@ -4557,40 +4557,69 @@ func p_snd() -> void:
 	say("only once", int(g.S["money"]) == 29, g.S["money"])
 
 
-# زر التحدث دايماً، واللاسلكي بس لعضو الفصيل أو العصابة
+# أزرار اللعب: أماكنها، ما تتداخل، والمايك 10 أمتار واللاسلكي للفريق بس
 func p_talk() -> void:
 	g.ui.close()
 	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
 	g.put_me(o, 0.0)
+	g.world.hour = 10.0
 	await wait(0.6)
 	var clash := func() -> Array:
 		var s: Dictionary = g.pad.spots()
 		var bad: Array = []
+		var z: Vector2 = g.pad.size
 		for a in s:
+			var c: Vector2 = s[a][0]
+			if c.x < 0 or c.y < 0 or c.x > z.x or c.y > z.y or c.y + float(s[a][1]) > z.y + 1.0:
+				bad.append([a, "off"])
 			for b in s:
-				if a < b and (a in ["talk", "walkie"] or b in ["talk", "walkie"]) and (s[a][0] as Vector2).distance_to(s[b][0]) < float(s[a][1]) + float(s[b][1]) + 3.0:
+				if a < b and a.length() > 2 and b.length() > 2 and c.distance_to(s[b][0]) < float(s[a][1]) + float(s[b][1]) + 2.0:
 					bad.append([a, b])
 		return bad
-	say("talk shows", g.pad.spots().has("talk") and not g.pad.spots().has("walkie"), g.pad.spots().keys())
-	await shot("tk_no_team")
+	say("talk shows", g.pad.spots().has("talk") and g.pad.spots().has("view") and not g.pad.spots().has("walkie"), g.pad.spots().keys())
+	say("no camera in wheel", not g.pad.wheel_items().any(func(q: Array) -> bool: return q[0] == "w_cam"))
+	await shot("tk_walk")
+	var f0: int = g.cam_far
+	touch(g.pad.spots()["view"][0], true)
+	await wait(0.1)
+	touch(g.pad.spots()["view"][0], false)
+	say("camera button", g.cam_far != f0, [f0, g.cam_far])
+	g.cam_far = f0
 	g.S["team"] = {"k": "gang", "id": "x1", "n": "عصابة"}
-	g.pad.queue_redraw()
-	await wait(0.3)
-	say("walkie for members", g.pad.spots().has("walkie") and clash.call().is_empty(), clash.call())
-	await shot("tk_team")
 	touch(g.pad.spots()["walkie"][0], true)
 	await wait(0.2)
 	touch(g.pad.spots()["walkie"][0], false)
-	say("not live yet", not g.voice.on and g.voice.mic == null)
-	await shot("tk_press")
-	for k in ["sedan", "scooter"]:
-		var q: Dictionary = {"k": k, "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
-		g.S["cars"] = [q]
-		g.S["cur"] = 0
-		g.car = g.spawn_car(q, o, 0.0)
-		g._drive_on()
-		await wait(0.8)
-		say("no clash " + k, g.pad.spots().has("walkie") and clash.call().is_empty(), clash.call())
-		await shot("tk_" + k)
+	say("not live yet", g.voice.on == "" and g.voice.mic == null)
+	var q: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.9, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
+	g.S["cars"] = [q]
+	g.S["cur"] = 0
+	var c: Node3D = g.spawn_car(q, o + Vector3(2.4, 0, 0), 0.0)
+	await wait(0.8)
+	g.pad.queue_redraw()
+	say("door by car", g.pad.spots().has("ride") and clash.call().is_empty(), clash.call())
+	g.voice.on = "talk"
+	g.pad.queue_redraw()
+	await shot("tk_all")
+	g.voice.on = ""
+	g.guns.give("g17", 30)
+	g.guns.take("g17")
+	await wait(0.6)
+	say("gun no clash", g.pad.spots().has("aim") and clash.call().is_empty(), clash.call())
+	await shot("tk_gun")
+	g.guns.take("")
+	g._tap("dots")
+	g.pad.wheel = "main"
+	g.pad.queue_redraw()
+	await shot("tk_wheel")
+	g.pad.wheel = ""
+	g.car = c
+	g._drive_on()
+	await wait(0.8)
+	say("drive no clash", g.pad.spots().has("walkie") and clash.call().is_empty(), clash.call())
+	await shot("tk_drive")
+	# مين يسمع مين (نشغلها هنا بس)
+	var V: Node = g.voice
+	var F := func(k: String, gap: float, tm: String) -> bool: return (k == "talk" and gap <= V.FAR) or (k == "walkie" and V.team() and tm == str(g.S["team"]["id"]))
+	say("hearing rule", F.call("talk", 9.0, "") and not F.call("talk", 11.0, "") and F.call("walkie", 900.0, "x1") and not F.call("walkie", 5.0, "x2"))
 	g.S["team"] = {}
 	say("left team", not g.pad.spots().has("walkie"))

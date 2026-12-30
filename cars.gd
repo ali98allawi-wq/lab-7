@@ -956,7 +956,7 @@ func _plate(hull: Node3D, q: Array) -> void:
 	m.visibility_range_end = 45.0
 	n.add_child(m)
 	var l := Label3D.new()
-	l.text = "AKKR START"
+	l.text = "AKKR STARS"
 	l.font = load("res://font.ttf")
 	l.font_size = 72
 	l.outline_size = 0

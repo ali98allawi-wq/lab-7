@@ -472,7 +472,7 @@ func loading(k: float) -> void:
 	if bar == null:
 		win = gate.art("load")
 		bar = win.get_meta("bar")
-		(win.get_meta("head") as Label).text = "Akkr Start"
+		(win.get_meta("head") as Label).text = "AKKR Stars"
 		(win.get_meta("line") as Label).text = "نجهز المدينة"
 		(win.get_meta("num") as Label).text = "نسخة " + game.live.name_v()
 	bar.value = k
