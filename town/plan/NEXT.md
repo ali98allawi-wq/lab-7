@@ -152,3 +152,5 @@ Mask first. Includes all of the two lists above plus:
 - city 19 + APK 5.0.5 AKKR Stars published 30 Dec. mic live 10 m. folk.gd: _limbs/_wrap/_cuffs/_tuck/_shell/_bare = no gaps or poke-through (check: tools/wrist.gd). Blender: tools/chdump.gd -> ch.py (body), anim6.py (new motions, feet locked), seq.gd (records game poses), film.py (videos), audit.py (numbers). New motions NOT in the game until Ali has seen the video
 - city 20 published 30 Dec: tank 300 km / 20K, softer crashes, chase you can lose (p:chase, saga.gd _chasers).
 - WAITING for Ali's yes: town/plan/wait/man.gd.txt (real handshake, _clasp) replaces street/man.gd; town/plan/wait/cars.gd.txt (glossy paint, thinner door gaps) replaces cars.gd. Not in the game yet. Measure fps for the paint first.
+- city 21 published 30 Dec: real handshake, glossy paint, soft take sound for eating/drinking.
+- NEXT: Ali sends gun sounds (shot, hit, far shot). In gun.gd _sounds()/hear(): add <gun>_far and crossfade by distance, delay by 343 m/s.
