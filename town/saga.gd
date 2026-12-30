@@ -55,7 +55,12 @@ func T() -> Node3D:
 # يگدر يبدي هسه؟
 func open_now() -> bool:
 	var q: Dictionary = st()
-	return not T().girl() and int(game.S["tale"]) == -1 and q["c"] < CH.size() and int(game.S["lvl"]) >= int(CH[q["c"]][1])
+	return not T().girl() and int(game.S["tale"]) == -1 and q["c"] < CH.size() and int(game.S["lvl"]) >= int(CH[q["c"]][1]) and not rest()
+
+
+# بعد كل فصل رجل الظل يختفي لثاني يوم، حتى القصة ما تخلص بيوم واحد
+func rest() -> bool:
+	return int(st().get("d", 0)) >= game.quest.day()
 
 
 func step(dt: float) -> void:
@@ -91,6 +96,7 @@ func start() -> void:
 	if ok:
 		st()["c"] = ch + 1
 		st()["s"] = 0
+		st()["d"] = game.quest.day()
 	live = false
 	game.save()
 
@@ -1773,7 +1779,7 @@ func shake_at(a: Man, b: Man) -> void:
 func hug_gap(a: Man, b: Man) -> float:
 	a._girth()
 	b._girth()
-	return clampf(0.13 + a._front() + b._front(), 0.38, 0.405)
+	return clampf(a.HUG[0] + a._front() + b._front(), 0.27, 0.42)
 
 
 func hug_step(a: Man, b: Man, u: float) -> void:
@@ -1784,6 +1790,8 @@ func hug_step(a: Man, b: Man, u: float) -> void:
 		var m: Man = q[0]
 		m.global_position = hc[0] + (hc[1] as Vector3) * d * 0.5 * float(q[1])
 		T_face(m, hc[0])
+		# كل واحد شوية على يمينه، حتى الراسين يصيرون يم بعض
+		m.global_position -= m.global_basis.x * float(m.HUG[1]) * 0.5 * k * (0.35 if absf(a.sk.get_bone_global_pose(m.ARM_L).origin.y - b.sk.get_bone_global_pose(m.ARM_L).origin.y) > 0.035 else 1.0)
 		m.state("stop")
 		m.hug_d = d
 		m.hug_m = b if m == a else a
@@ -1959,6 +1967,8 @@ func page(v: Node, back: Callable) -> void:
 				why = "مستوى %d" % int(c[1])
 			elif live:
 				why = "إلغاء"
+			elif rest():
+				why = "باچر"
 			elif q["s"] > 0:
 				why = "كمّل"
 			var b: Button = ui.btn(r, why, func() -> void:

@@ -512,7 +512,123 @@ var fist: Array[float] = [0.0, 0.0]
 var fist_to: Array[float] = [0.0, 0.0]
 
 
+# ============ الأصابع الحقيقية ============
+# لكل إيد 21 رقم: كل إصبع [الأصل، النص، الراس، الفتحة]، وبعدها الإبهام [دوران 3، النص، الراس]
+const HF := 28
+const LOOSE := [0.16, 0.26, 0.16, 0.0, 0.24, 0.34, 0.20, 0.0, 0.31, 0.40, 0.24, 0.0, 0.36, 0.44, 0.26, 0.0, 0.12, 0.0, 0.10, 0.12, 0.18]
+const FIST := [1.30, 1.60, 0.90, 0.0, 1.32, 1.62, 0.90, 0.0, 1.34, 1.62, 0.90, 0.0, 1.36, 1.60, 0.90, 0.0, 0.05, 0.48, 0.0, 0.60, 0.60]
+static var hax: Dictionary = {}
+var hp: Array = []
+var hp_to: Array = [null, null]
+var hp_w: Array[float] = [0.0, 0.0]
+
+
+func _rig() -> bool:
+	return av != "" and av.begins_with("mh_") and sk.get_bone_count() >= HF + 30
+
+
+func _set_fingers(i: int, q: Array) -> void:
+	var b: String = av.substr(3)
+	if not hax.has(b):
+		var o: Array = []
+		var N: Dictionary = folk.hand()
+		for s in 2:
+			var l: Array = []
+			for f in 5:
+				var a: Array = N["a"][b][s][f]
+				var x := Vector3(a[0], a[1], a[2]).normalized()
+				var j0: Array = N["j"][b][s][f * 3]
+				var j1: Array = N["j"][b][s][15 + f]
+				l.append([x, x.cross(Vector3(j1[0] - j0[0], j1[1] - j0[1], j1[2] - j0[2])).normalized()])
+			o.append(l)
+		hax[b] = o
+	var A: Array = hax[b][i]
+	var n: int = HF + i * 15
+	var sg: float = 1.0 if i == 0 else -1.0
+	for f in 4:
+		var x: Vector3 = A[f][0]
+		sk.set_bone_pose_rotation(n + f * 3, Quaternion(A[f][1], float(q[f * 4 + 3]) * sg) * Quaternion(x, -float(q[f * 4])))
+		sk.set_bone_pose_rotation(n + f * 3 + 1, Quaternion(x, -float(q[f * 4 + 1])))
+		sk.set_bone_pose_rotation(n + f * 3 + 2, Quaternion(x, -float(q[f * 4 + 2])))
+	var t := Vector3(q[16], float(q[17]) * sg, float(q[18]) * sg)
+	sk.set_bone_pose_rotation(n + 12, Quaternion(t.normalized(), t.length()) if t.length() > 0.001 else Quaternion.IDENTITY)
+	sk.set_bone_pose_rotation(n + 13, Quaternion(A[4][0], float(q[19])))
+	sk.set_bone_pose_rotation(n + 14, Quaternion(A[4][0], float(q[20])))
+
+
+func _curl_real(dt: float) -> void:
+	if hp.is_empty():
+		hp = [LOOSE.duplicate(), LOOSE.duplicate()]
+		for i in 2:
+			_set_fingers(i, hp[i])
+	for i in 2:
+		var c: Vector3 = fg_to[i]
+		var to: Array = LOOSE
+		if hp_to[i] != null:
+			to = hp_to[i]
+		elif fist_to[i] > 0.0:
+			to = FIST
+		elif c != Vector3.ZERO:
+			to = []
+			for f in 4:
+				to.append_array([c.x + 0.03 * f, c.y + 0.02 * f, c.y * 0.6, 0.0])
+			to.append_array([0.10, 0.12 * c.z, 0.05, c.z * 0.5, c.z * 0.5])
+		var k: float = minf(1.0, dt * (16.0 if hp_to[i] != null else 9.0))
+		var far: float = 0.0
+		for z in 21:
+			var d: float = float(to[z]) - float(hp[i][z])
+			far = maxf(far, absf(d))
+			hp[i][z] = float(hp[i][z]) + d * k
+		if far > 0.003:
+			_set_fingers(i, hp[i])
+		fg_to[i] = Vector3.ZERO
+		fist_to[i] = 0.0
+		hp_to[i] = null
+
+
+# مسكة جاهزة: الغرض مكانه xf (بمحاور الشخص)، والكف تجي عليه بالضبط. ترجّع مكان الرسغ
+func grip_at(a: int, k: String, xf: Transform3D) -> Transform3D:
+	var h: Dictionary = folk.hand()["g"]["f" if g == "f" else "m"][k]
+	var o := Vector3(h["o"][0], h["o"][1], h["o"][2])
+	var r := Quaternion(h["r"][0], h["r"][1], h["r"][2], h["r"][3])
+	if (0 if a == ARM_L else 1) != int(h["s"]):
+		o.x = -o.x
+		r = Quaternion(r.x, -r.y, -r.z, r.w)
+	return Transform3D(xf.basis.orthonormalized() * Basis(r), xf * o)
+
+
+func grip_q(a: int, k: String) -> void:
+	hp_to[0 if a == ARM_L else 1] = folk.hand()["g"]["f" if g == "f" else "m"][k]["q"]
+
+
+func _hold(a: int, k: String, xf: Transform3D, pole: Vector3, w: float) -> void:
+	var t: Transform3D = grip_at(a, k, xf)
+	_ik(a, t.origin, t.origin + pole, w, false)
+	_wrist(a, t.basis, w)
+	if w > 0.4:
+		grip_q(a, k)
+
+
+# اتجاه الكف: نص اللفة على الساعد حتى الرسغ ما ينبرم
+func _wrist(a: int, b: Basis, w: float) -> void:
+	var f: Quaternion = sk.get_bone_global_pose(a + 1).basis.get_rotation_quaternion()
+	var r: Quaternion = f.inverse() * b.get_rotation_quaternion()
+	if r.w < 0.0:
+		r = -r
+	var tw: float = clampf(2.0 * atan2(r.x, r.w), -2.4, 2.4) * 0.55 * w
+	sk.set_bone_pose_rotation(a + 1, sk.get_bone_pose_rotation(a + 1) * Quaternion(Vector3.RIGHT, tw))
+	r = Quaternion(Vector3.RIGHT, -tw) * r
+	sk.set_bone_pose_rotation(a + 2, sk.get_bone_pose_rotation(a + 2).slerp(r, w))
+
+
+# مسكة الستيرن والمقود: [اسم المسكة، مكان الغرض لليسار، ولليمين]
+var hold2: Array = []
+
+
 func _curl(dt: float) -> void:
+	if _rig():
+		_curl_real(dt)
+		return
 	var on: bool = false
 	for i in 2:
 		if fist[i] > 0.0 or fist_to[i] > 0.0:
@@ -1676,7 +1792,9 @@ func _hands(dt: float) -> void:
 		ht[ri] = rl
 	for i in 2:
 		hw[i] = move_toward(hw[i], 1.0 if a[i] else 0.0, dt * 5.0)
-		if hw[i] > 0.01:
+		if hw[i] > 0.01 and hold2.size() > 2 and (want == "drive" or want == "ride") and reach == Vector3.INF and _rig():
+			_hold(ARM_L if i == 0 else ARM_R, hold2[0], hold2[i + 1], Vector3(0.55 if i == 0 else -0.55, -0.75, -0.35), smoothstep(0.0, 1.0, hw[i]))
+		elif hw[i] > 0.01:
 			_ik(ARM_L if i == 0 else ARM_R, ht[i], ht[i] + Vector3(0.55 if i == 0 else -0.55, -0.75, -0.35), smoothstep(0.0, 1.0, hw[i]), false)
 
 

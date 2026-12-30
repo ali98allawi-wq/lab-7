@@ -513,6 +513,10 @@ func _mount(n: Node3D, kind: String, seat: Vector3) -> void:
 # السگف فوگ راس السايق والراكب الي ورا. الي راسه يطلع ينزل بمقعده ويرجع ليورا
 static var RIM_Y: float = 0.02
 static var RIM_Z: float = -0.122
+# مقود الدراجات: وسط المسكة اليسار واتجاهها، مقاسة من المجسم
+const BAR := {"scooter": [Vector3(0.310, 0.985, 0.198), Vector3(1, 0, -0.25)], "race": [Vector3(0.315, 0.889, 0.320), Vector3(1, -0.10, -0.35)], "tour": [Vector3(0.355, 1.058, 0.165), Vector3(0.78, -0.10, -0.62)], "chopper": [Vector3(0.390, 1.193, 0.138), Vector3(0.80, -0.10, -0.60)]}
+# نص قطر حافة الستيرن وميلانه لكل نوع، مقاسة من المجسم
+const SW_RIM := {"classic": [0.2001, Vector3(0, -0.344, 0.939)], "pickup": [0.1992, Vector3(0, -0.468, 0.884)], "roadster": [0.2013, Vector3(0, -0.377, 0.926)], "royal": [0.2036, Vector3(0, -0.375, 0.927)], "sedan": [0.1917, Vector3(0, -0.379, 0.925)], "semi": [0.2251, Vector3(0, -0.642, 0.767)], "sport": [0.1745, Vector3(0, -0.298, 0.954)], "suv": [0.1992, Vector3(0, -0.468, 0.884)], "taxi": [0.1917, Vector3(0, -0.379, 0.925)], "tipper": [0.2254, Vector3(0, -0.528, 0.849)]}
 const SW_UP := {"classic": [0.07, 0.03], "roadster": [0.065, 0.025], "semi": [0.07, 0.04], "suv": [0.042, 0.015], "pickup": [0.02, 0.01], "tipper": [0.22, 0.03]}
 const ROOF := {"sedan": [1.32, 1.18], "taxi": [1.32, 1.18], "sport": [1.07, 1.07], "royal": [1.58, 1.46]}
 
@@ -1074,6 +1078,19 @@ static func roll(n: Node3D, spin: float, steer: float, v: float, on: bool) -> fl
 		for i in 2:
 			var s: float = float(man.get_meta("rim", 0.16)) / man.scale.x * (1.0 if i == 0 else -1.0)
 			man.grips[i] = c + Vector3(cos(a) * s, -sin(a) * s, 0)
+		if n.has_meta("sw"):
+			# الستيرن نفسه: مركزه وميلانه، والإيد على حافته عند العشرة والثنتين
+			var hub: Transform3D = _in_hull(n.get_meta("sw")[0], man.get_parent())
+			var rs: Array = SW_RIM.get(str(n.get_meta("kind", "")), [0.1995, Vector3(0, -0.45, 0.89)])
+			var zz: Vector3 = (rs[1] as Vector3).normalized()
+			var wb := Basis(Vector3.RIGHT, zz.cross(Vector3.RIGHT), zz)
+			var rm: float = float(rs[0]) - 0.1995
+			var sc: float = man.scale.x
+			man.hold2 = ["rim"]
+			for i in 2:
+				var ph: float = 0.20 * (1.0 if i == 0 else -1.0) - a
+				var rb: Basis = wb * Basis(Vector3.BACK, ph)
+				man.hold2.append(Transform3D(rb, (hub.origin - man.position + rb * Vector3(rm * (1.0 if i == 0 else -1.0), 0, 0)) / sc))
 	if not two:
 		return steer * minf(1.0, absf(v) / 20.0) * 0.012 if on else 0.0
 	if pedal:
@@ -1179,6 +1196,25 @@ static func bars(n: Node3D) -> void:
 	var r: Basis = bq * Basis((fk[0] as Node3D).quaternion * (fk[1] as Quaternion).inverse()) * bq.inverse()
 	for i in 2:
 		man.grips[i] = (o + r * (Vector3(man.get_meta("h")[i]) - o) - man.position) / man.scale.x
+	var kd: String = n.get_meta("kind", "")
+	if BAR.has(kd):
+		man.hold2 = ["bar"]
+		for i in 2:
+			var s: float = 1.0 if i == 0 else -1.0
+			var bc: Vector3 = BAR[kd][0] * Vector3(s, 1, 1)
+			var bx: Vector3 = (BAR[kd][1] as Vector3).normalized() * Vector3(1, s, s)
+			var bz: Vector3 = bx.cross(Vector3.UP).normalized()
+			man.hold2.append(Transform3D(r * Basis(bx, bz.cross(bx), bz), (o + r * (bc - o) - man.position) / man.scale.x))
+
+
+# مكان قطعة بمحاور الهيكل
+static func _in_hull(p: Node3D, hull: Node3D) -> Transform3D:
+	var t: Transform3D = p.transform
+	var q: Node3D = p.get_parent()
+	while q != null and q != hull:
+		t = q.transform * t
+		q = q.get_parent()
+	return t
 
 
 static func door(n: Node3D, nm: String, k: float) -> void:

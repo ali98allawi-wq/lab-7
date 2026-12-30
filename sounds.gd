@@ -21,20 +21,20 @@ func setup() -> void:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
 	# مسجل سيارتي ومسجلات الباقين: كل واحد يمر على فلتر يكتم الصوت مثل العزل
-	for b in ["car", "cars"]:
+	for b in ["car", "cars", "hood"]:
 		if AudioServer.get_bus_index(b) < 0:
 			AudioServer.add_bus()
 			var bi: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(bi, b)
-			AudioServer.set_bus_send(bi, "music")
+			AudioServer.set_bus_send(bi, "eng" if b == "hood" else "music")
 			var lp := AudioEffectLowPassFilter.new()
-			lp.cutoff_hz = 20000.0 if b == "car" else 620.0
+			lp.cutoff_hz = 620.0 if b == "cars" else 20000.0
 			lp.resonance = 0.4
 			lp.db = AudioEffectFilter.FILTER_12DB
 			AudioServer.add_bus_effect(bi, lp)
 			AudioServer.set_bus_effect_enabled(bi, 0, b == "cars")
 	_read_pack()
-	for q in [["engine", "eng"], ["idle", "eng"], ["truck", "eng"], ["rain", "fx"], ["river", "fx"], ["city", "people"], ["night", "people"], ["radio", "car"], ["menu", "music"]]:
+	for q in [["engine", "hood"], ["idle", "hood"], ["truck", "eng"], ["rain", "fx"], ["river", "fx"], ["city", "people"], ["night", "people"], ["radio", "car"], ["menu", "music"]]:
 		var s: AudioStream = pack.get(q[0])
 		if q[0] == "engine":
 			s = _engine()
@@ -305,10 +305,11 @@ func _engine() -> AudioStreamWAV:
 
 # open: 1 جوّه السيارة والصوت صافي، 0 برّه والعزل يكتمه
 func muffle(open: float) -> void:
-	var i: int = AudioServer.get_bus_index("car")
-	AudioServer.set_bus_effect_enabled(i, 0, open < 0.98)
-	var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, 0)
-	lp.cutoff_hz = 620.0 * pow(20000.0 / 620.0, open)
+	for b in ["car", "hood"]:
+		var i: int = AudioServer.get_bus_index(b)
+		AudioServer.set_bus_effect_enabled(i, 0, open < 0.98)
+		var lp: AudioEffectLowPassFilter = AudioServer.get_bus_effect(i, 0)
+		lp.cutoff_hz = 620.0 * pow(20000.0 / 620.0, open)
 
 
 func apply() -> void:

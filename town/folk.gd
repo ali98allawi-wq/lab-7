@@ -73,7 +73,44 @@ static func ok() -> bool:
 
 static func bones(b: String) -> Array:
 	ok()
+	if not hand().is_empty() and not H["b"][b][-1][0].begins_with("f_"):
+		# لكل إيد: 4 أصابع × 3 مفاصل، والإبهام 3
+		var l: Array = H["b"][b].duplicate()
+		for i in 2:
+			var j: Array = HN["j"][b][i]
+			var hb: int = 9 if i == 0 else 17
+			for f in 5:
+				for k in 3:
+					var p: Array = j[f * 3 + k]
+					var q: Array = j[f * 3 + k - 1] if k > 0 else [0.0, 0.0, 0.0]
+					l.append(["f_%d_%d_%d" % [i, f, k], l.size() - 1 if k > 0 else hb, p[0] - q[0], p[1] - q[1], p[2] - q[2]])
+		H["b"][b] = l
 	return H["b"][b]
+
+
+# الأصابع: مفاصلها وأوزانها ومسكاتها الجاهزة
+static var HN: Dictionary = {}
+static var hn_i: PackedInt32Array
+static var hn_b: PackedInt32Array
+static var hn_w: PackedFloat32Array
+
+
+static func hand() -> Dictionary:
+	if HN.is_empty():
+		var f := FileAccess.open("res://data/hand.bin", FileAccess.READ)
+		if f == null:
+			return HN
+		var a: int = f.get_32()
+		var b: int = f.get_32()
+		var c: int = f.get_32()
+		var n: int = f.get_32()
+		var h: Dictionary = JSON.parse_string(f.get_buffer(a).get_string_from_utf8())
+		var r: PackedByteArray = f.get_buffer(b).decompress(c, FileAccess.COMPRESSION_DEFLATE)
+		hn_i = r.slice(0, n * 4).to_int32_array()
+		hn_b = r.slice(n * 4, n * 20).to_int32_array()
+		hn_w = r.slice(n * 20).to_float32_array()
+		HN = h
+	return HN
 
 
 static func _bytes(r: Array) -> PackedByteArray:
@@ -154,6 +191,11 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 	var bi: PackedInt32Array = _bytes(p["bi"]).to_int32_array()
 	var bw: PackedFloat32Array = _bytes(p["bw"]).to_float32_array()
 	var ix: PackedInt32Array = _bytes(p["i"][lv]).to_int32_array()
+	if k == "skin" and not HN.is_empty():
+		for i in hn_i.size():
+			for j in 4:
+				bi[hn_i[i] * 4 + j] = hn_b[i * 4 + j]
+				bw[hn_i[i] * 4 + j] = hn_w[i * 4 + j]
 	# ملامح الوجه
 	var fc: Dictionary = w.get("face", {})
 	if p.has("d"):

@@ -32,6 +32,7 @@ var acc: Account
 var room: Room
 var studio: Studio
 var net: Online
+var flock: Node
 var stones: Node3D
 var tale: Node = null
 var st_yaw: float = 0.0
@@ -210,16 +211,12 @@ func take_state(d: Dictionary) -> bool:
 	for q in S["rooms"]:
 		if q["how"] == "rent" and not q.has("end"):
 			q["end"] = Time.get_unix_time_from_system() + 604800.0
-	# فلوس تجربة لحساب صاحب اللعبة، مرة وحدة
+	# فلوس التجربة رجعت: كل اللاعبين مثل بعض
 	S["gift"] = int(S["gift"])
-	if tester() and int(S["gift"]) < 1:
-		S["gift"] = 1
-		S["money"] += 5000
+	if int(S["gift"]) == 1:
+		S["gift"] = 2
+		S["money"] = maxi(0, int(S["money"]) - 5000)
 	return true
-
-
-func tester() -> bool:
-	return str(S["pid"]).sha256_text().begins_with("90d3e387c54d173a")
 
 
 func save() -> void:
@@ -344,6 +341,9 @@ func _ready() -> void:
 	nav.game = self
 	add_child(nav)
 	nav.setup(world.J["nav"])
+	flock = preload("res://flock.gd").new()
+	flock.game = self
+	add_child(flock)
 	life = Life.new()
 	life.game = self
 	add_child(life)
@@ -1944,6 +1944,10 @@ func leave() -> void:
 	far_side = false
 	car.on = false
 	car.sig = 0
+	if car.dead:
+		car.remove_meta("warm")
+	else:
+		car.set_meta("warm", true)
 	car.dead = false
 	pad.clear()
 	me.visible = true
@@ -2300,6 +2304,9 @@ func _places() -> void:
 	snd.level("motor", 0.22 + 0.4 * minf(1.0, absf(boat_v) / 9.0) if mode == "boat" else 0.0, 0.75 + 0.5 * minf(1.0, absf(boat_v) / 9.0))
 
 
+var open_k: float = 1.0
+
+
 func _audio() -> void:
 	var run: bool = mode == "drive" and not car.dead
 	var rpm: float = 0.0
@@ -2316,8 +2323,24 @@ func _audio() -> void:
 	_places()
 	if fm >= 0:
 		snd.level("radio", 0.6 * tunes.reach, 1.0)
+	# نزل والسيارة شغالة: صوتها يبقى مكتوم مثل العزل، ويخف كل ما يبعد. القفل يطفيها
+	var c: Node3D = ride.own()
+	var near: float = 0.0
+	if not run and mode in ["walk", "enter", "leave"] and c != null and c.has_meta("warm") and not tale.film_on():
+		if ride.shut(c):
+			c.remove_meta("warm")
+		else:
+			near = pow(clampf(1.0 - (c.global_position.distance_to(me.global_position) - 1.5) / 20.0, 0.0, 1.0), 1.8)
+	# 1 جوّه، ونص والباب مفتوح، و0 برّه والأبواب مسدودة. الماطور ما بيه عزل
+	var open: float = 1.0
+	if not mode in ["drive", "pass"] and c != null and not c.two:
+		open = 0.0
+		for z in c.model.get_meta("doors", {}).values():
+			open = maxf(open, clampf(float(z[2]) * 0.6, 0.0, 0.5))
+	open_k = move_toward(open_k, open, get_process_delta_time() * 2.5)
+	snd.muffle(open_k)
 	snd.level("engine", (0.24 + 0.34 * car.gas) if run else 0.0, 0.62 + rpm * 0.95)
-	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.0, 1.0)
+	snd.level("idle", 0.35 * (1.0 - minf(1.0, absf(car.v) / 4.0)) if run else 0.30 * near, 1.0)
 	# صوت التايرات: مرة وحدة لكل زحفة، يعلى ويخفت وياها وما ينعاد
 	var sl: float = clampf((car.skid - 3.6) / 9.0, 0.0, 1.0) * smoothstep(6.0, 13.0, absf(car.v)) if run else 0.0
 	var sq: AudioStreamPlayer = snd.shots["skid1"]

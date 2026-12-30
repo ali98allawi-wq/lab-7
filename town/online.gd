@@ -259,8 +259,10 @@ func _send(dt: float) -> void:
 	last_x = str(_extra(int(s[0])))
 	send_t = 3.0 if others.is_empty() else 0.16
 	still = still + 0.16 if same else 0.0
+	# الزحمة والناس تنرسل ويه المكان، حتى ما تزيد الرسائل
+	var npc: bool = game.flock.due(0.16)
 	# واگف: نبضة كل ثانيتين. وأول ما يتحرك ترسل فوراً، وقبلها مكانه الي چان بيه حتى يبدي بنعومة
-	if still > 0.6 and quiet < 2.0 and not others.is_empty():
+	if still > 0.6 and quiet < 2.0 and not others.is_empty() and not npc:
 		quiet += 0.16
 		return
 	if quiet > 0.3 and not same and not last_k.is_empty():
@@ -275,6 +277,8 @@ func _send(dt: float) -> void:
 		pk["e"] = 0.0 if en <= 0.004 else maxf(0.01, snappedf(en, 0.01))
 	pk.merge(_extra(int(s[0])))
 	last_k = pk.duplicate()
+	if npc:
+		pk["n"] = game.flock.pack()
 	cast("p", pk)
 
 
@@ -445,6 +449,8 @@ func _hear(ev: String, d: Dictionary) -> void:
 				o["off"] = minf(float(o["off"]) + 0.002, off)
 				# شگد تتأخر الرسائل عن أسرعهن: يصعد فوراً وينزل على مهله
 				o["jit"] = maxf(float(o.get("jit", 0.0)) * 0.985, minf(off - float(o["off"]), 1.0))
+			if d.has("n"):
+				game.flock.hear(i, d["n"], t)
 			var q := Quaternion(num(s[6], -1, 1), num(s[7], -1, 1), num(s[8], -1, 1), num(s[9], -1, 1))
 			o["q"].append({"t": t, "m": int(num(s[0], 0, 5)), "p": Vector3(num(s[1], -1500, 1500), num(s[2], -60, 400), num(s[3], -1500, 1500)), "y": num(s[4], -100, 100), "v": num(s[5], -60, 120), "q": q.normalized() if q.length() > 0.5 else Quaternion.IDENTITY, "s": num(s[10], -1, 1), "a": str(s[11]), "g": game.Gun.fix(d.get("g"))})
 			# وصلت بغير ترتيبها: ترجع لمكانها، والمكررة تنشال

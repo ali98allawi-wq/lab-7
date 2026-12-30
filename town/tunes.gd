@@ -9,7 +9,7 @@ func setup() -> void:
 		if q is Dictionary and FileAccess.file_exists(path_of(str(q.get("id", "")), str(q.get("x", "")))):
 			songs.append({"id": str(q["id"]), "x": str(q["x"]), "n": str(q.get("n", "أغنية")), "z": int(q.get("z", 0))})
 	me = Player.new()
-	me.set_dull(false, "music")
+	me.set_dull(false, "car")
 	me.finished.connect(func() -> void:
 		if on:
 			next(1))
@@ -131,5 +131,6 @@ func _process(dt: float) -> void:
 		var d: float = src.global_position.distance_to(game.here())
 		want = 0.0 if game.mode == "room" else 0.75 * pow(clampf(1.0 - (d - 2.0) / FAR, 0.0, 1.0), 1.8)
 	reach = move_toward(reach, want, dt * 2.0)
+	me.set_dull(game.open_k < 0.5, "car")
 	if on:
 		_loud(me, 0.7 * reach, dt)

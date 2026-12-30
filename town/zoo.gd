@@ -241,6 +241,31 @@ func _bird(b: Dictionary, now: float, dt: float, c: Vector3, ngt: bool) -> void:
 	n.set_instance_shader_parameter("c", sin(now * 2.0 + j))
 
 
+func rab_pack() -> Array:
+	var o: Array = []
+	for r in rabs:
+		var p: Vector3 = r["to"] if r["h"] >= 0.0 else r["p"]
+		o.append_array([snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(wrapf(r.get("y1", r["y"]), -PI, PI), 0.01)])
+	return o
+
+
+func rab_take(a: Array, N: Object) -> void:
+	for i in mini(rabs.size(), a.size() / 4):
+		var r: Dictionary = rabs[i]
+		var p := Vector3(N.num(a[i * 4], -1500, 1500), N.num(a[i * 4 + 1], -60, 400), N.num(a[i * 4 + 2], -1500, 1500))
+		if r["h"] >= 0.0 or r["p"].distance_to(p) < 0.12:
+			continue
+		if r["p"].distance_to(p) > 4.0:
+			r["p"] = p
+			continue
+		r["from"] = r["p"]
+		r["to"] = p
+		r["y1"] = N.num(a[i * 4 + 3], -4, 4)
+		r["h"] = 0.0
+		r["hl"] = 0.3
+		r["hh"] = 0.2
+
+
 func _rab(r: Dictionary, dt: float, c: Vector3) -> void:
 	var n: MeshInstance3D = r["n"]
 	if r["p"].distance_to(c) > 75.0:
@@ -251,6 +276,15 @@ func _rab(r: Dictionary, dt: float, c: Vector3) -> void:
 	var away: Vector3 = (r["p"] - me) * Vector3(1, 0, 1)
 	var scared: bool = away.length() < 6.5
 	r["t"] -= dt
+	for o in game.flock.pals():
+		var aw: Vector3 = (r["p"] - (o["at"] as Vector3)) * Vector3(1, 0, 1)
+		if aw.length() < away.length():
+			away = aw
+			scared = aw.length() < 6.5
+	# لاعب ثاني يحركها: أطفر لوين ما هو يگول
+	if game.flock.clock() - game.flock.rab_t < 1.5:
+		scared = false
+		r["t"] = 1.0
 	if r["h"] < 0.0:
 		# واگف يشم ويباوع، وبعدها يطفر
 		if scared or r["t"] <= 0.0:

@@ -1231,6 +1231,8 @@ func part(k: String) -> void:
 			await p_lots()
 		"look":
 			await p_look()
+		"grip":
+			await p_grip()
 		"doc":
 			await doc_test()
 		"lic":
@@ -4413,3 +4415,79 @@ func doc_test() -> void:
 	g.take_state(d)
 	say("others get nothing", int(g.S["money"]) == 29, g.S["money"])
 	g.S = keep
+
+
+# صور قريبة للمسكات: التلقيم خطوة خطوة، الاستيرن، البار، الحضن
+func p_grip() -> void:
+	g.ui.close()
+	g.world.hour = 10.0
+	g.S["lvl"] = 15
+	g.S["guns"] = {}
+	g.S["ammo"] = {}
+	g.S["sl"] = ["stone", "", "", "", ""]
+	for k in ["g17", "ak47"]:
+		g.guns.give(k, 60)
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.put_me(o, g.parks.LOTS[1][3] + PI)
+	g.cy = g.me.yaw
+	g.cp = -0.06
+	await wait(0.8)
+	g.pad.visible = false
+	g.ui.visible = false
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 30.0
+	pc.near = 0.05
+	fast(true)
+	for k in ["ak47", "g17"]:
+		g.guns.take(k)
+		await wait(0.7)
+		g.guns.aim_on = true
+		await wait(0.9)
+		var bs := Basis(Vector3.UP, g.me.aim_y)
+		pc.make_current()
+		pc.look_at_from_position(g.me.global_position + bs * Vector3(1.75, 1.55, 1.05), g.me.global_position + bs * Vector3(0.0, 1.28, 0.22))
+		await shot("grip_%s_0" % k)
+		g.guns.mine(k)["n"] = 5
+		g.guns.load_gun()
+		var n: int = 7
+		var dt: float = float(g.Gun.G[k]["load"]) / float(n + 1)
+		for i in n:
+			await wait(dt - 0.05)
+			await shot("grip_%s_%d" % [k, i + 1])
+		await wait(1.2)
+		g.guns.aim_on = false
+	g.guns.take("")
+	var l: Vector3 = o + Vector3(0, -0.25, 0)
+	g.put_me(o + Vector3(12, 0, 0), 0.0)
+	pc.near = 0.02
+	pc.fov = 42.0
+	for k in ["sedan", "sport", "race", "scooter"]:
+		var c: Node3D = g.cars.make_player({"k": k, "c": "8a2430", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}, g.look(), 1)
+		g.add_child(c)
+		c.global_position = l
+		for i in 20:
+			g.Cars.roll(c, 0.0, 0.0, 6.0, true)
+			await process_frame
+		var d: Node3D = c.get_meta("driver")
+		var p: Vector3 = d.global_position
+		pc.make_current()
+		if k in ["race", "scooter"]:
+			pc.look_at_from_position(p + Vector3(1.5, 1.35, 1.2), p + Vector3(0, 0.75, 0.3))
+		else:
+			pc.look_at_from_position(p + Vector3(0.55, 1.12, -0.12), p + Vector3(-0.02, 0.62, 0.55))
+		await shot("grip_z_%s" % k)
+		c.queue_free()
+	pc.fov = 34.0
+	var a: Node3D = g.tale._actor(g.look())
+	var b: Node3D = g.tale._actor(g.saga.l_sarmad())
+	g.saga.hc = [l, Vector3(0, 0, 1)]
+	for i in 150:
+		g.saga.hug_step(a, b, i / 60.0)
+		await process_frame
+	for v in [Vector3(1.9, 1.55, 0.6), Vector3(0.7, 1.6, 1.9), Vector3(-1.9, 1.5, -0.5), Vector3(-0.6, 1.6, -1.9)]:
+		pc.look_at_from_position(l + v, l + Vector3(0, 1.25, 0))
+		await shot("grip_zh_%d" % int(v.x * 10 + 50))
+	g.cam.make_current()
+	g.pad.visible = true
+	g.ui.visible = true

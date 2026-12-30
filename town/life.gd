@@ -16,7 +16,6 @@ var max_folk: int = 5
 var add_t: float = 0.0
 var circles: Array = []
 var circ_t: float = 0.0
-var look_i: int = 0
 const KINDS := [["sedan", "c9ced2"], ["sedan", "24435f"], ["taxi", ""], ["suv", "39424a"], ["pickup", "8a7b5e"], ["royal", "15181b"], ["sedan", "a5121c"], ["classic", "1f5e3a"], ["sedan", "e6e8ea"], ["suv", "e6e8ea"]]
 const BIG := [["v_bus", 2.6, 2.6, 9.9], ["v_garb", 2.5, 2.8, 7.6], ["v_van", 2.1, 2.0, 5.2], ["tuk", 1.3, 1.9, 3.0], ["v_school", 2.6, 2.7, 7.9], ["v_tow", 2.4, 2.4, 6.8]]
 
@@ -178,6 +177,7 @@ func _next(q: Dictionary) -> void:
 func clear(at: Vector3, r: float) -> void:
 	for q in tr.duplicate():
 		if q["n"].global_position.distance_to(at) < r:
+			game.flock.hide(q)
 			q["n"].queue_free()
 			tr.erase(q)
 
@@ -210,6 +210,21 @@ func _spawn_car() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam != null and cam.is_position_in_frustum(p[k]) and p[k].distance_to(at) < 95.0:
 		return
+	# ما تطلع فجأة گدام لاعب ثاني
+	if game.flock.near_pal(p[k], 70.0):
+		return
+	var kid: int = randi() % KINDS.size()
+	if big:
+		kid = 100 + ([2, 3].pick_random() if e["hw"] < 7.0 else randi() % BIG.size())
+	var d2: Vector3 = (p[k + 1] - p[k]).normalized()
+	car_new(kid, Transform3D(Basis.looking_at(-d2, Vector3.UP), p[k]), ei, f, slow)["i"] = k
+
+
+# سيارة زحمة: نوعها ومكانها وشارعها
+func car_new(kid: int, xf: Transform3D, ei: int, f: bool, slow: bool) -> Dictionary:
+	var e: Dictionary = game.nav.edges[ei]
+	var p: PackedVector3Array = _lane(e, f, _off(e, slow))
+	var big: bool = kid >= 100
 	var n := RigidBody3D.new()
 	n.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
 	n.freeze = true
@@ -220,16 +235,14 @@ func _spawn_car() -> void:
 	var z: Vector3
 	hot = "سيارة %.1f" % game.t
 	if big:
-		var b: Array = BIG.pick_random()
-		if e["hw"] < 7.0 and b[3] > 6.0:
-			b = BIG[[2, 3].pick_random()]
+		var b: Array = BIG[(kid - 100) % BIG.size()]
 		z = Vector3(b[1], b[2], b[3])
 		n.mass = {"v_bus": 9500.0, "v_garb": 8500.0, "v_van": 2200.0, "tuk": 480.0, "v_school": 7000.0, "v_tow": 5200.0}.get(b[0], 4200.0)
 		var mi := MeshInstance3D.new()
 		mi.mesh = game.world.mesh(b[0])
 		n.add_child(mi)
 	else:
-		var c: Array = KINDS.pick_random()
+		var c: Array = KINDS[kid % KINDS.size()]
 		var d: Dictionary = Cars.DATA[c[0]]
 		z = Vector3(float(d["w"]) * 1.9, float(d["top"]), float(d["l"]) * 1.95)
 		n.add_child(game.cars.make(c[0], c[1]))
@@ -264,10 +277,43 @@ func _spawn_car() -> void:
 	pm.bounce = 0.10
 	n.physics_material_override = pm
 	add_child(n)
-	var d2: Vector3 = (p[k + 1] - p[k]).normalized()
-	n.global_transform = Transform3D(Basis.looking_at(-d2, Vector3.UP), p[k])
+	n.global_transform = xf
 	n.reset_physics_interpolation()
-	tr.append({"n": n, "e": ei, "f": f, "p": p, "i": k, "v": 6.0, "top": (9.5 if big else randf_range(10.5, 14.5)) * (1.0 if e["hw"] > 7.0 else 0.8), "l": z.z / 2.0, "w": z.x / 2.0, "slow": slow, "big": big, "turn": 0, "bend": 0.0, "stuck": 0.0, "loose": 0.0, "hold": 0.0, "calm": 0.0})
+	tr.append({"id": game.flock.new_id(), "g": 0, "kid": kid, "n": n, "e": ei, "f": f, "p": p, "i": 0, "v": 6.0, "top": (9.5 if big else randf_range(10.5, 14.5)) * (1.0 if e["hw"] > 7.0 else 0.8), "l": z.z / 2.0, "w": z.x / 2.0, "slow": slow, "big": big, "turn": 0, "bend": 0.0, "stuck": 0.0, "loose": 0.0, "hold": 0.0, "calm": 0.0})
+	return tr[-1]
+
+
+func lane_of(q: Dictionary) -> PackedVector3Array:
+	var e: Dictionary = game.nav.edges[q["e"]]
+	return _lane(e, q["f"], _off(e, q["slow"]))
+
+
+# سيارة استلمتها من لاعب ثاني: ترجع على خط سيرها من مكانها
+func rejoin(q: Dictionary) -> bool:
+	q["p"] = lane_of(q)
+	q["i"] = 0
+	var v: float = q["v"]
+	var bd: float = 30.0
+	var at: Vector3 = q["n"].global_position
+	var f: Vector3 = (q["n"].global_basis.z * Vector3(1, 0, 1)).normalized()
+	var p: PackedVector3Array = q["p"]
+	var k: int = -1
+	for i in p.size():
+		var d: Vector3 = p[i] - at
+		if d.dot(f) > 2.0 and d.length() < bd and d.normalized().dot(f) > 0.35:
+			bd = d.length()
+			k = i
+	if k < 0 or k >= p.size() - 1:
+		return false
+	var o := PackedVector3Array([at])
+	o.append_array(p.slice(k))
+	q["p"] = o
+	q["turn"] = 0
+	q["stuck"] = 0.0
+	q["loose"] = 0.0
+	q["v"] = v
+	q["n"].freeze = true
+	return true
 
 
 func physics(dt: float) -> void:
@@ -276,13 +322,31 @@ func physics(dt: float) -> void:
 	var me: Vector3 = game.here()
 	var walk: bool = game.mode in ["walk", "enter", "leave"]
 	var pc: Node3D = game.car
+	# باقي اللاعبين: يمشون أو بسياراتهم، والزحمة توگف الهم مثل ما توگف الي
+	var men: Array = [me] if walk else []
+	var cars: Array = game.fleet.duplicate()
+	for o in game.flock.pals():
+		if int(o["m"]) == 0:
+			men.append(o["at"])
+		if o["car"] != null and is_instance_valid(o["car"]) and o["car"].visible:
+			cars.append(o["car"])
 	for q in tr.duplicate():
 		if not is_instance_valid(q["n"]):
 			tr.erase(q)
 			continue
 		var n: RigidBody3D = q["n"]
+		if q.has("rem"):
+			# لاعب ثاني يمشيها. إذا سيارتي تدعمها، تصير الضربة عندي
+			game.flock.car(q, dt)
+			if q.has("rem") and q in tr:
+				if _crash(q, dt):
+					game.flock.claim(q)
+				elif walk:
+					_bump_me(q, me)
+			continue
 		var at: Vector3 = n.global_position
 		if at.distance_to(me) > NEAR + 45.0 or at.y < -8.0:
+			game.flock.gone(q, false)
 			tr.erase(q)
 			n.queue_free()
 			continue
@@ -315,14 +379,14 @@ func physics(dt: float) -> void:
 			var z: float = d.dot(f)
 			if z > 0.0 and z < see + 14.0 and absf(d.dot(f.cross(Vector3.UP))) < q["w"] + o["w"] + 0.15:
 				ahead = minf(ahead, z - q["l"] - o["l"])
-		if pc != null or not game.fleet.is_empty():
-			for c in game.fleet:
+		if not cars.is_empty():
+			for c in cars:
 				var d: Vector3 = c.global_position - at
 				var z: float = d.dot(f)
 				if z > 0.0 and absf(d.y) < 2.0 and absf(d.dot(f.cross(Vector3.UP))) < q["w"] + 1.15:
 					ahead = minf(ahead, z - q["l"] - 2.4)
-		if walk:
-			var d: Vector3 = me - at
+		for w in men:
+			var d: Vector3 = w - at
 			var z: float = d.dot(f)
 			if z > 0.0 and absf(d.y) < 1.6 and absf(d.dot(f.cross(Vector3.UP))) < q["w"] + 0.45:
 				ahead = minf(ahead, z - q["l"] - 0.8)
@@ -340,7 +404,8 @@ func physics(dt: float) -> void:
 		var a: float = 3.0 if want > q["v"] else 8.5
 		q["v"] = move_toward(q["v"], want, a * dt)
 		q["stuck"] = q["stuck"] + dt if q["v"] < 0.3 else 0.0
-		if q["stuck"] > 9.0 and at.distance_to(me) > 45.0:
+		if q["stuck"] > 9.0 and at.distance_to(me) > 45.0 and not game.flock.near_pal(at, 45.0):
+			game.flock.gone(q, true)
 			tr.erase(q)
 			n.queue_free()
 			continue
@@ -370,13 +435,20 @@ func physics(dt: float) -> void:
 			f = f.slerp(dir.normalized(), minf(1.0, dt * 5.5)).normalized()
 		n.global_transform = Transform3D(Basis.looking_at(-f, Vector3.UP), pos)
 		# تصدم الي يمشي بنص الشارع
-		if walk and q["v"] > 4.8 and game.mode == "walk" and game.me.mode == "walk" and not game.swim_on:
-			var l3: Vector3 = n.global_transform.affine_inverse() * me
-			if absf(l3.x) < q["w"] + 0.3 and absf(l3.z) < q["l"] + 0.35 and l3.y > -0.7 and l3.y < 1.0:
-				game.me.knock(f * q["v"] * 0.85)
-				game.hurt(q["v"] * 1.7)
-				q["hold"] = 4.0
-				game.snd.hit("bump", 0.9)
+		if walk:
+			_bump_me(q, me)
+
+
+func _bump_me(q: Dictionary, me: Vector3) -> void:
+	if q["v"] < 4.8 or game.mode != "walk" or game.me.mode != "walk" or game.swim_on:
+		return
+	var l3: Vector3 = q["n"].global_transform.affine_inverse() * me
+	if absf(l3.x) < q["w"] + 0.3 and absf(l3.z) < q["l"] + 0.35 and l3.y > -0.7 and l3.y < 1.0:
+		game.me.knock(q["n"].global_basis.z * q["v"] * 0.85)
+		game.hurt(q["v"] * 1.7)
+		game.flock.claim(q)
+		q["hold"] = 4.0
+		game.snd.hit("bump", 0.9)
 
 
 # قبل ما يتلامسون بلحظة تصير السيارة جسم حر، فالفيزياء تحسب الضربة بالوزنين الحقيقيين
@@ -395,6 +467,8 @@ func _crash(q: Dictionary, dt: float) -> bool:
 			_free(q, v)
 			return true
 	for o in tr:
+		if q.has("rem"):
+			break
 		if o == q or o["loose"] <= 0.0 or o["n"].global_position.distance_to(at) > float(q["l"]) + float(o["l"]) + 2.0:
 			continue
 		var g: Array = Crash.gap(n.global_transform, h, o["n"].global_transform, Vector2(o["w"], o["l"]))
@@ -437,9 +511,10 @@ func _wreck(q: Dictionary, dt: float, me: Vector3) -> void:
 		return
 	q["loose"] = float(q["loose"]) - dt
 	if q["loose"] <= 0.0:
-		if n.global_position.distance_to(me) < 60.0:
+		if n.global_position.distance_to(me) < 60.0 or game.flock.near_pal(n.global_position, 60.0):
 			q["loose"] = 3.0
 		else:
+			game.flock.gone(q, true)
 			tr.erase(q)
 			n.queue_free()
 
@@ -476,6 +551,7 @@ func _resume(q: Dictionary) -> bool:
 func calm(p: Vector3, r: float) -> void:
 	for q in folk.duplicate():
 		if q["n"].global_position.distance_to(p) < r:
+			game.flock.hide(q)
 			q["n"].queue_free()
 			folk.erase(q)
 
@@ -484,6 +560,7 @@ func honk() -> void:
 	for q in tr:
 		var d: Vector3 = q["n"].global_position - game.here()
 		if d.length() < 16.0:
+			game.flock.claim(q)
 			q["hold"] = 0.0
 			q["top"] = minf(17.0, q["top"] + 1.0)
 
@@ -510,11 +587,17 @@ func _spawn_folk() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam != null and cam.is_position_in_frustum(pos + Vector3(0, 1, 0)) and pos.distance_to(at) < 45.0:
 		return
-	look_i += 1
-	hot = "شخص %d %.1f" % [look_i % 40, game.t]
-	var m: Man = person(look_i % 40, self)
+	if game.flock.near_pal(pos, 30.0):
+		return
+	man_new(randi() % 40, pos, c[0], c[1])
+
+
+func man_new(lk: int, pos: Vector3, l: int, i: int) -> Dictionary:
+	hot = "شخص %d %.1f" % [lk, game.t]
+	var m: Man = person(lk, self)
 	m.global_position = pos
-	folk.append({"n": m, "l": c[0], "i": c[1], "d": 1 if randf() < 0.5 else -1, "v": randf_range(1.15, 1.55), "on": "walk", "t": randf_range(8.0, 30.0), "say": 0.0, "off": randf_range(-0.7, 0.7)})
+	folk.append({"id": game.flock.new_id(), "g": 0, "lk": lk, "n": m, "l": l, "i": i, "d": 1 if randf() < 0.5 else -1, "v": randf_range(1.15, 1.55), "on": "walk", "t": randf_range(8.0, 30.0), "say": 0.0, "off": randf_range(-0.7, 0.7)})
+	return folk[-1]
 
 
 func person(i: int, home: Node) -> Man:
@@ -533,20 +616,22 @@ func person(i: int, home: Node) -> Man:
 
 func _folk(dt: float) -> void:
 	var me: Vector3 = game.here()
+	var pl: Array = game.flock.pals()
 	for q in folk.duplicate():
 		var m: Man = q["n"]
 		var at: Vector3 = m.global_position
-		if at.distance_to(me) > 95.0:
+		if at.distance_to(me) > 95.0 and not q.has("rem"):
+			game.flock.gone(q, false)
 			folk.erase(q)
 			m.queue_free()
 			continue
-		if m.mode != "walk":
+		if m.mode != "walk" and not q.has("rem"):
 			m.move(Vector3.ZERO, false, dt)
 			continue
 		# دعمته سيارة
 		var hit: bool = false
 		for w in tr:
-			if w["loose"] <= 0.0 or w["n"].linear_velocity.length() < 3.0:
+			if m.mode != "walk" or w["loose"] <= 0.0 or w["n"].linear_velocity.length() < 3.0:
 				continue
 			var l: Vector3 = w["n"].global_transform.affine_inverse() * at
 			if absf(l.y) < 1.0 and absf(l.x) < float(w["w"]) + 0.28 and absf(l.z) < float(w["l"]) + 0.35:
@@ -559,7 +644,7 @@ func _folk(dt: float) -> void:
 			continue
 		for c in game.fleet:
 			var v: Vector3 = c.linear_velocity
-			if v.length() < 3.0:
+			if m.mode != "walk" or v.length() < 3.0:
 				continue
 			var l: Vector3 = c.global_transform.affine_inverse() * at
 			var d: Dictionary = Cars.DATA[c.kind]
@@ -570,6 +655,10 @@ func _folk(dt: float) -> void:
 				game.snd.hit("bump", 0.95)
 				break
 		if hit:
+			game.flock.claim(q)
+			continue
+		if q.has("rem"):
+			game.flock.man(q, dt)
 			continue
 		q["t"] -= dt
 		if q["on"] == "stand":
@@ -599,6 +688,9 @@ func _folk(dt: float) -> void:
 		# يحيد عن اللاعب والناس
 		var stop: bool = false
 		var o: Array = [me] if game.mode != "drive" else []
+		for h in pl:
+			if int(h["m"]) == 0:
+				o.append(h["at"])
 		for h in folk:
 			if h != q:
 				o.append(h["n"].global_position)
@@ -674,11 +766,13 @@ func step(dt: float) -> void:
 			_spawn_car()
 		if folk.size() < nf:
 			_spawn_folk()
+		game.flock.trim(nc)
 	_folk(dt)
 
 
 # ضربه اللاعب: يرجع خطوة ويتألم، وبعد ضربتين يوگع
 func struck(q: Dictionary, f: Vector3, k: float) -> void:
+	game.flock.claim(q)
 	var m: Man = q["n"]
 	q["hits"] = int(q.get("hits", 0)) + 1
 	if int(q["hits"]) >= 3 or k > 1.5:
@@ -699,6 +793,7 @@ func scare(p: Vector3, r: float) -> void:
 	for q in folk:
 		var d: Vector3 = (q["n"].global_position - p) * Vector3(1, 0, 1)
 		if d.length() < r and q["n"].mode == "walk":
+			game.flock.claim(q)
 			if float(q.get("run", 0.0)) <= 0.0:
 				# يختار الاتجاه الي يبعده
 				var l: Array = game.world.J["peds"][q["l"]]
@@ -727,6 +822,7 @@ func party(clip: String) -> void:
 	var a: Man = game.me
 	if q.is_empty() or a.mode != "walk":
 		return
+	game.flock.claim(q)
 	var b: Man = q["n"]
 	var d: Vector3 = (b.global_position - a.global_position) * Vector3(1, 0, 1)
 	var f: Vector3 = d.normalized() if d.length() > 0.1 else a.fwd()
@@ -751,6 +847,7 @@ func shake() -> bool:
 	if q.is_empty() or game.me.mode != "walk":
 		return false
 	var a: Man = game.me
+	game.flock.claim(q)
 	var b: Man = q["n"]
 	var d: Vector3 = (b.global_position - a.global_position) * Vector3(1, 0, 1)
 	var f: Vector3 = d.normalized() if d.length() > 0.1 else a.fwd()
