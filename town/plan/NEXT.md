@@ -154,3 +154,4 @@ Mask first. Includes all of the two lists above plus:
 - WAITING for Ali's yes: town/plan/wait/man.gd.txt (real handshake, _clasp) replaces street/man.gd; town/plan/wait/cars.gd.txt (glossy paint, thinner door gaps) replaces cars.gd. Not in the game yet. Measure fps for the paint first.
 - city 21 published 30 Dec: real handshake, glossy paint, soft take sound for eating/drinking.
 - NEXT: Ali sends gun sounds (shot, hit, far shot). In gun.gd _sounds()/hear(): add <gun>_far and crossfade by distance, delay by 343 m/s.
+- city 22 published 31 Dec: Ali's gun sounds, near/far by distance (gun.gd hear/_sound), im_body, test p:ears. Built by tools/gunsnd2.py (sources in his uploads, not in the repo). He sent no hit sounds.

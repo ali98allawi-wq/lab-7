@@ -1215,6 +1215,9 @@ func part(k: String) -> void:
 		"gun":
 			await foot()
 			await p_gun()
+		"ears":
+			await foot()
+			await p_ears()
 		"spots":
 			await foot()
 			await p_spots()
@@ -4920,3 +4923,39 @@ func p_day() -> void:
 		await wait(0.7)
 		await shot("day_%04d" % int(h * 100))
 	g.hold = false
+
+
+# صوت الطلقة حسب البعد: القريبة حادة، البعيدة مكتومة وتوصل متأخرة
+func p_ears() -> void:
+	# بلا رسم: يحتاج --fixed-fps
+	RenderingServer.render_loop_enabled = false
+	var W: Variant = g.guns
+	var on := func(k: String) -> bool:
+		for p in W.ply[k][0]:
+			if p.playing:
+				return true
+		return false
+	for k in ["g17", "ak47", "ak74"]:
+		for d in [0.0, 12.0, 60.0, 150.0, 300.0]:
+			for x in W.ply:
+				for p in W.ply[x][0]:
+					p.stop()
+			var a: Vector3 = g.cam.global_position + Vector3(d, 0, 0)
+			var ms: int = 0
+			W.hear(k, a, 1.0, d == 0.0)
+			var tn: int = -1
+			var tf: int = -1
+			while ms < int(d / 343.0 * 1000.0) + 260:
+				if tn < 0 and (on.call(k) or on.call(k + "_2") or on.call(k + "_3")):
+					tn = ms
+				if tf < 0 and on.call(k + "_f"):
+					tf = ms
+				await process_frame
+				ms += int(root.get_process_delta_time() * 1000.0)
+			var q: bool = (tn >= 0) == (d < 94.0) and (tf >= 0) == (d > 35.0)
+			if d > 100.0:
+				q = q and tf > int(d / 343.0 * 1000.0) - 60
+			say("shot %s at %d m" % [k, d], q, [tn, tf])
+	W.hear("im_body", g.here(), 0.9)
+	say("body hit sound", on.call("im_body"))
+	RenderingServer.render_loop_enabled = true

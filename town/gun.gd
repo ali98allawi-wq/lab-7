@@ -669,7 +669,7 @@ func _show(k: String, m: Man, to: Vector3, s: int, n: Vector3, own: bool) -> voi
 			hear("im_water", to, 0.6)
 		6:
 			_puff("blood", to, n, Color(0.45, 0.02, 0.02, 0.6))
-			hear("im_soil", to, 0.5)
+			hear("im_body", to, 0.9)
 
 
 # طلقة من مكان مو من إنسان (من شباك سيارة)
@@ -779,31 +779,54 @@ func _sounds() -> void:
 	var d: Dictionary = JSON.parse_string(b.slice(4, 4 + n).get_string_from_utf8())
 	for k in d:
 		var s: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_buffer(b.slice(4 + n + int(d[k][0]), 4 + n + int(d[k][0]) + int(d[k][1])))
+		var gun: bool = G.has(k.get_slice("_", 0))
+		var dim: bool = k.ends_with("_f")
 		var l: Array = []
-		for i in (3 if G.has(k) else 2):
+		for i in (3 if gun else 2):
 			var p := AudioStreamPlayer3D.new()
 			p.stream = s
 			p.bus = "fx"
 			p.max_polyphony = 4
-			p.unit_size = 14.0 if G.has(k) else 5.0
-			p.max_distance = 260.0 if G.has(k) else 60.0
-			p.attenuation_filter_cutoff_hz = 5000.0
+			# البعيد يوصل لبعيد وصوته مكتوم أصلاً، فما يحتاج فلتر
+			p.unit_size = 60.0 if dim else (14.0 if gun else 5.0)
+			p.max_distance = 420.0 if dim else (170.0 if gun else 60.0)
+			p.attenuation_filter_cutoff_hz = 20500.0 if dim else 5000.0
 			add_child(p)
 			l.append(p)
 		ply[k] = [l, 0]
 
 
+# الطلقة: القريبة حادة وبثلاث نسخ، والبعيدة مكتومة وبيها صدى وتوصل متأخرة مثل الحقيقة
+const NEAR_M := 30.0
+const FAR_M := 95.0
+
+
 func hear(k: String, at: Vector3, loud: float, own: bool = false) -> void:
+	if G.has(k):
+		var d: float = 0.0 if own else at.distance_to(game.cam.global_position)
+		var u: float = smoothstep(NEAR_M, FAR_M, d)
+		var late: float = d / 343.0
+		if u < 0.97:
+			_sound(k + ["", "_2", "_3"][randi() % 3], at, loud * (1.0 - u), own, late)
+		if u > 0.03 and ply.has(k + "_f"):
+			_sound(k + "_f", at, loud * u, own, late)
+		return
+	_sound(k, at, loud, own, 0.0)
+
+
+func _sound(k: String, at: Vector3, loud: float, own: bool, late: float) -> void:
 	if not ply.has(k):
-		k = "im_wall"
+		k = k.get_slice("_", 0) if G.has(k.get_slice("_", 0)) else "im_wall"
 		if not ply.has(k):
 			return
+	if late > 0.03:
+		await get_tree().create_timer(late).timeout
 	var q: Array = ply[k]
 	var p: AudioStreamPlayer3D = q[0][q[1]]
 	q[1] = (int(q[1]) + 1) % q[0].size()
 	p.global_position = at
-	p.volume_db = linear_to_db(loud) - (3.0 if own else 0.0)
-	p.pitch_scale = randf_range(0.96, 1.04)
+	p.volume_db = linear_to_db(maxf(loud, 0.001)) - (3.0 if own else 0.0)
+	p.pitch_scale = randf_range(0.97, 1.03)
 	p.play()
 
 
@@ -886,7 +909,7 @@ func heard(i: String, o: Dictionary, d: Dictionary) -> void:
 	if not (l is Array) or l.is_empty() or l.size() > 6 or o["no"]:
 		return
 	var k: String = ORDER[clampi(int(game.net.num(d.get("k", 0), 0, 2)), 0, 2)]
-	if (o["at"] as Vector3).distance_to(game.here()) > 220.0:
+	if (o["at"] as Vector3).distance_to(game.here()) > 400.0:
 		return
 	var nw: int = 0
 	for q in inq:
