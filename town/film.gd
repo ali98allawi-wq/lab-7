@@ -389,7 +389,7 @@ func _cam(s: Dictionary, dt: float) -> void:
 		cam.look_at_from_position(mid + r * side * (2.2 + w * 0.8 - 0.25 * e) + Vector3(0, 0.05, 0), mid - Vector3(0, 0.32, 0))
 	elif str(c) == "low":
 		cam.fov = 40.0
-		cam.look_at_from_position(ch + d * (1.9 - 0.15 * e) + r * side * 0.5 - Vector3(0, 0.95, 0), ch - Vector3(0, 0.12, 0))
+		cam.look_at_from_position(ch + d * (1.0 - 0.08 * e) + r * side * 1.15 - Vector3(0, 0.62, 0), ch - Vector3(0, 0.10, 0))
 	else:
 		# من ورا چتف الثاني: الوجه مبين والإيدين هم
 		var far: float = [1.45, 1.75, 1.25][shots_n % 3]

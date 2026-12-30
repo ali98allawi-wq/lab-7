@@ -1716,8 +1716,8 @@ func _roof(foot: Vector3) -> void:
 	me.act("ladder")
 	# الفلاش باك: ساحة ترابية، طفلين وطوبة
 	var fb: Vector3 = _lot(11, 0, 0)
-	var ks: Man = T()._actor(look({"b": "m0", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "", "face": {}, "top": "male_casualsuit01_top", "topc": "b8402e", "bot": "male_casualsuit04_bot", "botc": "4a5a72", "shoes": "shoes01"}))
-	var kp: Man = T()._actor(look({"b": "m0", "skin": str(game.look()["mh"]["skin"]).substr(0, 2), "hair": "short01", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "", "face": {}, "top": "male_casualsuit01_top", "topc": "2f6fb0", "bot": "male_casualsuit04_bot", "botc": "6b5a42", "shoes": "shoes01"}))
+	var ks: Man = T()._actor(look({"b": "m0", "skin": "m2", "hair": "short02", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "", "face": {}, "top": "male_casualsuit06_top", "topc": "b8402e", "bot": "male_casualsuit04_bot", "botc": "4a5a72", "shoes": "shoes01"}))
+	var kp: Man = T()._actor(look({"b": "m0", "skin": str(game.look()["mh"]["skin"]).substr(0, 2), "hair": "short01", "hc": "17120f", "brow": "eyebrow001", "eye": "brown", "beard": "", "face": {}, "top": "male_casualsuit04_top", "topc": "2f6fb0", "bot": "male_casualsuit04_bot", "botc": "6b5a42", "shoes": "shoes01"}))
 	ks.scale = Vector3.ONE * 0.74
 	kp.scale = Vector3.ONE * 0.72
 	ks.visible = false

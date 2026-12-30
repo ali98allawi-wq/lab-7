@@ -188,6 +188,7 @@ func take(k: String) -> void:
 	if k == "" or not G.has(k) or mine(k).is_empty():
 		game.held_k = ""
 		game.me.gun_hold("", null, false)
+		game.me.gun_aim = false
 		game.pad.queue_redraw()
 		return
 	if safe() != "":
@@ -823,6 +824,8 @@ func dress(o: Dictionary, h: Man, a: Dictionary, b: Dictionary, k: float) -> voi
 	if g.is_empty():
 		if h.gun_k != "":
 			h.gun_hold("", null, false)
+			h.gun_aim = false
+			h.strafe = false
 			o["gk"] = ""
 		return
 	var id: String = str([g[0], g[5], g[6]])

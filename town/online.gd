@@ -32,6 +32,9 @@ var got: int = 0
 var last_l: String = ""
 var last_p: Array = []
 var last_x: String = ""
+var last_k: Dictionary = {}
+# شگد ساكت من آخر رسالة
+var quiet: float = 0.0
 var still: float = 0.0
 var clock: float = 0.0
 var eye_t: float = -9.0
@@ -99,10 +102,8 @@ func _drop() -> void:
 	ws = null
 	joined = false
 	tries += 1
-	wait_t = minf(60.0, 2.0 * pow(1.7, tries))
-	for k in others.keys():
-		if not lan.fresh(k):
-			_gone(k)
+	# انقطاع خفيف: نرجع بسرعة، والباقين يبقون لحد 9 ثواني حتى ما يختفون ويرجعون
+	wait_t = minf(45.0, 0.8 * pow(1.9, tries)) * randf_range(0.8, 1.2)
 
 
 func _tx(topic: String, ev: String, d: Dictionary) -> void:
@@ -148,6 +149,7 @@ func step(_d: float) -> void:
 	if linked():
 		_send(dt)
 	_move(dt)
+	_apart(dt)
 
 
 # وصلة الإنترنت
@@ -214,6 +216,9 @@ func _state() -> Array:
 	var m: int = {"walk": 0, "enter": 0, "faint": 0, "drive": 1, "leave": 1, "boat": 2, "room": 3, "pass": 5}.get(game.mode, 0)
 	if game.swim_on:
 		m = 4
+	# بمشهد: ما أبين لغيري لحد ما يخلص
+	if game.tale.film_on():
+		m = 3
 	var v: float = game.me.vel
 	var y: float = game.me.yaw
 	var q := Quaternion.IDENTITY
@@ -241,15 +246,24 @@ func _send(dt: float) -> void:
 	var s: Array = _state()
 	var same: bool = s == last_p and str(_extra(int(s[0]))) == last_x
 	last_x = str(_extra(int(s[0])))
-	still = still + maxf(dt, 0.16) if same else 0.0
+	send_t = 3.0 if others.is_empty() else 0.16
+	still = still + 0.16 if same else 0.0
+	# واگف: نبضة كل ثانيتين. وأول ما يتحرك ترسل فوراً، وقبلها مكانه الي چان بيه حتى يبدي بنعومة
+	if still > 0.6 and quiet < 2.0 and not others.is_empty():
+		quiet += 0.16
+		return
+	if quiet > 0.3 and not same and not last_k.is_empty():
+		last_k["t"] = snappedf(clock - 0.16, 0.01)
+		cast("p", last_k.duplicate())
+	quiet = 0.0
 	last_p = s
-	send_t = 3.0 if others.is_empty() else (0.16 if still < 0.6 else 2.0)
 	var pk: Dictionary = {"s": s, "t": snappedf(clock, 0.01)}
 	# حالة السيارة بس إذا تدخّن. النسخ القديمة ما تتأثر بيها
 	var en: float = game.hood_e if int(s[0]) == 1 and game.mode == "drive" else 1.0
 	if en < 0.5:
 		pk["e"] = 0.0 if en <= 0.004 else maxf(0.01, snappedf(en, 0.01))
 	pk.merge(_extra(int(s[0])))
+	last_k = pk.duplicate()
 	cast("p", pk)
 
 
@@ -703,7 +717,7 @@ func _move(dt: float) -> void:
 		fix *= exp(-dt * 4.0)
 		o["fix"] = fix
 		p += fix
-		var far: bool = p.distance_to(game.here()) > 230.0 or m == 3 or bool(o["no"])
+		var far: bool = p.distance_to(game.here()) > 230.0 or m == 3 or bool(o["no"]) or game.tale.film_on()
 		var was: Vector3 = o["at"]
 		o["at"] = p
 		if far:
@@ -829,6 +843,32 @@ func _move(dt: float) -> void:
 			g.global_position = p + Vector3(0, top, 0)
 		o["say"] = maxf(0.0, float(o["say"]) - dt)
 		g.put((o["n"] if o["n"] != "" else "لاعب") + (("  ·  " + str(o["ttl"])) if str(o.get("ttl", "")) != "" else ""), int(o["l_"]) if o.has("l_") else 1, game.ui.pals.has("friends", o["pid"]), str(o["bub"]) if o["say"] > 0.0 else "")
+
+
+# لاعبين ما يدخلون ببعض: الي يقرب هواي ينزاح شوي. السلاح المرفوع يحتاج مسافة أكثر
+func _apart(dt: float) -> void:
+	var me: Man = game.me
+	if game.mode != "walk" or me.mode != "walk" or me.act_on != "" or me.lock != "" or game.swim_on or me.fly or game.tale.film_on():
+		return
+	for i in others:
+		var o: Dictionary = others[i]
+		var h: Man = o["man"]
+		if int(o["m"]) != 0 or h == null or not h.visible:
+			continue
+		var d: Vector3 = me.global_position - h.global_position
+		if absf(d.y) > 1.2:
+			continue
+		d.y = 0.0
+		var l: float = d.length()
+		var r: float = 0.52
+		if me.gun_aim and l > 0.01 and me.fwd().dot(-d / l) > 0.6 or h.gun_aim and l > 0.01 and h.fwd().dot(d / l) > 0.6:
+			r = 1.05
+		if l >= r:
+			continue
+		var n: Vector3 = d / l if l > 0.02 else (Vector3.RIGHT if id < str(i) else Vector3.LEFT)
+		var s: float = (r - l) * (1.0 - exp(-dt * 14.0))
+		if me._ray(me.global_position + Vector3(0, 0.6, 0), me.global_position + Vector3(0, 0.6, 0) + n * (s + 0.25), 1).is_empty():
+			me.global_position += n * s
 
 
 # أضوية سيارة اللاعب: إشارات، رباعي، بريك، ومصابيح

@@ -6,7 +6,7 @@ const PORT := 47811
 const MARK := "AK1"
 const LIVE := 5.0
 # الرسايل المهمة تنرسل ثلاث مرات، والمكرر ينشال
-const SURE := ["w", "m", "x", "f", "d", "h", "t", "b", "q", "v"]
+const SURE := ["w", "m", "x", "f", "d", "h", "t", "b", "q", "v", "gh", "gd"]
 var id: String = ""
 var ver: int = 0
 # وصلت رسالة: ev, d
