@@ -855,7 +855,8 @@ func _boat(o: Dictionary, m: int, p: Vector3) -> void:
 		o["boat"] = n
 		o["bh"] = float(b[1])
 	o["bh"] = lerp_angle(float(o["bh"]), float(b[1]), 0.18)
-	n.global_transform = Transform3D(Basis(Vector3.UP, float(o["bh"])) * Basis(Vector3.RIGHT, -clampf(float(b[2]) * 0.016, -0.05, 0.13)), Vector3(p.x, game.World.SEA + sin(clock * 1.4) * 0.05, p.z))
+	n.global_position = Vector3(p.x, game.World.SEA, p.z)
+	game._afloat(n, float(o["bh"]), -clampf(float(b[2]) * 0.016, -0.05, 0.13), 0.0)
 	game._hulls()
 
 

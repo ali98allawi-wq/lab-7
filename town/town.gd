@@ -182,44 +182,170 @@ void fragment() {
 "
 const WATER := "
 shader_type spatial;
-render_mode diffuse_burley, specular_schlick_ggx;
+render_mode diffuse_burley, specular_schlick_ggx, cull_disabled;
 uniform sampler2D wave : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D deep : filter_linear, repeat_disable;
 uniform vec4 box;
-// مكان البلام واتجاهها: الماي ما ينرسم جواها
+// مكان البلام واتجاهها وسرعتها: الماي ما ينرسم جواها، ووراها أثر
 uniform vec4 hull[4];
+uniform float hv[4];
+uniform float t = 0.0;
+uniform float storm = 0.0;
 global uniform float night;
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; TANGENT = vec3(1.0, 0.0, 0.0); BINORMAL = vec3(0.0, 0.0, 1.0); }
+varying vec2 bp;
+varying float amp;
+// الاتجاه، طول الموجة، ارتفاعها
+const vec4 W[5] = {vec4(0.10, -0.995, 47.0, 0.30), vec4(-0.42, -0.907, 29.0, 0.19), vec4(0.55, -0.835, 17.0, 0.115), vec4(-0.80, -0.60, 9.6, 0.060), vec4(0.92, -0.39, 5.7, 0.032)};
+void vertex() {
+	vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	bp = o.xz;
+	float d = -1.7 - textureLod(deep, (o.xz - box.xy) / box.zw, 0.0).r;
+	float open = smoothstep(425.0, 520.0, o.z);
+	float far = 1.0 - smoothstep(260.0, 620.0, length(o.xz - CAMERA_POSITION_WORLD.xz));
+	amp = (0.05 + open * 0.95) * smoothstep(0.1, 4.5, d) * far * (1.0 + storm * 0.9);
+	vec3 q = vec3(0.0);
+	for (int i = 0; i < 5; i++) {
+		float k = 6.28318 / W[i].z;
+		float f = k * dot(W[i].xy, o.xz) - sqrt(9.8 * k) * t;
+		q.y += W[i].w * sin(f);
+		q.xz += W[i].xy * W[i].w * 0.75 * cos(f);
+	}
+	o += q * amp;
+	// الموجة تطلع وتنزل على الرمل
+	o.y += open * 0.09 * sin(t * 0.75 + o.x * 0.035) * (1.0 - smoothstep(0.0, 1.6, d));
+	wp = o;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(o, 1.0)).xyz;
+}
 void fragment() {
-	vec2 p = wp.xz;
+	vec2 p = bp;
+	float wake = 0.0;
 	for (int i = 0; i < 4; i++) {
-		vec2 o = p - hull[i].xy;
-		if (dot(o, o) < 9.0) {
+		vec2 o = wp.xz - hull[i].xy;
+		float oo = dot(o, o);
+		if (oo < 1600.0) {
 			float z = dot(o, hull[i].zw);
 			float x = abs(o.x * hull[i].w - o.y * hull[i].z);
 			if (z > -2.0 && z < 1.0 && x < 0.72 - 0.26 * smoothstep(-1.0, -2.0, z) - 0.24 * smoothstep(0.0, 1.0, z)) { discard; }
+			float b = -z - 1.2;
+			float v = hv[i];
+			if (b > 0.0 && v > 0.8) {
+				float len = 6.0 + v * 4.0;
+				float mid = smoothstep(0.55 + b * 0.05, 0.1, x);
+				float arm = smoothstep(0.42 + b * 0.02, 0.0, abs(x - 0.55 - b * 0.30));
+				wake += max(mid, arm * 0.75) * (1.0 - smoothstep(0.0, len, b)) * clamp(v / 6.0, 0.0, 1.0);
+			}
+			wake += (1.0 - smoothstep(0.0, 0.35, abs(x - 0.80 + 0.2 * max(0.0, z)))) * step(abs(z), 1.9) * clamp(v / 7.0, 0.0, 0.8);
 		}
 	}
-	float far = smoothstep(30.0, 420.0, -VERTEX.z);
-	vec3 a = texture(wave, p * 0.043 + vec2(TIME * 0.013, TIME * 0.007)).rgb;
-	vec3 b = texture(wave, p.yx * 0.111 + vec2(-TIME * 0.021, TIME * 0.016)).rgb;
-	vec3 e = texture(wave, p * 0.0067 + vec2(TIME * 0.002, -TIME * 0.003)).rgb;
-	vec3 n = normalize(vec3((a.xy + b.xy + e.xy) / 3.0 * 2.0 - 1.0, 1.0));
+	float dist = -VERTEX.z;
+	float far = smoothstep(30.0, 420.0, dist);
+	vec3 a = texture(wave, p * 0.043 + vec2(t * 0.013, t * 0.007)).rgb;
+	vec3 b = texture(wave, p.yx * 0.111 + vec2(-t * 0.021, t * 0.016)).rgb;
+	vec3 e = texture(wave, p * 0.0067 + vec2(t * 0.002, -t * 0.003)).rgb;
+	vec3 c3 = HI > 0 ? texture(wave, p * 0.31 + vec2(t * 0.05, -t * 0.035)).rgb : vec3(0.5, 0.5, 1.0);
+	vec2 sl = ((a.xy + b.xy + e.xy) / 3.0 * 2.0 - 1.0) * mix(0.62, 0.26, far) + (c3.xy * 2.0 - 1.0) * 0.16 * (1.0 - smoothstep(4.0, 45.0, dist));
+	float crest = 0.0;
+	for (int i = 0; i < 5; i++) {
+		float k = 6.28318 / W[i].z;
+		float f = k * dot(W[i].xy, p) - sqrt(9.8 * k) * t;
+		sl -= W[i].xy * W[i].w * k * cos(f) * amp * 1.25;
+		crest += W[i].w * sin(f);
+	}
+	vec3 n = normalize(vec3(sl.x, 1.0, sl.y));
 	float h = texture(deep, (p - box.xy) / box.zw).r;
-	float d = clamp((-1.7 - h) / 5.0, 0.0, 1.0);
-	vec3 c = mix(vec3(0.13, 0.32, 0.31), vec3(0.018, 0.085, 0.125), smoothstep(0.0, 0.8, d));
-	// رغوة تروح وتجي على الساحل
-	float sh = -1.7 - h;
-	float w = sin(sh * 5.0 + TIME * 0.8 + (a.r - 0.5) * 5.0) * 0.5 + 0.5;
-	float foam = smoothstep(0.75, 0.0, sh) * smoothstep(0.55, 0.95, w + (b.g - 0.5) * 0.9) + smoothstep(0.16, 0.02, sh) * 0.6;
-	ALBEDO = mix(c, vec3(0.85), clamp(foam, 0.0, 1.0) * 0.85);
-	NORMAL_MAP = vec3(n.xy * mix(1.0, 0.45, far) * 0.5 + 0.5, 1.0);
-	NORMAL_MAP_DEPTH = 0.55;
-	ROUGHNESS = mix(0.07, 0.22, far) + foam * 0.5;
-	SPECULAR = 0.6;
+	float sh = wp.y - h;
+	float d = clamp(sh / 7.0, 0.0, 1.0);
+	// ضحل فيروزي، وكل ما يغمج يصير أزرق غامق
+	vec3 c = mix(vec3(0.16, 0.42, 0.39), vec3(0.035, 0.17, 0.22), smoothstep(0.02, 0.35, d));
+	c = mix(c, vec3(0.010, 0.055, 0.095), smoothstep(0.25, 1.0, d));
+	// ضوة تعبر من راس الموجة
+	vec3 V = normalize(CAMERA_POSITION_WORLD - wp);
+	float up = clamp(crest * 1.9 * amp + 0.10, 0.0, 1.0);
+	c += vec3(0.02, 0.13, 0.11) * up * (1.0 - 0.6 * V.y) * (1.0 - night * 0.9);
+	// رغوة الساحل: خطين يجون ورا بعض، وراس الموج بالهوا القوي
+	float w = sin(sh * 4.2 + t * 0.95 + (a.r - 0.5) * 5.0) * 0.5 + 0.5;
+	float lace = smoothstep(0.35, 0.75, b.g * 0.6 + c3.r * 0.4 + 0.12);
+	float foam = smoothstep(0.95, 0.05, sh) * smoothstep(0.45, 0.95, w + (b.g - 0.5) * 0.9) * (0.35 + 0.65 * lace) + smoothstep(0.20, 0.02, sh) * 0.7;
+	foam += smoothstep(0.40 - storm * 0.16, 0.66, crest * amp) * lace * (0.35 + storm * 0.65) * (1.0 - far);
+	foam += clamp(wake, 0.0, 1.0) * (0.45 + 0.55 * lace);
+	foam = clamp(foam, 0.0, 1.0);
+	ALBEDO = mix(c, vec3(0.86, 0.90, 0.91), foam * 0.88);
+	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
+	ROUGHNESS = mix(0.055, 0.20, far) + foam * 0.55 + storm * 0.05;
+	SPECULAR = 0.62;
 }
 "
+# نفس موجات الشيدر، حتى البلام والسباح يصعدون وينزلون وياها. نفس الشكل عند كل اللاعبين
+const WAVES := [[0.10, -0.995, 47.0, 0.30], [-0.42, -0.907, 29.0, 0.19], [0.55, -0.835, 17.0, 0.115], [-0.80, -0.60, 9.6, 0.060], [0.92, -0.39, 5.7, 0.032]]
+var sea_t: float = 0.0
+var storm: float = 0.0
+var sea_n: MeshInstance3D = null
+var sea_hi: int = -1
+
+
+func sea_amp(x: float, z: float) -> float:
+	var d: float = SEA - ground_y(x, z)
+	return (0.05 + smoothstep(425.0, 520.0, z) * 0.95) * smoothstep(0.1, 4.5, d) * (1.0 + storm * 0.9)
+
+
+# ارتفاع الماي بهالنقطة هسه
+func sea_y(x: float, z: float) -> float:
+	var o: float = 0.0
+	for w in WAVES:
+		var k: float = TAU / float(w[2])
+		o += float(w[3]) * sin(k * (float(w[0]) * x + float(w[1]) * z) - sqrt(9.8 * k) * sea_t)
+	return SEA + o * sea_amp(x, z)
+
+
+# الشبكة تمشي ويه الكاميرا: مليانة قريب وخفيفة بعيد
+func _sea_mesh(seg: int, rings: int) -> ArrayMesh:
+	var v := PackedVector3Array([Vector3.ZERO])
+	var ix := PackedInt32Array()
+	for r in rings:
+		var u: float = float(r + 1) / rings
+		var rad: float = 1.2 * (r + 1) + 1850.0 * pow(u, 4.2)
+		for s in seg:
+			var a: float = TAU * (s + 0.5 * (r % 2)) / seg
+			v.append(Vector3(cos(a) * rad, 0, sin(a) * rad))
+	for s in seg:
+		ix.append_array([0, 1 + s, 1 + (s + 1) % seg])
+	for r in rings - 1:
+		for s in seg:
+			var a: int = 1 + r * seg + s
+			var b: int = 1 + r * seg + (s + 1) % seg
+			var c: int = 1 + (r + 1) * seg + s
+			var d: int = 1 + (r + 1) * seg + (s + 1) % seg
+			if r % 2 == 0:
+				ix.append_array([a, c, b, b, c, d])
+			else:
+				ix.append_array([a, c, d, a, d, b])
+	var ar: Array = []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = v
+	ar[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	m.custom_aabb = AABB(Vector3(-1900, -4, -1900), Vector3(3800, 8, 3800))
+	return m
+
+
+# مستويين: القوي بتموج زغير وشبكة أكثف، والخفيف للأجهزة الضعيفة
+func sea_quality(hi: int) -> void:
+	if sea_hi == hi or sea_n == null:
+		return
+	sea_hi = hi
+	waterm.shader = _sh(WATER.replace("HI > 0", "%d > 0" % hi))
+	sea_n.mesh = _sea_mesh(120 if hi else 72, 84 if hi else 48)
+	sea_n.mesh.surface_set_material(0, waterm)
+
+
+func sea_step(now: float, wet: float, cam: Vector3, dt: float) -> void:
+	sea_t = fmod(now, 7200.0)
+	storm = move_toward(storm, wet, dt * 0.05) if dt < 5.0 else wet
+	waterm.set_shader_parameter("t", sea_t)
+	waterm.set_shader_parameter("storm", storm)
+	sea_n.position = Vector3(snappedf(cam.x, 1.0), SEA, snappedf(cam.z, 1.0))
 const SKY := "
 shader_type sky;
 global uniform float sky_t;
@@ -625,21 +751,16 @@ func _ground() -> void:
 func _water() -> void:
 	var img := Image.create_from_data(hw, hd, false, Image.FORMAT_RF, hh.to_byte_array())
 	img.convert(Image.FORMAT_RH)
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(3600, 3600)
-	pm.subdivide_width = 8
-	pm.subdivide_depth = 8
 	waterm = ShaderMaterial.new()
-	waterm.shader = _sh(WATER)
 	waterm.set_shader_parameter("wave", load("res://data/wave.png"))
 	waterm.set_shader_parameter("deep", ImageTexture.create_from_image(img))
 	waterm.set_shader_parameter("box", Vector4(float(J["h"][3]), float(J["h"][4]), hw * 4.0, hd * 4.0))
-	pm.material = waterm
 	var n := MeshInstance3D.new()
-	n.mesh = pm
 	n.position = Vector3(0, SEA, 300)
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(n)
+	sea_n = n
+	sea_quality(1)
 
 
 func _put(k: Vector2i, s: Shape3D, t: Transform3D) -> void:
@@ -1052,4 +1173,5 @@ func set_quality(q: int, cut: int = 0) -> void:
 	# التخفيف وقت اللعب ما يشغّل ظل اللاعب مطفيه
 	if cut == 0:
 		sun.shadow_enabled = true
+	sea_quality(0 if q == 0 or cut >= 2 else 1)
 	get_viewport().mesh_lod_threshold = [4.0, 3.0, 2.0][q] + cut * 0.7

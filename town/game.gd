@@ -88,6 +88,7 @@ const Gun = preload("res://gun.gd")
 var guns: Node3D = null
 var quest: Node = null
 var saga: Node3D = null
+var zoo: Node3D = null
 var voice: Node = null
 var boat_v: float = 0.0
 var boat_h: float = 0.0
@@ -361,6 +362,10 @@ func _ready() -> void:
 	saga = load("res://saga.gd").new()
 	saga.game = self
 	add_child(saga)
+	zoo = load("res://zoo.gd").new()
+	zoo.game = self
+	add_child(zoo)
+	zoo.setup()
 	lic = Lic.new()
 	lic.game = self
 	add_child(lic)
@@ -1418,7 +1423,7 @@ func _swim(dt: float) -> bool:
 	if me._ray(Vector3(p.x, World.SEA - 0.3, p.z), Vector3(to.x, World.SEA - 0.3, to.z) + me.fwd() * 0.45, 1).is_empty():
 		p = to
 	var deep: float = -0.84 if k == "swim_m" else -1.36
-	p.y = lerpf(p.y, World.SEA + deep + sin(t * 1.7) * 0.04, minf(1.0, dt * 4.0))
+	p.y = lerpf(p.y, world.sea_y(p.x, p.z) + deep + sin(t * 1.7) * 0.03, minf(1.0, dt * 4.0))
 	me.global_position = p
 	me.state("walk")
 	var gs: float = world.ground_y(p.x, p.z)
@@ -1486,6 +1491,35 @@ func _hulls() -> void:
 		else:
 			h.append(Vector4(99999, 99999, 0, 1))
 	world.waterm.set_shader_parameter("hull", h)
+	var v := PackedFloat32Array([0, 0, 0, 0])
+	for i in mini(4, boats.size()):
+		if boats[i] == boat:
+			v[i] = maxf(0.0, boat_v)
+		else:
+			for o in net.others.values() if net != null else []:
+				if o["boat"] == boats[i] and o["bo"].size() == 3:
+					v[i] = maxf(0.0, float(o["bo"][2]))
+	world.waterm.set_shader_parameter("hv", v)
+
+
+# كل بلم يطفو على الموج: ارتفاعه وميلانه من الماي الي جواه
+func _afloat(b: Node3D, yw: float, pitch: float, lean: float) -> void:
+	var p: Vector3 = b.global_position
+	var f := Vector3(sin(yw), 0, cos(yw))
+	var r := Vector3(f.z, 0, -f.x)
+	var y0: float = world.sea_y(p.x + f.x * 1.7, p.z + f.z * 1.7)
+	var y1: float = world.sea_y(p.x - f.x * 1.7, p.z - f.z * 1.7)
+	var y2: float = world.sea_y(p.x + r.x * 0.8, p.z + r.z * 0.8)
+	var y3: float = world.sea_y(p.x - r.x * 0.8, p.z - r.z * 0.8)
+	b.global_position.y = (y0 + y1 + y2 + y3) * 0.25 + 0.03
+	b.basis = Basis(Vector3.UP, yw) * Basis(Vector3.RIGHT, pitch - atan2(y0 - y1, 3.4) * 0.8) * Basis(Vector3.BACK, lean + atan2(y2 - y3, 1.6) * 0.6)
+
+
+func _sea(dt: float) -> void:
+	world.sea_step(now_s(), wet_t, cam.global_position, dt)
+	for b in boats:
+		if b != boat and not net.sails(b) and b.global_position.distance_to(cam.global_position) < 160.0:
+			_afloat(b, b.rotation.y, 0.0, 0.0)
 
 
 func near_boat() -> Node3D:
@@ -1709,9 +1743,8 @@ func _sail(dt: float) -> void:
 		boat_v *= -0.25
 	else:
 		p = q
-	p.y = World.SEA + sin(t * 1.4) * 0.05
 	boat.global_position = p
-	boat.basis = Basis(Vector3.UP, boat_h) * Basis(Vector3.RIGHT, -clampf(boat_v * 0.016, -0.05, 0.13) + sin(t * 1.1) * 0.014) * Basis(Vector3.BACK, -st * clampf(boat_v * 0.02, -0.1, 0.16) + sin(t * 0.9) * 0.018)
+	_afloat(boat, boat_h, -clampf(boat_v * 0.016, -0.05, 0.13), -st * clampf(boat_v * 0.02, -0.1, 0.16))
 	me.global_transform = boat.global_transform * Transform3D(Basis(), SEAT)
 	_hulls()
 	me.reach_at = boat.global_transform * TILLER
@@ -2450,7 +2483,7 @@ func _camera(dt: float) -> void:
 	e = piv.lerp(e, cam_k)
 	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
 	if mode != "room":
-		e.y = maxf(e.y, World.SEA + 0.35)
+		e.y = maxf(e.y, World.SEA + 0.35 + (maxf(0.0, world.sea_y(e.x, e.z) - World.SEA) if e.z > 420.0 else 0.0))
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
 	if mode == "drive":
@@ -2584,6 +2617,8 @@ func _process(dt: float) -> void:
 	guns.step(dt)
 	quest.step(dt)
 	saga.step(dt)
+	_sea(dt)
+	zoo.step(dt)
 	room.step(dt)
 	_pf("nav")
 	# الدم يرجع شوية شوية إذا هو فوگ النص

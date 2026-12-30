@@ -1215,6 +1215,10 @@ func part(k: String) -> void:
 		"saga3b":
 			way0 = 1
 			await p_saga(2)
+		"sea":
+			await p_sea()
+		"zoo":
+			await p_zoo()
 		"nour":
 			await p_nour()
 		"lots":
@@ -2742,7 +2746,7 @@ func p_saga(only: int = -1) -> void:
 						g.me.global_position = Vector3(lp.x, 0.3, lp.z)
 					continue
 				# يحتاج سيارة
-				if str(Z.told_k).contains("اصعد ب") and g.mode == "walk" or c == 0 and int(g.S["saga"]["s"]) == 1 and g.mode == "walk":
+				if c != 3 and str(Z.told_k).contains("اصعد ب") and g.mode == "walk" or c == 0 and int(g.S["saga"]["s"]) == 1 and g.mode == "walk":
 					var oc: Node3D = g.ride.own()
 					if oc != null:
 						g.me.global_position = oc.global_transform * Vector3(2.0, 0.2, 0.0)
@@ -2817,6 +2821,97 @@ func p_saga(only: int = -1) -> void:
 			await wait(1.5)
 			g.ui.close()
 	fast(false)
+
+
+# البحر: الساحل، البلم، بعيد، ومطر، ليل
+func p_sea() -> void:
+	g.ui.close()
+	g.world.hour = 16.5
+	g.pad.visible = false
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 58.0
+	pc.far = 2500.0
+	var b: Vector3 = g.boats[0].global_position
+	g.put_me(Vector3(36, 0.4, 440), 0.0)
+	await wait(1.0)
+	for q in [["shore", Vector3(20, 2.4, 446), Vector3(70, -1.0, 500)], ["beach", Vector3(-20, 1.6, 452), Vector3(-60, -1.6, 462)], ["boat", b + Vector3(5, 2.2, 7), b + Vector3(0, 0.2, 0)], ["open", Vector3(100, 1.2, 640), Vector3(180, 0.0, 760)], ["ship", Vector3(-30, 6.0, 470), Vector3(-74, 0.0, 513)], ["high", Vector3(0, 60, 380), Vector3(60, 0, 640)]]:
+		pc.global_position = q[1]
+		g.cam.global_position = q[1]
+		pc.look_at(q[2])
+		pc.make_current()
+		g.world.stream(q[1], true)
+		await wait(0.2)
+		g.world.sea_n.position = Vector3(q[1].x, g.World.SEA, q[1].z)
+		await shot("sea_" + q[0])
+	g.world.storm = 1.0
+	g.wet_t = 1.0
+	pc.global_position = Vector3(100, 1.6, 640)
+	g.world.sea_n.position = Vector3(100, g.World.SEA, 640)
+	g.world.waterm.set_shader_parameter("storm", 1.0)
+	pc.look_at(Vector3(180, 0.0, 760))
+	await shot("sea_storm")
+	g.world.storm = 0.0
+	g.cam.make_current()
+	pc.queue_free()
+	g.pad.visible = true
+	# بلم يمشي
+	g.put_me(b + Vector3(1.5, 0.5, 0), 0.0)
+	await wait(0.3)
+	g._tap("ride")
+	await wait(0.6)
+	g.bot = {"gas": 1.0}
+	g.boat_h = 0.4
+	await wait(3.0)
+	say("sailing", g.mode == "boat" and g.boat_v > 3.0, [g.mode, g.boat_v])
+	await shot("sea_sail")
+	g.bot = {}
+
+
+func p_zoo() -> void:
+	g.ui.close()
+	g.world.hour = 11.0
+	g.pad.visible = false
+	var Z: Node3D = g.zoo
+	var pc := Camera3D.new()
+	g.add_child(pc)
+	pc.fov = 40.0
+	say("animals", Z.birds.size() > 20 and Z.rabs.size() == 6 and Z.cows.size() >= 4, [Z.birds.size(), Z.rabs.size(), Z.cows.size()])
+	g.put_me(Z.PARK + Vector3(0, 0.3, 24), PI)
+	await wait(1.0)
+	for i in 3:
+		var r: Dictionary = Z.rabs[i]
+		pc.make_current()
+		pc.look_at_from_position(r["p"] + Vector3(0.9, 0.45, 0.9), r["p"] + Vector3(0, 0.12, 0))
+		await shot("zoo_rab%d" % i)
+		g.cam.make_current()
+	g.put_me(Z.rabs[0]["p"] + Vector3(2.0, 0.3, 0), 0.0)
+	for i in 4:
+		await wait(0.12)
+		var r: Dictionary = Z.rabs[0]
+		pc.make_current()
+		pc.look_at_from_position(r["p"] + Vector3(1.1, 0.4, 1.1), r["p"] + Vector3(0, 0.15, 0))
+		await shot("zoo_hop%d" % i)
+		g.cam.make_current()
+	for i in 3:
+		var n: Node3D = Z.birds[i]["n"]
+		pc.make_current()
+		pc.look_at_from_position(n.global_position + Vector3(0.9, 0.35 - i * 0.4, 0.8), n.global_position + Vector3(0, 0.12, 0))
+		await shot("zoo_bird%d" % i)
+		g.cam.make_current()
+		await wait(0.1)
+	if not Z.cows.is_empty():
+		var c: Node3D = Z.cows[0]["n"]
+		g.put_me(c.global_position + Vector3(12, 1.0, 0), 0.0)
+		await wait(4.0)
+		pc.make_current()
+		pc.look_at_from_position(c.global_position + Vector3(4.2, 2.0, 4.2), c.global_position + Vector3(0, 0.6, 0))
+		await shot("zoo_cow0")
+		pc.look_at_from_position(c.global_position + Vector3(14, 5.0, 14), c.global_position + Vector3(0, 0.6, 0))
+		await shot("zoo_cow1")
+	g.cam.make_current()
+	pc.queue_free()
+	g.pad.visible = true
 
 
 func p_nour() -> void:
