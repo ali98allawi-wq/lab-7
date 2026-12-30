@@ -1212,6 +1212,9 @@ func part(k: String) -> void:
 			await p_saga()
 		"saga1", "saga2", "saga3", "saga4", "saga5", "saga6", "saga7":
 			await p_saga(int(k.right(1)) - 1)
+		"saga3b":
+			way0 = 1
+			await p_saga(2)
 		"nour":
 			await p_nour()
 		"lots":
@@ -2649,6 +2652,9 @@ func p_spots() -> void:
 
 
 # القصة: كل فصل من أوله لآخره، والتجربة تنقل اللاعب للأماكن وتخلص الأعداء
+var way0: int = 0
+
+
 func p_saga(only: int = -1) -> void:
 	g.ui.close()
 	g.S["tale"] = -1
@@ -2665,7 +2671,7 @@ func p_saga(only: int = -1) -> void:
 	for c in 7:
 		if only >= 0 and c != only and not (only == 2 and c == 2):
 			continue
-		for way in ([0, 1] if c == 2 else [0]):
+		for way in (range(way0, 2) if c == 2 else [0]):
 			g.S["saga"] = {"c": c, "s": 0}
 			await wait(0.5)
 			Z.start()
@@ -2695,7 +2701,7 @@ func p_saga(only: int = -1) -> void:
 					await wait(0.3)
 					continue
 				var mb: Node = g.ui.win.find_child("mash", true, false) if g.ui.win != null else null
-				if mb != null:
+				if mb != null and Z.mash < 1.0:
 					if Z.mash > 0.45 and not shots.has("mash"):
 						shots["mash"] = 1
 						await shot("sg2_mash")
@@ -2748,9 +2754,13 @@ func p_saga(only: int = -1) -> void:
 					g._tap("exit")
 					await wait(1.5)
 					continue
+				if Z.told_k.contains("البلم") and g.mode == "drive" and c == 3:
+					g._tap("exit")
+					await wait(1.5)
+					continue
 				if Z.told_k.contains("ذب البضاعة"):
 					for p in Z.props:
-						if is_instance_valid(p) and p.visible and p.global_position.y > 1.0:
+						if is_instance_valid(p) and p.visible and p.global_position.y > 0.4 and p is MeshInstance3D:
 							g.me.global_position = p.global_position + Vector3(0, -0.3, 0) + g.ships[0].basis.x * 1.05
 							g.swim_on = false
 							await wait(0.6)

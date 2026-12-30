@@ -1942,7 +1942,7 @@ func _limit() -> void:
 		legs.append([sk.get_bone_global_pose(g).origin, sk.get_bone_global_pose(g + 1).origin, leg_r, 0.80])
 		legs.append([sk.get_bone_global_pose(g + 1).origin, sk.get_bone_global_pose(g + 2).origin, leg_r * 0.80, 0.6])
 	for a in [ARM_L, ARM_R]:
-		if a == ARM_R and pal != null and act_on.begins_with("shake"):
+		if a == ARM_R and pal != null and act_on.begins_with("shake") and ap.current_animation_position > 0.95 and ap.current_animation_position < ap.current_animation_length - 0.6:
 			continue
 		for pass_i in 5:
 			var e: Vector3 = sk.get_bone_global_pose(a + 1).origin

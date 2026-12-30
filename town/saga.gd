@@ -1132,7 +1132,7 @@ func _chair() -> Node3D:
 	return n
 
 
-static var ROPE: Array = [0.86, 0.285, 0.10]
+static var ROPE: Array = [0.86, 0.268, 0.120]
 
 
 # حبل يلف على صدره وإيديه وظهر الكرسي سوا، من برّه كلهم
@@ -1183,7 +1183,7 @@ func _sit(m: Man, at: Vector3) -> void:
 	m.ap.seek(float(m.moves["sit_m"]["len"]) - 0.03, true)
 	m.tied = 1.0
 	m.bench_on = true
-	m.bench_h = 0.515
+	m.bench_h = 0.530
 	m.bench_to = m.global_position
 	m.bench_y = 0.0
 
@@ -1267,6 +1267,8 @@ func _loyal(q: Dictionary) -> bool:
 		if _bad():
 			break
 		t0 += dt
+		if mash >= 1.0:
+			break
 		mash = maxf(0.0, mash - dt * 0.09)
 		game.ui.gate._at(bar, 0.5, 1, Rect2(-150, -56, 300 * mash, 12))
 		me.global_position = at + Vector3(0, 0, 0.43)
