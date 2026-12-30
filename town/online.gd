@@ -35,6 +35,8 @@ var last_x: String = ""
 var last_k: Dictionary = {}
 # شگد ساكت من آخر رسالة
 var quiet: float = 0.0
+var rx_t: float = 0.0
+var left: Dictionary = {}
 var still: float = 0.0
 var clock: float = 0.0
 var eye_t: float = -9.0
@@ -87,6 +89,10 @@ func me_name() -> String:
 # ============ الوصلة ============
 
 func _open() -> void:
+	# وصلة جديدة: نطلب الدخول فوراً، ما ننتظر دور النبضة القديمة
+	ref = 0
+	beat = 0.0
+	rx_t = clock
 	ws = WebSocketPeer.new()
 	ws.inbound_buffer_size = 262144
 	var u: String = "%s/realtime/v1/websocket?apikey=%s&vsn=1.0.0" % [Account.URL.replace("https://", "wss://"), Account.KEY]
@@ -170,12 +176,17 @@ func _wire(dt: float) -> void:
 		_tx("realtime:" + room_n, "phx_join", {"config": {"broadcast": {"ack": false, "self": false}, "presence": {"key": ""}, "private": false}})
 		beat = 20.0
 	while ws != null and ws.get_available_packet_count() > 0:
+		rx_t = clock
 		_rx(ws.get_packet().get_string_from_utf8())
 	if ws == null:
 		return
+	# الوصلة ميتة وما گالت (تبدل من واي فاي للشريحة): ماكو جواب للنبضة، نوصل من جديد
+	if clock - rx_t > 21.0:
+		_drop()
+		return
 	beat -= dt
 	if joined and beat <= 0.0:
-		beat = 25.0
+		beat = 9.0
 		_tx("phoenix", "heartbeat", {})
 
 
@@ -193,7 +204,7 @@ func _rx(t: String) -> void:
 					joined = true
 					tries = 0
 					full_t = 0.0
-					beat = 25.0
+					beat = 9.0
 					if game.rec != null:
 						game.rec.ev("net", "دخل " + room_n)
 				else:
@@ -368,7 +379,11 @@ func _hear(ev: String, d: Dictionary) -> void:
 	if i == id or i.length() != 10 or not i.is_valid_hex_number():
 		return
 	if ev == "x":
+		left[i] = clock
 		_gone(i)
+		return
+	# طلع من اللعبة: رسايله المتأخرة ما ترجعه
+	if clock - float(left.get(i, -99.0)) < 2.5:
 		return
 	if not others.has(i):
 		if others.size() >= MAX:
