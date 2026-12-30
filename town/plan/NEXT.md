@@ -146,3 +146,4 @@ Mask first. Includes all of the two lists above plus:
 - Story chapters 1-3 pass
 - البحر والحيوانات
 - القصة كلها تعبر، الحيوانات والبحر
+- إيد السايق على المقود بالضبط

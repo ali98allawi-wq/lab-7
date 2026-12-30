@@ -2970,7 +2970,9 @@ func p_cabin() -> void:
 		var c: Node3D = g.cars.make_player({"k": k, "c": "8a2430", "p": 1.0, "d": 1.0, "e": 1.0, "b": 1.0, "f": 0.0, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}, g.look(), 1)
 		g.add_child(c)
 		c.global_position = o
-		await wait(0.3)
+		for i in 20:
+			g.Cars.roll(c, 0.0, 0.0, 6.0, true)
+			await process_frame
 		var d: Node3D = c.get_meta("driver")
 		var p: Vector3 = d.global_position
 		pc.make_current()
