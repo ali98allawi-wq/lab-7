@@ -107,7 +107,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "team": {}, "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "team": {}, "skip": [], "gw": [], "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -166,6 +166,9 @@ func take_state(d: Dictionary) -> bool:
 			S["bag"][k] = int(S["bag"].get(k, 0)) + 1
 	if not (S["team"] is Dictionary):
 		S["team"] = {}
+	for k in ["skip", "gw"]:
+		if not (S[k] is Array):
+			S[k] = []
 	if not (S["sl"] is Array) or S["sl"].size() != 5:
 		S["sl"] = ["stone", "", "", "", ""]
 	S["title"] = str(S["title"]).substr(0, 14)
@@ -873,6 +876,26 @@ func gems(k: int, why: String) -> void:
 	ui.toast("%s   \u200e+%d نادرة" % [why, k])
 
 
+# وقت الدروس هذي المحلات مجانية. السيارات والفندق والسلاح والإجازات والتعديل بفلوس دايماً
+const FREE := ["clothes", "food", "market", "pharm", "clinic", "gas", "wash", "fix"]
+
+
+func free_at(k: String) -> bool:
+	return int(S["tale"]) >= 2 and k in FREE and not k in S["skip"]
+
+
+func free_here() -> bool:
+	return free_at(str(ui.spot.get("k", "")))
+
+
+func due(p: int) -> int:
+	return 0 if free_here() else p
+
+
+func tag(p: int) -> String:
+	return "مجاني" if free_here() else Data.cash(p)
+
+
 func pay_all(k: int, g: int) -> bool:
 	if int(S["gem"]) < g:
 		ui.toast("تحتاج %d من العملة النادرة. تجيك من المستويات والمهمات" % g, true)
@@ -1079,7 +1102,6 @@ func set_weather(w: String) -> void:
 # ============ الوقت والطقس واحد للكل ============
 # ينحسبون من ساعة السيرفر، فكل اللاعبين عندهم نفس الساعة ونفس المطر بنفس اللحظة
 const DAY_S := 8640.0
-const SKY_S := 300.0
 # فرق ساعة الجهاز عن السيرفر، وهل أخذناه من السيرفر نفسه
 var off_s: float = 0.0
 var synced: bool = false
@@ -1109,9 +1131,9 @@ static func hour_at(t: float) -> float:
 	return fposmod(t, DAY_S) / 360.0
 
 
-static func weather_at(t: float) -> String:
-	var z: int = absi(hash("sky%d" % int(floor(t / SKY_S)))) % 100
-	return "clear" if z < 52 else ("cloud" if z < 84 else "rain")
+# السما صافية دايماً: الي يتغير هو الوقت بس، من النهار لليل وبالعكس
+static func weather_at(_t: float) -> String:
+	return "clear"
 
 
 # تحت سگف أو جوّه مبنى أو بالستوديو: ماكو مطر

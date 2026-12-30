@@ -678,12 +678,13 @@ func lobby() -> void:
 
 func _dot(b: Control, t: String, p: Vector2) -> void:
 	var d := Control.new()
-	d.position = p
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	d.draw.connect(func() -> void:
 		d.draw_circle(Vector2(12, 12), 12, Color("3fcf83"))
 		game.pad.word(d, Vector2(12, 12), t, 15))
 	b.add_child(d)
+	# بعد الاضافة: قبلها المكان ينقلب بالأجهزة العربية
+	_at(d, 0, 0, Rect2(p, Vector2(24, 24)))
 
 
 # بطاقة ملونة: اسم وسطر وأيقونة كبيرة
@@ -1110,6 +1111,9 @@ func _fill(s: VBoxContainer, t: String) -> void:
 				e.add_theme_stylebox_override(z, ui.sb(Color("1d232a"), 6, LITE if z == "focus" else Color(1, 1, 1, 0.16), 12))
 			e.text_changed.connect(func(x: String) -> void: game.S["name"] = game.Online.clean(x, 14))
 			_line(s, "اسمك باللعبة").add_child(e)
+			if game.S["made"] and A.st in ["in", "guest"]:
+				_part(s, "البداية من جديد")
+				_small(_line(s, "تنمسح الفلوس والسيارات والملابس والمستوى"), "حذف البيانات", ui.wipe_ask, "wipe", RED)
 			_part(s, "الحساب")
 			var inn: bool = A.on()
 			var pn: String = "Google" if str(A.tok.get("prov", "")) == "google" else "Discord"
@@ -1124,9 +1128,6 @@ func _fill(s: VBoxContainer, t: String) -> void:
 				else:
 					ui.account(""), "acc")
 			_small(_line(s, "سياسة الخصوصية"), "افتح", func() -> void: OS.shell_open(A.URL + "/functions/v1/login/privacy"), "priv")
-			if game.S["made"] and A.st in ["in", "guest"]:
-				_part(s, "البداية من جديد")
-				_small(_line(s, "حذف البيانات. الفلوس والسيارات والملابس تنمسح"), "احذف", ui.wipe_ask, "wipe", RED)
 		_:
 			_part(s, "الأونلاين")
 			_check(s, "العب ويه الناس", bool(S.get("net", true)), put.call("net"))

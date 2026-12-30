@@ -232,6 +232,9 @@ func go() -> void:
 	await shot("02_settings")
 	say("tabs", press("ctl"))
 	await shot("02_settings_ctl")
+	press("me")
+	await wait(0.2)
+	await shot("02_settings_me")
 	press("more")
 	await shot("02_settings_about")
 	g.ui.title()
@@ -1237,6 +1240,10 @@ func part(k: String) -> void:
 			await p_snd()
 		"talk":
 			await p_talk()
+		"free":
+			await p_free()
+		"day":
+			await p_day()
 		"doc":
 			await doc_test()
 		"lic":
@@ -3669,24 +3676,11 @@ func p_sky() -> void:
 	var n: Dictionary = {"clear": 0, "cloud": 0, "rain": 0}
 	for z in 2000:
 		n[g.weather_at(z * 300.0 + 5.0)] += 1
-	say("weather mix", n["rain"] > 200 and n["clear"] > 800, n)
+	say("always clear", n["rain"] == 0 and n["cloud"] == 0, n)
 	# لاعب ثاني ساعته من السيرفر، وجهازي متأخر
 	g.net._hear("w", {"i": "aaaa000001", "pid": "aaaa0000aaaa", "sv": 1, "t": Time.get_unix_time_from_system() + 4000.0, "n": "س", "l": 2, "w": {}, "c": {}})
 	say("clock from other player", absf(g.off_s - 4000.0) < 0.5, g.off_s)
 	g.net._gone("aaaa000001")
-	# مطر: برّه يبين، بالستوديو والغرفة لا
-	var t1: float = Time.get_unix_time_from_system()
-	for z in 4000:
-		var tz: float = floor(t1 / 300.0) * 300.0 + z * 300.0
-		if g.weather_at(tz) == "rain" and g.hour_at(tz) > 8.0 and g.hour_at(tz) < 15.0:
-			g.off_s = tz - t1 + 20.0
-			break
-	g.sky_now()
-	var e0: Dictionary = g.nav.edges[g.nav.snap(g.home())[0]]
-	g.put_me((e0["p"][0] as Vector3).lerp(e0["p"][e0["p"].size() - 1], 0.5) + Vector3(0, 0.1, 0), 0.0)
-	await wait(2.0)
-	say("rain outside", g.rain.emitting and g.rain.visible, [g.weather, g.world.cloud, g.roofed])
-	await shot("s_rain")
 	g.look()
 	g.ui.pg.wr = g.S["wear"].duplicate(true)
 	g.ui.pg.cat = "top"
@@ -3696,7 +3690,6 @@ func p_sky() -> void:
 	await shot("s_ward")
 	g.ui.close()
 	await wait(1.0)
-	say("rain again outside", g.rain.visible and g.rain.emitting)
 	g.room.src = "res://rt%d.bin"
 	g.room.jobs.clear()
 	g.room.enter(g.nearest_spot("hotel", g.here()), 101)
@@ -4114,7 +4107,7 @@ func p_tale() -> void:
 	press("add")
 	await wait(0.4)
 	await shot("95_free")
-	say("free outfit", g.ui.pg._sum()[0] == 380 or g.ui.pg._sum()[0] == 0, g.ui.pg._sum())
+	say("free outfit", g.ui.pg._sum()[0] == 0, g.ui.pg._sum())
 	g.ui.pg.cart = []
 	g.ui.pg.choose("t2")
 	press("add")
@@ -4623,3 +4616,138 @@ func p_talk() -> void:
 	say("hearing rule", F.call("talk", 9.0, "") and not F.call("talk", 11.0, "") and F.call("walkie", 900.0, "x1") and not F.call("walkie", 5.0, "x2"))
 	g.S["team"] = {}
 	say("left team", not g.pad.spots().has("walkie"))
+# الدروس: كلشي مجاني بدون ثغرات، وبعدها ترجع الأسعار
+func p_free() -> void:
+	g.ui.close()
+	var P: RefCounted = g.ui.pg
+	var D = g.Data
+	g.S["tale"] = 2
+	g.S["free"] = true
+	g.S["money"] = 20
+	g.S["gem"] = 0
+	g.S["have"] = []
+	g.S["skip"] = []
+	g.S["gw"] = []
+	g.S["bag"] = {"water": 1, "can": 1, "tools": 1}
+	g.look()
+	# قطع مدفوعة من كل جزء
+	var by: Dictionary = {}
+	for o in D.WEAR:
+		var id: String = str(o[1])
+		if int(o[3]) > 0 and int(o[5]) == 0 and P.slot(id) != "":
+			if not by.has(P.slot(id)):
+				by[P.slot(id)] = []
+			by[P.slot(id)].append(id)
+	print("PIECES ", by)
+	g.ui.spot = g.nearest_spot("clothes", g.here())
+	P.wear_open()
+	var top: Array = by["top"]
+	P.choose(top[0])
+	press("add")
+	P.choose(top[1])
+	press("add")
+	say("cart keeps one top", P.cart == [top[1]] and P._sum()[0] == 0, [P.cart, P._sum()])
+	await wait(0.3)
+	await shot("fr_wear")
+	press("cart")
+	await wait(0.2)
+	await shot("fr_cart")
+	press("buy")
+	await wait(0.2)
+	say("owns new top", g.S["have"] == [top[1]] and str(g.S["wear"]["top"]) == top[1] and int(g.S["money"]) == 20, [g.S["have"], g.S["wear"]["top"], g.S["money"]])
+	for k in by:
+		for id in by[k].slice(0, 3):
+			P.choose(id)
+			press("add")
+			press("cart")
+			press("buy")
+	var c: Dictionary = {}
+	for id in g.S["have"]:
+		c[P.slot(id)] = int(c.get(P.slot(id), 0)) + 1
+	say("one of each part", c.values().all(func(x: int) -> bool: return x == 1) and c.size() == by.size() and int(g.S["money"]) == 20, [c, g.S["have"], g.S["money"]])
+	say("wears only owned", D.CATS.all(func(z: String) -> bool: return str(g.S["wear"][z]) == "" or P.has(str(g.S["wear"][z]))), g.S["wear"])
+	g.ui.close()
+	# الأكل: حبة وحدة
+	g.ui.spot = g.nearest_spot("food", g.here())
+	P.goods()
+	P.g_k = "tea"
+	P.goods()
+	await wait(0.2)
+	await shot("fr_food")
+	press("buy")
+	say("second refused", not press("buy") and int(g.S["bag"]["tea"]) == 1 and int(g.S["money"]) == 20, [g.S["bag"], g.S["money"]])
+	P._buy("tea")
+	say("no trick", int(g.S["bag"]["tea"]) == 1)
+	# الغسل والبانزين والفيتر
+	var q: Dictionary = {"k": "sedan", "c": "a5121c", "p": 1.0, "d": 0.4, "e": 0.5, "b": 0.6, "f": 0.2, "m": {"h": 0, "r": 0, "t": 0, "s": 0, "n": 0}}
+	g.S["cars"] = [q]
+	g.S["cur"] = 0
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.world.stream(o, true)
+	g.car = g.spawn_car(q, o, 0.0)
+	g._drive_on()
+	await wait(0.4)
+	for k in ["wash", "gas", "fix"]:
+		g.ui.spot = g.nearest_spot(k, g.here())
+		g.ui.call(k)
+		await wait(0.2)
+		await shot("fr_" + k)
+		press("wash" if k == "wash" else ("fix" if k == "fix" else "fuel"))
+	say("services free", float(q["d"]) == 1.0 and float(q["e"]) == 1.0 and int(g.S["money"]) == 20, [q, g.S["money"]])
+	# السيارات والفندق والسلاح بفلوس
+	g.ui.spot = g.nearest_spot("guns", g.here())
+	say("guns cost", not g.free_here() and g.due(85) == 85)
+	g.ui.spot = g.nearest_spot("cars", g.here())
+	say("cars cost", not g.free_here())
+	# تخطي محل يرجع سعره
+	g.tale._done(1, false)
+	g.ui.spot = g.nearest_spot("food", g.here())
+	say("skipped shop costs", not g.free_here() and g.due(5) == 5, g.S["skip"])
+	# نهاية الدروس: الأسعار ترجع ويجمع أكثر من قطعة
+	g.tale._done(8, true)
+	say("lessons over", int(g.S["tale"]) == -1 and g.S["gw"] == [], g.S["tale"])
+	g.S["money"] = 5000
+	g.ui.spot = g.nearest_spot("clothes", g.here())
+	P.wear_open()
+	var n0: int = g.S["have"].size()
+	var m0: int = g.S["money"]
+	for id in top.slice(0, 2):
+		P.choose(id)
+		press("add")
+	say("prices back", P._sum()[0] > 0 and P.cart.size() == 2, P._sum())
+	await shot("fr_after")
+	press("cart")
+	press("buy")
+	say("collects more", g.S["have"].size() == n0 + 2 and int(g.S["money"]) < m0, [n0, g.S["have"], g.S["money"]])
+	g.ui.close()
+
+
+# النهار والليل: كل الأشياء تتغير شوية شوية، بدون قفزات
+func p_day() -> void:
+	g.ui.close()
+	var W: Node3D = g.world
+	var was: Array = []
+	var worst: Array = [0.0, 0.0, 0.0]
+	for i in 24 * 360 + 1:
+		# عشر ثواني حقيقية بكل خطوة تقريباً
+		var h: float = i / 360.0
+		W.set_hour(h, false)
+		var now: Array = [W.sun.light_energy, W.night, W.sun.light_color.get_luminance()]
+		if not was.is_empty():
+			for z in 3:
+				if absf(now[z] - was[z]) > worst[z]:
+					worst[z] = absf(now[z] - was[z])
+					if z == 0:
+						print("STEP ", h, " ", now[z], " ", was[z])
+		was = now
+	say("no jumps", worst[0] < 0.03 and worst[1] < 0.03 and worst[2] < 0.03, worst)
+	g.hold = true
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.put_me(o, 0.0)
+	for h in [12.0, 17.5, 18.2, 18.6, 19.0, 22.0, 5.4, 6.2]:
+		W.hour = h
+		g.weather = "clear"
+		W.set_hour(h, true)
+		await wait(0.7)
+		await shot("day_%04d" % int(h * 100))
+	g.hold = false
