@@ -27,8 +27,8 @@ jobs:
           ~/gd/godot --headless --path . --import > import.log 2>&1 || true
           for f in $(ls *.gd | sed "s/.gd//"); do ~/gd/godot --headless --path . --check-only -s $f.gd 2>&1 | grep -A3 'Parse Error\|Compile' >> check.log || true; done
           cp $GITHUB_WORKSPACE/ci/want.txt want.txt; grep -qw prof $GITHUB_WORKSPACE/ci/want.txt && touch prof.txt; grep -qw emu $GITHUB_WORKSPACE/ci/want.txt && touch only.txt; T=test.gd; grep -qw vue5 $GITHUB_WORKSPACE/ci/want.txt && T=look.gd; if true; then
-          (for i in $(seq 300); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ] || grep -qE 'at: go \(|Failed to load script' street.log 2>/dev/null; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
-          timeout 1100 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
+          (for i in $(seq 360); do sleep 5; if [ "$(grep -cE 'SCRIPT ERROR|Parse Error' street.log 2>/dev/null)" -gt 300 ] || grep -qE 'at: go \(|Failed to load script' street.log 2>/dev/null; then sleep 5; pkill -f '\-s (test|look).gd'; break; fi; done) &
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x720x24" ~/gd/godot --path . --audio-driver Dummy --rendering-method mobile --rendering-driver vulkan --fixed-fps 60 --disable-vsync --resolution 1280x720 -s $T > street.log 2>&1 || true
           fi
           if grep -qw soft $GITHUB_WORKSPACE/ci/want.txt; then
           mkdir -p s2; mv shots s2/v; mkdir shots; touch shots/.gdignore
@@ -38,6 +38,8 @@ jobs:
           grep -qw lan $GITHUB_WORKSPACE/ci/want.txt && bash $GITHUB_WORKSPACE/town/tools/lan_test.sh ~/gd/godot $GITHUB_WORKSPACE > lan.log 2>&1 || true
           if grep -qw duo $GITHUB_WORKSPACE/ci/want.txt; then cp $GITHUB_WORKSPACE/town/tools/duo.gd .
           for m in 0 1 2 9; do echo "=== NET $m"; bash $GITHUB_WORKSPACE/town/tools/duo.sh ~/gd/godot $m 40; done > duo.log 2>&1; fi
+          if grep -qw npc $GITHUB_WORKSPACE/ci/want.txt; then cp $GITHUB_WORKSPACE/town/tools/duo.gd $GITHUB_WORKSPACE/town/tools/duo_n.gd .
+          for m in 9 2; do echo "=== NET $m"; bash $GITHUB_WORKSPACE/town/tools/npc.sh ~/gd/godot $m; done > npc.log 2>&1; fi
           zip -qr $GITHUB_WORKSPACE/town.zip shots *.log
       - uses: actions/cache@v4
         if: contains(steps.w.outputs.w, 'apk')
