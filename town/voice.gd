@@ -3,7 +3,7 @@ extends Node
 # المايك يوصل لكل واحد بمسافة 10 أمتار. اللاسلكي يوصل لكل الفصيل أو العصابة وين ما چانوا
 # false: الزر يبين بس وما يشتغل. الصلاحيات والمايك موجودين بالتطبيق، فالتشغيل يجي بتحديث بدون نسخة جديدة
 
-const LIVE := {"talk": false, "walkie": false}
+const LIVE := {"talk": true, "walkie": false}
 const FAR := 10.0
 
 const RATE := 8000

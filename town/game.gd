@@ -986,6 +986,11 @@ func facing() -> float:
 	return me.yaw
 
 
+# معالجات هواوي (Maleoon) تطلع مربعات مظلمة ويه تنعيم MSAA. تنعيم FXAA يبقى شغال
+static func tiles_bad() -> bool:
+	return RenderingServer.get_video_adapter_name().containsn("maleoon")
+
+
 func apply_settings() -> void:
 	var s: Dictionary = S["set"]
 	Engine.max_fps = int(s["fps"])
@@ -1002,7 +1007,7 @@ func apply_settings() -> void:
 	var hpx: float = float(DisplayServer.window_get_size().y)
 	var goal: float = [640.0, 800.0, 1000.0][clampi(int(s.get("res", s["q"])), 0, 2)]
 	get_viewport().scaling_3d_scale = clampf(goal / maxf(hpx, 1.0), 0.45, 1.0 if dry else 0.97)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if not bool(s.get("aa", int(s["q"]) > 0)) else Viewport.MSAA_2X
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if tiles_bad() or not bool(s.get("aa", int(s["q"]) > 0)) else Viewport.MSAA_2X
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	low_n = 0
 	for k in s["vol"]:
@@ -2010,6 +2015,9 @@ func leave() -> void:
 	else:
 		car.set_meta("warm", true)
 	car.dead = false
+	# الأضوية چانت تبقى شاعلة بمكانها بعد النزول
+	car.lamp = 0.0
+	_beams(false)
 	pad.clear()
 	me.visible = true
 	if car.two:

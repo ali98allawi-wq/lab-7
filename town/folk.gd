@@ -181,7 +181,7 @@ static func _mouth() -> PackedByteArray:
 	return mw
 
 
-static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: PackedByteArray, dh: Vector3, lim: float) -> Array:
+static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: PackedByteArray, dh: Vector3, lim: float, fx: Dictionary = {}) -> Array:
 	var b: String = str(w["b"])
 	var sx: String = b.left(1)
 	var own: bool = p["v"].has(b)
@@ -219,6 +219,15 @@ static func _arrays(p: Dictionary, k: String, w: Dictionary, lv: int, hid: Packe
 	if not own and dh != Vector3.ZERO:
 		for i in v.size():
 			v[i] += dh
+	for i in fx.get("v", {}):
+		v[i] = fx["v"][i]
+	if fx.has("tuck"):
+		_tuck(fx["tuck"], v, 0.004 if lv == 0 else 0.011)
+	for i in fx.get("b", {}):
+		# الجلد جوّه الردن يتحرك ويه الساعد بس، مثل القماش الي فوگه
+		for j in 4:
+			bi[i * 4 + j] = int(fx["b"][i])
+			bw[i * 4 + j] = 1.0 if j == 0 else 0.0
 	# بس المثلثات الي تبين
 	var need: int = 1 if lv == 0 else 2
 	var o := PackedInt32Array()
@@ -307,14 +316,26 @@ static func _work(w: Dictionary, lv: int) -> Dictionary:
 	var nk: Array = _neck(w, dh, hid)
 	# الجلد آخر واحد، لأن الملابس تقرر شنو يبين منه
 	l = l.slice(1) + l.slice(0, 1)
+	# البعيدين ما يبين عدهم الفرق
+	var limb: Array = _limbs(b) if lv < 2 else []
+	var body := PackedByteArray()
+	if lv < 2:
+		body.resize(BR * BS)
+	var fx: Dictionary = {}
 	for q in l:
 		var p: Dictionary = H["p"][q[0]]
+		if q[0] == "skin":
+			_bare(body, nk[5], hid)
+			fx = _cuffs(limb, nk[5], hid, 0.0 if lv == 0 else 0.006)
 		var lim: float = 99.0
 		if hat != "" and p["slot"] == "hair":
 			lim = jb.y + float(hd[0]) + 0.034
-		var a: Array = _arrays(p, q[0], w, lv, hid, dh, lim)
+		var a: Array = _arrays(p, q[0], w, lv, hid, dh, lim, fx if q[0] == "skin" else ({"tuck": limb} if p["slot"] == "shoes" else {}))
 		if a.is_empty():
 			continue
+		if p["slot"] in ["top", "suit", "dress", "bot", "shoes"]:
+			_wrap(limb, a)
+			_shell(body, a)
 		if p["slot"] in ["top", "suit", "dress"]:
 			if q[0] == "namuhekam_male_polo_shirt":
 				# ياختها واسعة: الجلد جوّاها يبين أكثر من غيرها
@@ -606,6 +627,219 @@ static func _mask(w: Dictionary, dh: Vector3, lv: int) -> Array:
 	arr[Mesh.ARRAY_WEIGHTS] = W
 	arr[Mesh.ARRAY_INDEX] = I
 	return arr
+
+
+# ============ حافة الردن والبنطرون والحذاء ============
+# لكل إيد ورجل: خريطة وين القماش يغطي وشگد بعده عن العظم. منها الجلد يدخل 7 سم جوّه الردن (فما يبين فراغ من
+# تنلوي الإيد) ويبقى أضيق من القماش (فما يطلع منه)
+
+const RING := 0.012
+const SEC := 14
+const DEEP := 6
+
+
+# [نقاط العظم، أطوال متجمعة، محورين، الخريطة، عظم الساعد، بداية المنطقة، العظام]
+static func _limbs(b: String) -> Array:
+	var bn: Array = bones(b)
+	var o: Array = []
+	for q in [[7, 8, 9], [15, 16, 17], [10, 11, 12], [18, 19, 20]]:
+		var j: Array = [_joint(bn, q[0]), _joint(bn, q[1]), _joint(bn, q[2])]
+		var arm: bool = q[0] in [7, 15]
+		# بعد الرسغ أو الكاحل: يكمل بنفس الاتجاه
+		j.append(j[2] + (j[2] - j[1]).normalized() * (0.10 if arm else 0.03))
+		var ax: Vector3 = (j[2] - j[0]).normalized()
+		var e1: Vector3 = ax.cross(Vector3.BACK).normalized()
+		var len: float = j[0].distance_to(j[1]) + j[1].distance_to(j[2]) + j[2].distance_to(j[3])
+		var m := PackedFloat32Array()
+		m.resize((int(len / RING) + 2) * SEC)
+		m.fill(9.0)
+		o.append({"j": j, "e1": e1, "e2": ax.cross(e1), "m": m, "n": int(len / RING) + 2, "fore": q[1], "arm": arm, "from": 0.10 if arm else 0.16, "w": j[0].distance_to(j[1]) + j[1].distance_to(j[2])})
+	return o
+
+
+# [المسافة على الطرف، القطاع، البعد عن العظم، أقرب نقطة بالعظم]
+static func _along(L: Dictionary, p: Vector3) -> Array:
+	var bd: float = 9.0
+	var a: float = 0.0
+	var c := Vector3.ZERO
+	var s: float = 0.0
+	for i in 3:
+		var u: Vector3 = L["j"][i]
+		var d: Vector3 = (L["j"][i + 1] as Vector3) - u
+		var ln: float = d.length()
+		var t: float = clampf((p - u).dot(d) / (ln * ln), 0.0, 1.0)
+		var q: Vector3 = u + d * t
+		var ds: float = p.distance_squared_to(q)
+		if ds < bd:
+			bd = ds
+			a = s + ln * t
+			c = q
+		s += ln
+	var v: Vector3 = p - c
+	return [a, int(floor((atan2(v.dot(L["e2"]), v.dot(L["e1"])) + PI) / TAU * SEC)) % SEC, sqrt(bd), c]
+
+
+static func _wrap(limb: Array, a: Array) -> void:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for L in limb:
+		var lf: bool = L["j"][0].x > 0.0
+		var m: PackedFloat32Array = L["m"]
+		var top: float = L["j"][0].y + 0.12
+		for i in range(0, ix.size(), 3):
+			var p0: Vector3 = v[ix[i]]
+			if (p0.x > 0.0) != lf or p0.y > top or absf(p0.x) < absf(L["j"][0].x) * (1.0 if L["arm"] else 0.15):
+				continue
+			var p1: Vector3 = v[ix[i + 1]]
+			var p2: Vector3 = v[ix[i + 2]]
+			var big: bool = p0.distance_squared_to(p1) > 0.0003 or p1.distance_squared_to(p2) > 0.0003 or p2.distance_squared_to(p0) > 0.0003
+			for p in ([p0, p1, p2, (p0 + p1) * 0.5, (p1 + p2) * 0.5, (p2 + p0) * 0.5, (p0 + p1 + p2) / 3.0] if big else [p0, (p1 + p2) * 0.5]):
+				var q: Array = _along(L, p)
+				if q[2] > (0.13 if L["arm"] else 0.24):
+					continue
+				var k: int = int(q[0] / RING) * SEC + int(q[1])
+				m[k] = minf(m[k], q[2])
+		L["m"] = m
+
+
+# الجذع: كل جلد مغطى بالثوب من كل جهاته ينشال، حتى ما يطلع من القماش (الصدر، الظهر، الخصر)
+const BR := 80
+const BS := 40
+
+
+static func _cell(p: Vector3) -> int:
+	return clampi(int((p.y - 0.75) / 0.0125), 0, BR - 1) * BS + int((atan2(p.x, p.z - 0.01) + PI) / TAU * BS) % BS
+
+
+static func _shell(body: PackedByteArray, a: Array) -> void:
+	if body.is_empty():
+		return
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for i in range(0, ix.size(), 3):
+		var p0: Vector3 = v[ix[i]]
+		if absf(p0.x) > 0.21 or p0.y < 0.75:
+			continue
+		var p1: Vector3 = v[ix[i + 1]]
+		var p2: Vector3 = v[ix[i + 2]]
+		body[_cell(p0)] = 1
+		for t in [0.25, 0.5, 0.75]:
+			body[_cell(p0.lerp(p1, t))] = 1
+			body[_cell(p1.lerp(p2, t))] = 1
+			body[_cell(p2.lerp(p0, t))] = 1
+		body[_cell((p0 + p1 + p2) / 3.0)] = 1
+		if p0.distance_squared_to(p1) + p1.distance_squared_to(p2) > 0.0025:
+			for t in 8:
+				for q in 8 - t:
+					body[_cell(p0 + (p1 - p0) * (t / 7.0) + (p2 - p0) * (q / 7.0))] = 1
+
+
+static func _bare(body: PackedByteArray, v: PackedVector3Array, hid: PackedByteArray) -> void:
+	if body.is_empty():
+		return
+	var deep := PackedByteArray()
+	deep.resize(BR * BS)
+	for r in range(3, BR - 3):
+		for s in BS:
+			var n: int = 0
+			for y in range(-3, 4):
+				for x in range(-2, 3):
+					n += body[(r + y) * BS + (s + x + BS) % BS]
+			deep[r * BS + s] = 1 if n >= (33 if r < 40 else 35) else 0
+	for i in v.size():
+		var p: Vector3 = v[i]
+		if hid[i] == 0 and absf(p.x) < 0.17 and p.y > 0.80 and p.y < 1.33 and deep[_cell(p)] == 1:
+			hid[i] = 1
+
+
+# رگبة الجزمة تدخل جوّه البنطرون بدل ما تطلع منه
+static func _tuck(limb: Array, v: PackedVector3Array, gap: float) -> void:
+	for L in limb:
+		if L["arm"]:
+			continue
+		var m: PackedFloat32Array = L["m"]
+		var lf: bool = L["j"][0].x > 0.0
+		for i in v.size():
+			var p: Vector3 = v[i]
+			if (p.x > 0.0) != lf:
+				continue
+			var q: Array = _along(L, p)
+			var up: float = L["w"] - 0.015 - q[0]
+			if up < 0.0:
+				continue
+			var r: int = int(q[0] / RING)
+			var c: float = 9.0
+			for z in [r - 1, r, r + 1]:
+				for s in [q[1], (int(q[1]) + 1) % SEC, (int(q[1]) + SEC - 1) % SEC]:
+					if z >= 0 and z < L["n"]:
+						c = minf(c, m[z * SEC + s])
+			c -= gap
+			if c < 8.0 and q[2] > c:
+				v[i] = (q[3] as Vector3) + (p - (q[3] as Vector3)) * (maxf(lerpf(q[2], c, minf(up / 0.02, 1.0)), 0.015) / q[2])
+
+
+static func _cuffs(limb: Array, v: PackedVector3Array, hid: PackedByteArray, more: float) -> Dictionary:
+	var o: Dictionary = {"v": {}, "b": {}}
+	for L in limb:
+		if more > 0.0 and not L["arm"]:
+			continue
+		var m0: PackedFloat32Array = L["m"]
+		var n: int = L["n"]
+		# فراغات الخريطة بين نقاط القماش المتباعدة تنسد من الجيران
+		var m: PackedFloat32Array = m0.duplicate()
+		for r in range(1, n - 1):
+			for s in SEC:
+				if m0[r * SEC + s] > 8.0:
+					var up: float = m0[(r - 1) * SEC + s]
+					var dn: float = m0[(r + 1) * SEC + s]
+					var sl: float = m0[r * SEC + (s + 1) % SEC]
+					var sr: float = m0[r * SEC + (s + SEC - 1) % SEC]
+					if up < 8.0 and dn < 8.0:
+						m[r * SEC + s] = minf(up, dn)
+					elif sl < 8.0 and sr < 8.0:
+						m[r * SEC + s] = minf(sl, sr)
+		if not Array(m).any(func(z: float) -> bool: return z < 8.0):
+			continue
+		var lf: bool = L["j"][0].x > 0.0
+		for i in v.size():
+			var p: Vector3 = v[i]
+			if (p.x > 0.0) != lf or p.y > L["j"][0].y + 0.05 or L["arm"] and absf(p.x) < absf(L["j"][0].x) or not L["arm"] and p.y < L["j"][3].y:
+				continue
+			var q: Array = _along(L, p)
+			if q[0] < L["from"] or q[2] > (0.10 if L["arm"] else 0.16):
+				continue
+			var r: int = int(q[0] / RING)
+			var s: int = q[1]
+			if m[r * SEC + s] > 8.0:
+				# مكشوف: يبين، إلا إذا الثوب واسع وبعيد عنه (دشداشة، عباية)
+				if hid[i] > 0:
+					for z in range(-3, 4):
+						if r + z >= 0 and r + z < n and m[(r + z) * SEC + s] < 8.0:
+							hid[i] = 0
+							break
+				continue
+			# أقرب مكان مكشوف على نفس الخط
+			var d: int = 99
+			for z in range(1, DEEP + 1):
+				if r + z < n and m[(r + z) * SEC + s] > 8.0 or r - z >= 0 and (r - z) * RING > L["from"] and m[(r - z) * SEC + s] > 8.0:
+					d = z
+					break
+			if d > DEEP:
+				hid[i] = 1
+				continue
+			# جوّه الحذاء ما يحتاج يبين شي
+			if not L["arm"] and q[0] > L["w"] - 0.03:
+				continue
+			hid[i] = 0
+			var lim: float = minf(m[r * SEC + s], minf(m[maxi(r - 1, 0) * SEC + s], m[mini(r + 1, n - 1) * SEC + s])) - (0.0025 if d < 2 else 0.0045) - (more if L["arm"] else more * 2.0)
+			if q[2] > lim:
+				o["v"][i] = (q[3] as Vector3) + (p - (q[3] as Vector3)) * (maxf(lim, 0.012) / q[2])
+			if L["arm"] and q[0] < L["w"] + 0.004:
+				o["b"][i] = L["fore"] if q[0] > L["w"] * 0.62 else -1
+		for i in o["b"].keys():
+			if int(o["b"][i]) < 0:
+				o["b"].erase(i)
+	return o
 
 
 # الصورة: k=0 كاملة لشخصيتك، 1 نص الحجم للباقين
