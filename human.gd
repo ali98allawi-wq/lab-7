@@ -794,6 +794,7 @@ func step(dt: float) -> void:
 	_curl(dt)
 	_jump(dt)
 	_climb_pose()
+	_limit()
 	_air(dt)
 	_dust(dt)
 	_fall(dt)
@@ -807,6 +808,10 @@ var say_s: float = 0.0
 var say_e: float = 0.0
 var say_big: float = 1.0
 var jaw_on: bool = false
+
+
+func _limit() -> void:
+	pass
 
 
 func _say(dt: float) -> void:

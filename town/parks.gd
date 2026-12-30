@@ -2,6 +2,7 @@ extends Node3D
 # المواقف: گراجات بأراضي فاضية وعلامات P بالشوارع. السيارة المتروكة تروح لأقرب موقف، ومن الموقف تطلعها أو تستدعيها
 
 const Cars = preload("res://cars.gd")
+const Man = preload("res://man.gd")
 # گراج: الوسط والاتجاه (وجهه على الشارع). 17 × 11 متر، ست أماكن
 const LOTS := [[-213.28, 0.15, 108.98, -1.544], [-198.17, 0.15, -59.53, -0.089], [420.4, 0.15, 224.21, -1.627], [46.7, 0.15, 321.35, 3.118], [77.37, 0.15, 73.01, -0.013], [-63.87, 0.15, 385.76, -0.06], [261.42, 0.15, 354.9, 1.462], [-191.0, 0.15, 204.37, 3.053], [255.73, 0.15, -107.31, 1.673], [560.92, 0.17, 72.94, -3.067], [-460.8, 0.15, -112.3, -1.469], [-364.1, 0.15, 213.49, 1.516], [-433.44, 0.15, 288.95, 3.111], [156.0, 0.15, 267.59, -1.642]]
 const KIND := [["sedan", "c9ced2"], ["suv", "39424a"], ["sedan", "24435f"], ["pickup", "8a7b5e"], ["royal", "15181b"], ["classic", "1f5e3a"], ["sedan", "a5121c"], ["suv", "e6e8ea"], ["roadster", "c9851a"]]
@@ -389,22 +390,26 @@ func deal(q: Dictionary, at: Dictionary, done: Callable) -> void:
 				game.cam.look_at_from_position(h + g * 0.05 - buyer.global_basis.x * (0.62 - 0.05 * u) + Vector3(0, 0.52, 0), h + g * 0.36 - Vector3(0, 0.14, 0))},
 			{"len": 3.0, "do": func() -> void:
 				pad_n.visible = false
+				if pen != null:
+					pen.visible = false
 				var mid: Vector3 = (buyer.global_position + guy.global_position) * 0.5
-				buyer.global_position = mid + sd * 0.56
-				guy.global_position = mid - sd * 0.56
-				buyer.act("shake1")
-				guy.act("shake2"), "tick": func(u: float, _d: float) -> void:
+				guy.global_position = mid - sd * 0.57
+				buyer.global_position = mid + sd * 0.57
+				game.saga.shake_at(guy, buyer)
+				guy.act("shake1")
+				buyer.act("shake2"), "tick": func(u: float, _d: float) -> void:
 				var m: Vector3 = (buyer.global_position + guy.global_position) * 0.5
 				game.cam.fov = 40.0
 				game.cam.look_at_from_position(m + f * 2.7 + sd * (0.7 - 0.12 * u) + Vector3(0, 1.45, 0), m + Vector3(0, 1.12, 0))},
 			{"say": "de02"},
 		], func() -> void:
-			for z in [guy, buyer, pad_n]:
+			for z in [guy, buyer, pad_n, pen]:
 				if z != null and is_instance_valid(z):
 					z.queue_free()
 			guy = null
 			buyer = null
 			pad_n = null
+			pen = null
 			game.lic._shut()
 			T.on = ""
 			game.me.visible = true
@@ -444,4 +449,41 @@ func _board() -> Node3D:
 
 # الورقة بإيده اليسار، مايلة إله
 func _paper(m: Node3D) -> void:
-	pad_n.global_transform = m.global_transform * Transform3D(Basis(Vector3.RIGHT, 1.0) * Basis(Vector3.UP, PI), Vector3(0.02, 1.135, 0.37))
+	# على كفه اليسار: ظهر اللوحة ينام على الكف، والأصابع جوّاها
+	var h: Transform3D = m.sk.global_transform * m.sk.get_bone_global_pose(Man.ARM_L + 2)
+	var n: Vector3 = -h.basis.y.normalized()
+	var f: Vector3 = h.basis.x.normalized()
+	var y: Vector3 = (m.global_basis.z - n * m.global_basis.z.dot(n)).normalized()
+	pad_n.global_transform = Transform3D(Basis(y.cross(n), y, n), h.origin + f * 0.115 + n * 0.050 + y * 0.055)
+	# القلم بين أصابع اليمين، راسه على الورقة
+	if pen == null or not is_instance_valid(pen):
+		pen = _pen()
+	pen.visible = true
+	var r: Transform3D = m.sk.global_transform * m.sk.get_bone_global_pose(Man.ARM_R + 2)
+	var tip: Vector3 = r.origin - r.basis.x.normalized() * 0.155 - r.basis.y.normalized() * 0.030
+	var d: float = (tip - pad_n.global_position).dot(n) - 0.013
+	var at: Vector3 = tip - n * d
+	var ax: Vector3 = (tip + (r.origin - tip) * 0.32 + n * 0.055 - at).normalized()
+	pen.global_transform = Transform3D(Basis(ax.cross(n).normalized(), ax, ax.cross(n).normalized().cross(ax)), at)
+
+
+var pen: Node3D = null
+
+
+func _pen() -> Node3D:
+	var g := Node3D.new()
+	var c := MeshInstance3D.new()
+	var y := CylinderMesh.new()
+	y.top_radius = 0.0045
+	y.bottom_radius = 0.0012
+	y.height = 0.135
+	y.radial_segments = 8
+	var t := StandardMaterial3D.new()
+	t.albedo_color = Color("16264f")
+	t.roughness = 0.35
+	y.material = t
+	c.mesh = y
+	c.position.y = 0.0675
+	g.add_child(c)
+	add_child(g)
+	return g

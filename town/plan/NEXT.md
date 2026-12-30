@@ -142,3 +142,4 @@ Mask first. Includes all of the two lists above plus:
 - all of p:hud passes; p:moto on CI: car null after race, look
 - 14: film.gd (scene player, voice.bin via /home/claude/work/pack_vo.py), anim5 (work/anim5.py), mouth.bin, tale _cut_boy/_cut_girl/_after. tests p:tale p:girl (film_run)
 - Story chapters 1-7, daily/weekly/friend missions, login gift, weapons
+- Body limits (_shield/_limit) and clash measuring tool

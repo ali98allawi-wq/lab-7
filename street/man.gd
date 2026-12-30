@@ -1174,6 +1174,8 @@ func _climb_pose() -> void:
 		_ouch_pose(d2)
 		_gun_pose(d2)
 		_tied_pose()
+		_hug_pose(d2)
+		_clasp()
 		return
 	var dt: float = minf(acc if acc > 0.0 else 0.016, 0.05)
 	if ride_on != "":
@@ -1264,6 +1266,7 @@ func _climb_pose() -> void:
 	_toss_pose(dt)
 	_ouch_pose(dt)
 	_gun_pose(dt)
+	_clasp()
 	if fw > 0.0 and jk == 0:
 		_fly_pose(fw)
 
@@ -1571,6 +1574,18 @@ var rel_l: float = 2.2
 var go := Vector3.FORWARD
 
 
+# البندقية وهي نازلة: دوران ومكان، مختارة بالقياس حتى ما تلمس الساعد ولا البطن
+static var LOW: Array = [0.90, 0.64, 0.32, 0.13, -0.265, 0.23]
+static var RL2: Array = [0.47, -0.15, -0.31, -0.10, -0.22, 0.29]
+static var RL1: Array = [0.30, -0.63, -0.35, -0.01, -0.07, 0.24]
+# وين توصل الإيد بالمخزن الجديد: يسار، ارتفاع، لگدام
+const MG2 := [0.23, -0.35, 0.20]
+const MG1 := [0.08, -0.35, 0.26]
+var rel_w: float = 0.0
+# مسكة الكف على القبضة: بعد الكف، بعد الأصابع، ارتفاع، لگدام، والطيّ
+static var GRIP: Array = [0.052, 0.099, 0.002, 0.008, 0.571, 0.764, 0.209]
+
+
 # n: السلاح كامل، قطعه: mag و slide/bolt. two: بندقية بإيدين على الچتف
 func gun_hold(k: String, n: Node3D, two: bool) -> void:
 	if gun_n != null and is_instance_valid(gun_n):
@@ -1582,6 +1597,9 @@ func gun_hold(k: String, n: Node3D, two: bool) -> void:
 	kick = 0.0
 	strafe = false
 	if n != null:
+		_girth()
+		gun_new = true
+		sw_t = [0.0, 0.0]
 		add_child(n)
 		n.visible = false
 
@@ -1609,7 +1627,7 @@ func _gun_pose(dt: float) -> void:
 	if gun_n == null or not gun_n.visible:
 		aim_w = 0.0
 		return
-	aim_w = move_toward(aim_w, 1.0 if gun_aim and rel_t < 0.0 else (0.45 if rel_t >= 0.0 else 0.0), dt * 6.0)
+	aim_w = move_toward(aim_w, 1.0 if gun_aim and rel_t < 0.0 else 0.0, dt * 6.0)
 	kick = maxf(0.0, kick - dt * 9.0)
 	var e: float = smoothstep(0.0, 1.0, aim_w)
 	var rel: float = clampf(angle_difference(yaw, aim_y), -1.75, 1.75) if gun_aim or aim_w > 0.02 else 0.0
@@ -1635,11 +1653,18 @@ func _gun_pose(dt: float) -> void:
 	var lo: Transform3D
 	var hi: Transform3D
 	if gun_two:
-		lo = Transform3D(Basis(Quaternion(Vector3.UP, 0.98) * Quaternion(Vector3.RIGHT, 0.40) * Quaternion(Vector3.BACK, 0.15)), sr + cq * Vector3(0.09, -0.27, 0.20))
+		lo = Transform3D(Basis(Quaternion(Vector3.UP, LOW[0]) * Quaternion(Vector3.RIGHT, LOW[1]) * Quaternion(Vector3.BACK, LOW[2])), sr + cq * Vector3(LOW[3], LOW[4], LOW[5] + maxf(0.0, _front() - 0.13)))
 		hi = Transform3D(Basis(qa), sr + cq * Vector3(0.065, -0.015, 0.055) + qa * Vector3(0, -0.03, 0.275))
 	else:
-		lo = Transform3D(Basis(Quaternion(Vector3.UP, 0.22) * Quaternion(Vector3.RIGHT, 0.88)), mid + cq * Vector3(-0.05, -0.33, 0.27))
+		lo = Transform3D(Basis(Quaternion(Vector3.UP, 0.22) * Quaternion(Vector3.RIGHT, 0.88)), mid + cq * Vector3(-0.05, -0.30, 0.20 + _front()))
 		hi = Transform3D(Basis(qa), mid + qa * Vector3(-0.03, 0.085, 0.47))
+	# وقت التعبئة: السلاح گدامه وبعيد عن بطنه حتى الإيد اليسار إلها مكان
+	rel_w = move_toward(rel_w, 1.0 if rel_t >= 0.0 and rel_t < rel_l * 0.9 else 0.0, dt * 5.5)
+	if rel_w > 0.0:
+		var R: Array = RL2 if gun_two else RL1
+		var rk: float = smoothstep(0.0, 1.0, rel_w)
+		var rt := Transform3D(Basis(Quaternion(Vector3.UP, R[0]) * Quaternion(Vector3.RIGHT, R[1]) * Quaternion(Vector3.BACK, R[2])), mid + cq * Vector3(R[3], R[4], R[5] + _front()))
+		lo = Transform3D(Basis(lo.basis.get_rotation_quaternion().slerp(rt.basis.get_rotation_quaternion(), rk)), lo.origin.lerp(rt.origin, rk))
 	var ku: float = -1.0
 	if rel_t >= 0.0:
 		rel_t += dt
@@ -1648,20 +1673,29 @@ func _gun_pose(dt: float) -> void:
 			rel_t = -1.0
 			ku = -1.0
 	var gt := Transform3D(Basis(lo.basis.get_rotation_quaternion().slerp(hi.basis.get_rotation_quaternion(), e)), lo.origin.lerp(hi.origin, e))
-	if ku >= 0.0:
-		var rw: float = smoothstep(0.0, 0.15, ku) * (1.0 - smoothstep(0.88, 1.0, ku))
-		gt.basis = gt.basis * Basis(Vector3.BACK, (-0.42 if gun_two else -0.30) * rw)
 	if kick > 0.0:
 		gt = gt * Transform3D(Basis(Vector3.RIGHT, -0.055 * kick * (1.0 if gun_two else 1.9)), Vector3(0, 0, -0.030 * kick))
+	if gun_two:
+		# الأخمص على سطح الچتف مو داخله
+		for i in 3:
+			for bp in [Vector3(0, 0.095, -0.285), Vector3(0, 0.03, -0.285), Vector3(0, -0.045, -0.285)]:
+				var bw: Vector3 = gt * bp
+				var push: Vector3 = _shield(bw, 0.032, true) - bw
+				if push.length() > 0.001:
+					gt.origin += push
+	else:
+		var pw: Vector3 = gt * Vector3(0, -0.03, -0.03)
+		gt.origin += _shield(pw, 0.05, true) - pw
 	gun_n.transform = sk.transform * gt
 	# الإيدين
 	var b: Basis = gt.basis
 	var f: Vector3 = b * Vector3(0.22, -0.02, 1.0).normalized()
 	var n: Vector3 = b * Vector3(1.0, 0.0, -0.22).normalized()
-	var w: Vector3 = gt.origin - f * 0.088 - n * 0.030 + b * Vector3(0, 0.012, -0.012)
-	_ik(ARM_R, w + sk.position, w + sk.position + Vector3(-0.55, -0.75, -0.25).lerp(Vector3(-0.60, -0.70, -0.10), e), 1.0, false)
+	var w: Vector3 = gt.origin - f * GRIP[1] - n * GRIP[0] + b * Vector3(0, GRIP[2], GRIP[3])
+	var bar: Array = [[gt * Vector3(0, 0.055, -0.06), gt * Vector3(0, 0.045, -0.27), 0.072]] if gun_two else []
+	_ik_out(ARM_R, w + sk.position, w + sk.position + Vector3(-0.75, -0.85, -0.15).lerp(Vector3(-0.60, -0.70, -0.10), e), dt, bar)
 	_palm(ARM_R, f, n, 1.0)
-	_grip(ARM_R, 0.75, 1.0, 0.7)
+	_grip(ARM_R, GRIP[4], GRIP[5], GRIP[6])
 	var c: Vector3 = Vector3(0, 0.032, 0.30) if gun_two else Vector3(0.020, -0.030, 0.018)
 	var lf: Vector3 = Vector3(-0.50, 0.10, 0.86) if gun_two else Vector3(-0.42, 0.02, 0.90)
 	var ln: Vector3 = Vector3(-0.10, 0.99, -0.10) if gun_two else Vector3(-0.92, -0.05, -0.38)
@@ -1671,18 +1705,25 @@ func _gun_pose(dt: float) -> void:
 		mg.position = Vector3.ZERO
 		if ku >= 0.0:
 			var la: Array = _load_at(ku, Vector3(0.10, -0.26, -0.10) if gun_two else Vector3(0.08, -0.24, -0.02))
+			# المخزن بالإيد يبقى گدام البطن
+			var mw: Vector3 = gt * (Vector3(0, -0.06, 0.15) if gun_two else Vector3(0, -0.06, -0.02))
+			# ينزل المخزن گدام البطن من اليسار، ومنه يجي الجديد
+			var mk: float = (la[1] as Vector3).length() / (Vector3(0.10, -0.26, -0.10) if gun_two else Vector3(0.08, -0.24, -0.02)).length()
+			var mo: Vector3 = (mid + cq * Vector3((MG2 if gun_two else MG1)[0], (MG2 if gun_two else MG1)[1], (MG2 if gun_two else MG1)[2] + _front()) - mw) * mk
+			var ms: Vector3 = _shield(mw + mo, 0.13)
+			la[1] = gt.basis.inverse() * (ms - mw)
 			mg.position = la[1]
 			mg.visible = ku < 0.36 or ku > 0.42
 			# الإيد على المخزن، وبعدها تسحب الترباس
 			var mc: Vector3 = Vector3(0.0, -0.055, 0.17) if gun_two else Vector3(0.0, -0.075, -0.02)
 			var bolt: float = smoothstep(0.64, 0.74, ku) * (1.0 - smoothstep(0.86, 0.96, ku))
 			var pull: float = smoothstep(0.74, 0.80, ku) * (1.0 - smoothstep(0.82, 0.84, ku))
-			var bc: Vector3 = Vector3(-0.030, 0.095, 0.15 - 0.075 * pull) if gun_two else Vector3(0.0, 0.055, 0.0 - 0.035 * pull)
+			var bc: Vector3 = Vector3(-0.034, 0.104, 0.15 - 0.075 * pull) if gun_two else Vector3(0.0, 0.055, 0.0 - 0.035 * pull)
 			var mt: Vector3 = (mc + la[1]).lerp(bc, bolt)
 			c = c.lerp(mt, la[0])
 			lf = lf.lerp(Vector3(-0.55, 0.35, 0.65).lerp(Vector3(-0.85, -0.25, 0.35), bolt), la[0])
 			ln = ln.lerp(Vector3(-0.5, 0.80, 0.3).lerp(Vector3(-0.1, -0.95, 0.1), bolt), la[0])
-			lk = lerpf(lk, 0.036, la[0])
+			lk = lerpf(lk, lerpf(0.062, 0.076, bolt), la[0])
 		else:
 			mg.visible = true
 	for z in ["slide", "bolt"]:
@@ -1696,7 +1737,15 @@ func _gun_pose(dt: float) -> void:
 	var lfw: Vector3 = (b * lf).normalized()
 	var lnw: Vector3 = (b * ln).normalized()
 	var lw: Vector3 = gt * c - lfw * 0.088 - lnw * lk
-	_ik(ARM_L, lw + sk.position, lw + sk.position + Vector3(0.35, -0.85, -0.15), 1.0, false)
+	# أطراف الأصابع هم ما تدخل بالجسم
+	for z in [0.10, 0.18]:
+		var tp: Vector3 = lw + lfw * z
+		var ou: Vector3 = _shield(tp, 0.03) - tp
+		lw += ou
+		if ku >= 0.14 and ku < 0.60 and ou.length() > 0.001:
+			gun_n.get_node("mag").position += gt.basis.inverse() * ou
+	_ik_out(ARM_L, lw + sk.position, lw + sk.position + Vector3(0.55, -0.85, -0.10), dt, [[gt * Vector3(0, 0.05, 0.0), gt * Vector3(0, 0.05, 0.20), 0.055]] if gun_two and ku >= 0.0 else [])
+	gun_new = false
 	_palm(ARM_L, lfw, lnw, 1.0)
 	_grip(ARM_L, 0.62, 0.75, 0.45)
 
@@ -1715,5 +1764,286 @@ func _tied_pose() -> void:
 		return
 	_twist(SPINE, Quaternion(Vector3.RIGHT, 0.10 * tied), 1.0)
 	for q in [[ARM_L, 1.0], [ARM_R, -1.0]]:
-		var h: Vector3 = sk.get_bone_global_pose(PELVIS).origin + sk.position + Vector3(0.05 * q[1], 0.10, -0.26)
+		var h: Vector3 = sk.get_bone_global_pose(PELVIS).origin + sk.position + Vector3(0.105 * q[1], 0.16, -0.30)
 		_ik(q[0], h, h + Vector3(0.7 * q[1], 0.35, -0.5), tied, false)
+
+
+# ============ حدود الجسم ============
+# محيط الجذع بملابسه كل 4 سم: نص العرض، گدام، ورا. الإيدين والسلاح يندفعون لبرّه وما يدخلون بي
+static var girths: Dictionary = {}
+var girth: Array = []
+const G0 := 0.80
+const GS := 0.04
+const GN := 18
+
+
+func _girth() -> void:
+	var id: String = str(look.get("mh", look)).md5_text()
+	if girths.has(id):
+		girth = girths[id]
+		leg_r = legs_r[id]
+		return
+	if mi == null or mi.mesh == null:
+		return
+	var o: Array = []
+	for i in GN:
+		o.append(Vector3(0.10, 0.08, 0.08))
+	for q in mi.mesh.get_surface_count():
+		var a: Array = mi.mesh.surface_get_arrays(q)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		if a[Mesh.ARRAY_BONES] == null:
+			continue
+		var b: Variant = a[Mesh.ARRAY_BONES]
+		var w: Variant = a[Mesh.ARRAY_WEIGHTS]
+		var k: int = b.size() / v.size()
+		for i in range(0, v.size()):
+			var p: Vector3 = v[i]
+			var n: int = int((p.y - G0) / GS)
+			if n < 0 or n >= GN or absf(p.x) > 0.26:
+				continue
+			var t: float = 0.0
+			for j in k:
+				if b[i * k + j] in [0, 1, 2, 3, 6, 14]:
+					t += w[i * k + j]
+			if t < 0.6:
+				continue
+			var e: Vector3 = o[n]
+			o[n] = Vector3(maxf(e.x, absf(p.x)), maxf(e.y, p.z), maxf(e.z, -p.z))
+		# غلظ الفخذ
+		for i in v.size():
+			for j in k:
+				if b[i * k + j] in [LEG_L, LEG_R] and w[i * k + j] > 0.9:
+					var lx: float = _bone_rest(b[i * k + j]).x
+					var lz: float = _bone_rest(b[i * k + j]).z
+					leg_r = maxf(leg_r, Vector2(v[i].x - lx, v[i].z - lz).length())
+	leg_r = clampf(leg_r, 0.07, 0.118)
+	girths[id] = o
+	legs_r[id] = leg_r
+	girth = o
+
+
+# أبعد نقطة بالصدر لگدام
+func _front() -> float:
+	var z: float = 0.13
+	for i in girth.size():
+		if i > 5:
+			z = maxf(z, girth[i].y)
+	return minf(z, 0.21)
+
+
+# نقطة بفضاء الهيكل. ترجعها على سطح الجسم إذا چانت داخله، و r سمك الشي نفسه
+func _shield(p: Vector3, r: float, front: bool = false) -> Vector3:
+	if girth.is_empty():
+		return p
+	# أقرب عظمة بالظهر حسب الارتفاع
+	var best: int = 0
+	var bd: float = INF
+	for i in 4:
+		var g: Transform3D = sk.get_bone_global_pose(i)
+		var y: float = (g.affine_inverse() * p).y
+		if absf(y - 0.06) < bd:
+			bd = absf(y - 0.06)
+			best = i
+	var t: Transform3D = sk.get_bone_global_pose(best)
+	var l: Vector3 = t.affine_inverse() * p
+	var ry: float = l.y + _rest_y(best)
+	var n: float = (ry - G0) / GS - 0.5
+	if n < -1.5 or n > GN + 0.5:
+		return p
+	var a: Vector3 = girth[clampi(int(floorf(n)), 0, GN - 1)]
+	var b: Vector3 = girth[clampi(int(floorf(n)) + 1, 0, GN - 1)]
+	var c := Vector3(maxf(a.x, b.x), maxf(a.y, b.y), maxf(a.z, b.z))
+	var rx: float = c.x + r
+	var rz: float = (c.y if l.z >= 0.0 or front else c.z) + r
+	var x: float = l.x / rx
+	if front:
+		if absf(x) < 1.0:
+			l.z = maxf(l.z, rz * pow(1.0 - pow(absf(x), 2.6), 1.0 / 2.6))
+		return t * l
+	var z: float = l.z / rz
+	# شكل بين الدائرة والمستطيل مثل الصدر
+	var m: float = pow(pow(absf(x), 2.6) + pow(absf(z), 2.6), 1.0 / 2.6)
+	if m >= 1.0 or m < 0.001:
+		return p
+	l.x /= m
+	l.z /= m
+	return t * l
+
+
+var rest_y: PackedFloat32Array = []
+
+
+func _rest_y(b: int) -> float:
+	if rest_y.is_empty():
+		var y: float = 0.0
+		for i in 4:
+			y += rest[i].y
+			rest_y.append(y)
+	return rest_y[b]
+
+
+# زاوية الكوع حوالين خط الچتف والإيد: ندور أحسن وحدة ما تدخل بالجسم ولا بالسلاح، وتتغير بنعومة
+var sw_a: Array = [0.0, 0.0]
+var sw_to: Array = [0.0, 0.0]
+var sw_t: Array = [0.0, 0.0]
+
+
+# bar: خط لازم الساعد يبتعد عنه (الأخمص): [نقطة، نقطة، مسافة]
+func _ik_out(a: int, to: Vector3, pole: Vector3, dt: float, bar: Array = []) -> void:
+	var k: int = 0 if a == ARM_L else 1
+	to = _shield(to - sk.position, 0.055) + sk.position
+	var s0: Vector3 = sk.get_bone_global_pose(sk.get_bone_parent(a)) * rest[a] + sk.position
+	var ax: Vector3 = (to - s0).normalized()
+	if ax.length() < 0.5 or girth.is_empty():
+		_ik(a, to, pole, 1.0, false)
+		return
+	sw_t[k] -= dt
+	if sw_t[k] <= 0.0:
+		sw_t[k] = 0.10
+		var best: float = INF
+		for i in 13:
+			var r: float = sw_to[k] if i == 12 else (i - 5.5) * 0.24
+			_ik(a, to, to + (pole - to).rotated(ax, r), 1.0, false)
+			var c: float = absf(r) * 0.010 + absf(r - sw_to[k]) * 0.004
+			var e: Vector3 = sk.get_bone_global_pose(a + 1).origin
+			var h: Vector3 = sk.get_bone_global_pose(a + 2).origin
+			for z in [[e, 0.052], [e.lerp(h, 0.3), 0.052], [e.lerp(h, 0.6), 0.046], [e.lerp(h, 0.85), 0.040]]:
+				c += (_shield(z[0], z[1]) - z[0]).length() * 2.0
+			for q in bar:
+				var g: PackedVector3Array = Geometry3D.get_closest_points_between_segments(e, e.lerp(h, 0.86), q[0], q[1])
+				c += maxf(0.0, float(q[2]) - g[0].distance_to(g[1])) * 2.0
+				g = Geometry3D.get_closest_points_between_segments(s0 - sk.position, e, q[0], q[1])
+				c += maxf(0.0, float(q[2]) + 0.014 - g[0].distance_to(g[1])) * 2.0
+			if c < best:
+				best = c
+				sw_to[k] = r
+		if gun_new:
+			sw_a[k] = sw_to[k]
+	sw_a[k] = lerpf(sw_a[k], sw_to[k], 1.0 - exp(-dt * 14.0))
+	_ik(a, to, to + (pole - to).rotated(ax, sw_a[k]), 1.0, false)
+
+
+var gun_new: bool = false
+
+
+# بآخر كل حركة: الساعد والكف الي داخلين بالجذع أو الفخذ يطلعون لبرّه، والكف يبقى بنفس اتجاهه
+func _limit() -> void:
+	if girth.is_empty():
+		if mi == null or mi.mesh == null or gap > 0.0 and not has_meta("cast"):
+			return
+		_girth()
+		if girth.is_empty():
+			return
+	if ride_on != "" or mode != "walk" or want in ["drive", "ride", "board"] or hug_w > 0.3 or tied > 0.5:
+		return
+	var legs: Array = []
+	var sat: bool = act_on.contains("sit") or act_on.begins_with("up_")
+	for g in [LEG_L, LEG_R]:
+		legs.append([sk.get_bone_global_pose(g).origin, sk.get_bone_global_pose(g + 1).origin, leg_r, 0.80])
+		legs.append([sk.get_bone_global_pose(g + 1).origin, sk.get_bone_global_pose(g + 2).origin, leg_r * 0.80, 0.6])
+	for a in [ARM_L, ARM_R]:
+		if a == ARM_R and pal != null and act_on.begins_with("shake"):
+			continue
+		for pass_i in 5:
+			var e: Vector3 = sk.get_bone_global_pose(a + 1).origin
+			var ht: Transform3D = sk.get_bone_global_pose(a + 2)
+			var h: Vector3 = ht.origin
+			var x: Vector3 = ht.basis.x.normalized() * (1.0 if a == ARM_L else -1.0)
+			var ps := Vector3.ZERO
+			for z in [[h, 0.046], [h + x * 0.09, 0.048], [h + x * 0.17, 0.026], [e.lerp(h, 0.66), 0.048], [e.lerp(h, 0.33), 0.055], [e, 0.055]]:
+				var q: Vector3 = _shield(z[0], z[1]) - z[0]
+				for g in legs:
+					var c: Vector3 = Geometry3D.get_closest_point_to_segment(z[0], g[0], g[1])
+					var d: Vector3 = (z[0] as Vector3) - c
+					var r: float = lerpf(g[2], g[2] * g[3], clampf(c.distance_to(g[0]) / maxf(g[0].distance_to(g[1]), 0.01), 0.0, 1.0)) + float(z[1])
+					if d.length() < r and d.length() > 0.001:
+						q += (d.normalized() + Vector3(0, 0.9 if sat else 0.0, 0)).normalized() * (r - d.length()) * (1.35 if sat else 1.05)
+				if q.length() > ps.length():
+					ps = q
+			if ps.length() < 0.003:
+				break
+			var hb: Basis = ht.basis
+			var sg: float = 1.0 if a == ARM_L else -1.0
+			_ik(a, h + ps + sk.position, e + ps * 1.6 + Vector3(sg * 0.12, -0.02, 0.0) + sk.position, 1.0, false)
+			var fb: Basis = sk.get_bone_global_pose(a + 1).basis.orthonormalized()
+			sk.set_bone_pose_rotation(a + 2, (fb.inverse() * hb.orthonormalized()).get_rotation_quaternion())
+
+
+var leg_r: float = 0.05
+static var legs_r: Dictionary = {}
+
+
+func _bone_rest(b: int) -> Vector3:
+	var p: Vector3 = rest[b]
+	var i: int = sk.get_bone_parent(b)
+	while i >= 0:
+		p += rest[i]
+		i = sk.get_bone_parent(i)
+	return p
+
+
+# حضن: يلف إيديه على ظهر الثاني بدون ما يدخل بي. القيم مختارة بالقياس
+# [ميلان، راس لگدام، راس على الجنب، يسار س ص ع، كوع، يمين س ص ع، كوع]
+static var HUG: Array = [0.009, 0.056, 0.171, 0.382, 1.134, 0.134, 0.414, -0.225, 1.669, 0.127, 0.528, -0.488, -1.297]
+var hug_w: float = 0.0
+var hug_on: bool = false
+var hug_m: Node3D = null
+var hug_d: float = 0.40
+
+
+func _hug_pose(dt: float) -> void:
+	hug_w = move_toward(hug_w, 1.0 if hug_on else 0.0, dt * 1.6)
+	if hug_w <= 0.0:
+		return
+	var e: float = smoothstep(0.0, 1.0, hug_w)
+	# الارتفاع حسب چتف الثاني مو چتفي
+	var up: float = sk.get_bone_global_pose(ARM_L).origin.y + sk.position.y - 1.40
+	if hug_m != null and is_instance_valid(hug_m):
+		up = hug_m.sk.get_bone_global_pose(ARM_L).origin.y + hug_m.sk.position.y - 1.40
+	var pat: float = 0.012 * maxf(0.0, sin(tm * 6.0)) * (1.0 if fmod(tm, 3.0) < 1.4 else 0.0)
+	_twist(SPINE, Quaternion(Vector3.RIGHT, HUG[0] * e), 1.0)
+	_twist(HEAD - 1, Quaternion(Vector3.BACK, -HUG[2] * 0.7 * e) * Quaternion(Vector3.RIGHT, HUG[1] * 0.5 * e), 1.0)
+	_twist(HEAD, Quaternion(Vector3.BACK, -HUG[2] * 0.3 * e) * Quaternion(Vector3.RIGHT, HUG[1] * 0.5 * e), 1.0)
+	for q in [[ARM_L, 3, 1.0], [ARM_R, 7, -1.0]]:
+		var i: int = q[1]
+		var to := Vector3(HUG[i], HUG[i + 1] + up, hug_d + HUG[i + 2] + pat)
+		# يفتح إيديه أول وبعدها يلفها
+		var open := Vector3(0.42 * q[2], to.y - 0.02, 0.22)
+		var k: float = smoothstep(0.35, 1.0, hug_w)
+		var at: Vector3 = open.lerp(to, k) + Vector3(0.20 * float(q[2]) * sin(k * PI), 0, 0)
+		var a: int = q[0]
+		_ik(a, at, at + Vector3(float(q[2]) * 0.6, float(HUG[11]) if a == ARM_R else float(HUG[12]), -float(HUG[i + 3])), e, false)
+		_palm(a, Vector3(-0.98 * float(q[2]), 0.03, -0.03), Vector3(-0.03 * float(q[2]), 0.0, -1.0), e * k)
+		_grip(a, 0.16 * e, 0.20 * e, 0.1)
+
+
+# مصافحة: الكفين يلتقون بنقطة وحدة بين الاثنين، كل كف على جهته وما يدخلون ببعض
+var pal: Node3D = null
+
+
+func _clasp() -> void:
+	if pal == null:
+		return
+	if not is_instance_valid(pal) or not act_on in ["shake1", "shake2"] or not pal.is_inside_tree():
+		if act_on != "shake1" and act_on != "shake2":
+			pal = null
+		return
+	var t: float = ap.current_animation_position
+	var l: float = ap.current_animation_length
+	var w: float = smoothstep(0.55, 1.05, t) * (1.0 - smoothstep(l - 0.70, l - 0.20, t))
+	if w <= 0.0:
+		return
+	var iv: Transform3D = global_transform.affine_inverse()
+	var o: Vector3 = iv * pal.global_position
+	var d: Vector3 = (o * Vector3(1, 0, 1)).normalized()
+	var lf: Vector3 = Vector3.UP.cross(d)
+	var p: Vector3 = o * 0.5 + Vector3(0, 1.02 + 0.022 * sin(t * 9.0) * smoothstep(1.0, 1.3, t), 0) + lf * -0.03
+	p.y = 1.02 + 0.022 * sin(t * 9.0) * smoothstep(1.0, 1.3, t) + o.y * 0.5
+	var f: Vector3 = (d + Vector3(0, 0.10, 0)).normalized()
+	var wr: Vector3 = p - f * CLASP[0] - lf * CLASP[1]
+	_ik(ARM_R, wr, wr + Vector3(-0.95, -0.55, -0.05), w, false)
+	_palm(ARM_R, f, lf, w)
+	_grip(ARM_R, CLASP[2] * w, CLASP[3] * w, 0.2 * w)
+
+
+static var CLASP: Array = [0.080, 0.042, 0.14, 0.20]

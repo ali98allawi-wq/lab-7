@@ -332,7 +332,7 @@ func l_raad() -> Dictionary:
 
 
 func l_sinan() -> Dictionary:
-	return look({"b": "m2", "skin": "m1o", "hair": "short02", "hc": "b9b4ac", "brow": "eyebrow002", "eye": "brown", "beard": "full", "face": {"old": 0.95}, "top": "male_worksuit01_top", "topc": "", "bot": "male_worksuit01_bot", "botc": "", "shoes": "shoes01"})
+	return look({"b": "m2", "skin": "m1o", "hair": "short02", "hc": "b9b4ac", "brow": "eyebrow002", "eye": "brown", "beard": "full", "face": {"old": 0.95}, "top": "male_worksuit01", "topc": "", "bot": "", "botc": "", "shoes": "shoes01"})
 
 
 func l_gang(i: int) -> Dictionary:
@@ -944,10 +944,9 @@ func _c1() -> bool:
 	var me2: Man = man(game.look(), 0.9, 0.6, -0.4, -0.5)
 	var sn2: Man = man(l_sinan(), -0.4, -0.5, 0.9, 0.6)
 	await film({"me": me2, "sinan": sn2}, [{"say": "gc00"}, {"len": 2.6, "do": func() -> void:
-			T()._put(me2, 0.42, 0.3, sn2.global_position)
-			T()._put(sn2, -0.30, -0.45, me2.global_position)
-			me2.act("shake1")
-			sn2.act("shake2"), "tick": func(u: float, _d: float) -> void:
+			shake_at(sn2, me2)
+			sn2.act("shake1")
+			me2.act("shake2"), "tick": func(u: float, _d: float) -> void:
 			cam_at(T()._w(-1.5, 1.6 - 0.1 * u) + Vector3(0, 1.45, 0), T()._w(0.05, -0.1) + Vector3(0, 1.15, 0), 40.0)},
 		{"say": "gc01"}, {"say": "gc02"}])
 	after(0.9, 0.6)
@@ -1126,32 +1125,67 @@ func _took(q: Dictionary) -> bool:
 
 func _chair() -> Node3D:
 	var n := Node3D.new()
-	for q in [[Vector3(0.44, 0.04, 0.44), Vector3(0, 0.45, 0)], [Vector3(0.44, 0.5, 0.04), Vector3(0, 0.74, -0.21)], [Vector3(0.04, 0.45, 0.04), Vector3(0.19, 0.22, 0.19)], [Vector3(0.04, 0.45, 0.04), Vector3(-0.19, 0.22, 0.19)], [Vector3(0.04, 0.45, 0.04), Vector3(0.19, 0.22, -0.19)], [Vector3(0.04, 0.45, 0.04), Vector3(-0.19, 0.22, -0.19)]]:
+	for q in [[Vector3(0.44, 0.04, 0.50), Vector3(0, 0.45, -0.01)], [Vector3(0.44, 0.34, 0.03), Vector3(0, 0.96, -0.245)], [Vector3(0.04, 0.45, 0.04), Vector3(0.19, 0.22, 0.06)], [Vector3(0.04, 0.45, 0.04), Vector3(-0.19, 0.22, 0.06)], [Vector3(0.035, 1.12, 0.035), Vector3(0.20, 0.56, -0.245)], [Vector3(0.035, 1.12, 0.035), Vector3(-0.20, 0.56, -0.245)]]:
 		var m: MeshInstance3D = box(q[0], "6b4a2f")
 		m.position = q[1]
 		n.add_child(m)
 	return n
 
 
+static var ROPE: Array = [0.86, 0.285, 0.10]
+
+
+# حبل يلف على صدره وإيديه وظهر الكرسي سوا، من برّه كلهم
 func _rope(m: Man) -> Node3D:
-	var n := Node3D.new()
-	for i in 3:
-		var t := MeshInstance3D.new()
-		var g := TorusMesh.new()
-		g.inner_radius = 0.185
-		g.outer_radius = 0.205
-		g.rings = 24
-		g.ring_segments = 6
-		var mt := StandardMaterial3D.new()
-		mt.albedo_color = Color("b8a27a")
-		mt.roughness = 1.0
-		g.material = mt
-		t.mesh = g
-		t.scale = Vector3(1.05, 1.0, 0.78)
-		t.position = Vector3(0, 0.80 + 0.07 * i, 0.0)
-		n.add_child(t)
+	m._girth()
+	var n := MeshInstance3D.new()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in 4:
+		var y: float = ROPE[0] + 0.050 * r
+		var g := Vector3(ROPE[1], m._front() + ROPE[2], 0.285)
+		var p: Array = []
+		for i in 41:
+			var a: float = TAU * i / 40.0
+			var c: float = cos(a)
+			var s: float = sin(a)
+			var k: float = pow(pow(absf(c), 2.6) + pow(absf(s), 2.6), -1.0 / 2.6)
+			p.append(Vector3(c * k * g.x, y + 0.006 * sin(a * 2.0 + r), s * k * (g.y if s > 0.0 else g.z)))
+		for i in 40:
+			var d: Vector3 = (p[i + 1] - p[i]).normalized()
+			var u: Vector3 = d.cross(Vector3.UP).normalized()
+			for j in 6:
+				var b0: float = TAU * j / 6.0
+				var b1: float = TAU * (j + 1) / 6.0
+				var o0: Vector3 = (u * cos(b0) + Vector3.UP * sin(b0)) * 0.0095
+				var o1: Vector3 = (u * cos(b1) + Vector3.UP * sin(b1)) * 0.0095
+				for v in [p[i] + o0, p[i + 1] + o0, p[i + 1] + o1, p[i] + o0, p[i + 1] + o1, p[i] + o1]:
+					st.add_vertex(v)
+	st.generate_normals()
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color("b8a27a")
+	mt.roughness = 1.0
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(mt)
+	n.mesh = st.commit()
 	m.add_child(n)
+	n.position.z = -0.43 + 0.0
 	return n
+
+
+# گاعد على الكرسي بالضبط
+func _sit(m: Man, at: Vector3) -> void:
+	# الحركة تگعده ورا جذره بـ 43 سم
+	m.global_position = at + Vector3(0, 0, 0.43)
+	m.yaw = 0.0
+	m.rotation.y = 0.0
+	m.act("sit_m")
+	m.ap.seek(float(m.moves["sit_m"]["len"]) - 0.03, true)
+	m.tied = 1.0
+	m.bench_on = true
+	m.bench_h = 0.515
+	m.bench_to = m.global_position
+	m.bench_y = 0.0
 
 
 func _loyal(q: Dictionary) -> bool:
@@ -1185,10 +1219,7 @@ func _loyal(q: Dictionary) -> bool:
 	var ch_n: Node3D = _chair()
 	room.add_child(ch_n)
 	var me: Man = T()._actor(game.look())
-	me.global_position = at
-	me.yaw = 0.0
-	me.act("sit_m")
-	me.tied = 1.0
+	_sit(me, at)
 	_rope(me)
 	var ab: Man = T()._actor(l_raad())
 	ab.global_position = at + Vector3(0.3, 0, 1.55)
@@ -1197,12 +1228,12 @@ func _loyal(q: Dictionary) -> bool:
 	gd.global_position = at + Vector3(-1.6, 0, 1.0)
 	T()._face(gd, me.global_position)
 	var sit := func(_u: float, _d: float) -> void:
-		me.global_position = at
+		me.global_position = at + Vector3(0, 0, 0.43)
 	await film({"me": me, "abu_raad": ab, "gd": gd}, [
 		{"len": 3.4, "tick": func(u: float, _d: float) -> void:
 			var h: Vector3 = at + Vector3(0, 1.0, 0)
 			cam_at(at + Vector3(2.4 - 0.25 * u, 1.9, 3.4 - 0.3 * u), h, 46.0)},
-		{"say": "hf00", "cam": "low", "tick": sit}, {"say": "hf01", "tick": sit}, {"say": "hf02", "tick": sit}, {"say": "hf03", "tick": sit}, {"say": "hf04", "tick": sit},
+		{"say": "hf00", "act": "say1", "tick": sit}, {"say": "hf01", "act": "", "tick": sit}, {"say": "hf02", "act": "say3", "tick": sit}, {"say": "hf03", "act": "", "tick": sit}, {"say": "hf04", "act": "say1", "tick": sit},
 		{"len": 3.0, "tick": func(u: float, dt: float) -> void:
 			T()._step(ab, at + Vector3(2.6, 0, -4.1), 1.7, dt)
 			T()._step(gd, at + Vector3(2.6, 0, -4.1), 1.6, dt)
@@ -1212,9 +1243,7 @@ func _loyal(q: Dictionary) -> bool:
 	])
 	# فك الحبل: ضغط متكرر
 	me = T()._actor(game.look())
-	me.global_position = at
-	me.act("sit_m")
-	me.tied = 1.0
+	_sit(me, at)
 	var rp: Node3D = _rope(me)
 	T().on = "saga"
 	T().cam_on = true
@@ -1240,9 +1269,9 @@ func _loyal(q: Dictionary) -> bool:
 		t0 += dt
 		mash = maxf(0.0, mash - dt * 0.09)
 		game.ui.gate._at(bar, 0.5, 1, Rect2(-150, -56, 300 * mash, 12))
-		me.global_position = at
+		me.global_position = at + Vector3(0, 0, 0.43)
 		me.tied = 1.0 - mash * 0.4
-		rp.position = Vector3(sin(t0 * 23.0) * 0.012 * minf(1.0, mash * 3.0), 0, 0)
+		rp.position.x = sin(t0 * 23.0) * 0.012 * minf(1.0, mash * 3.0)
 		cam_at(at + Vector3(1.1, 1.35, 2.0), at + Vector3(0, 0.95, 0), 42.0)
 	await fade()
 	win.queue_free()
@@ -1620,6 +1649,49 @@ func _c6() -> bool:
 	return true
 
 
+# يقرّبون من بعض، يلفون إيديهم، يبقون، ويفترقون. المسافة حسب جسم كل واحد
+var hc: Array = []
+
+
+# المصافحة: المسافة والإزاحة الي تخلي الكفين يتلامسون بس. a يمد إيده أول
+func shake_at(a: Man, b: Man) -> void:
+	var d: Vector3 = ((b.global_position - a.global_position) * Vector3(1, 0, 1)).normalized()
+	var p: Vector3 = a.global_position + d * 1.26 + Vector3(d.z, 0, -d.x) * 0.03
+	b.global_position = Vector3(p.x, b.global_position.y, p.z)
+	b.yaw = atan2(-d.x, -d.z)
+	b.rotation.y = b.yaw
+	a.yaw = atan2(d.x, d.z)
+	a.rotation.y = a.yaw
+	a.pal = b
+	b.pal = a
+
+
+func hug_gap(a: Man, b: Man) -> float:
+	a._girth()
+	b._girth()
+	return clampf(0.13 + a._front() + b._front(), 0.38, 0.405)
+
+
+func hug_step(a: Man, b: Man, u: float) -> void:
+	var g: float = hug_gap(a, b)
+	var k: float = smoothstep(0.0, 1.1, u) * (1.0 - smoothstep(4.3, 5.1, u))
+	var d: float = lerpf(1.0, g, k)
+	for q in [[a, 1.0], [b, -1.0]]:
+		var m: Man = q[0]
+		m.global_position = hc[0] + (hc[1] as Vector3) * d * 0.5 * float(q[1])
+		T_face(m, hc[0])
+		m.state("stop")
+		m.hug_d = d
+		m.hug_m = b if m == a else a
+		m.hug_on = u > 0.12 and u < 4.15
+
+
+func T_face(m: Man, to: Vector3) -> void:
+	var d: Vector3 = to - m.global_position
+	m.yaw = atan2(d.x, d.z)
+	m.rotation.y = m.yaw
+
+
 func _roof(foot: Vector3) -> void:
 	game.world.stream(HOUSE, true)
 	game.life.clear(HOUSE, 60.0)
@@ -1694,10 +1766,9 @@ func _roof(foot: Vector3) -> void:
 		{"len": 5.2, "do": func() -> void:
 			var c: Vector3 = (sr.global_position + me.global_position) * 0.5
 			var d: Vector3 = (me.global_position - sr.global_position).normalized()
-			put.call(me, c + d * 0.235, c)
-			put.call(sr, c - d * 0.235, c)
-			me.act("hug")
-			sr.act("hug"), "tick": func(u: float, _d: float) -> void:
+			hc = [c, d]
+			hug_step(me, sr, 0.0), "tick": func(u: float, _d: float) -> void:
+			hug_step(me, sr, u)
 			var c: Vector3 = (sr.global_position + me.global_position) * 0.5
 			var s: Vector3 = (me.global_position - sr.global_position).normalized().cross(up)
 			var w: Vector3 = s.rotated(up, 0.5 - 0.16 * u)

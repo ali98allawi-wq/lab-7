@@ -2685,6 +2685,7 @@ func p_saga(only: int = -1) -> void:
 						shots[id] = 1
 						n += 1
 						await shot(id)
+						print("SG ", id, " ", Time.get_ticks_msec() - t0)
 					elif F.u > mid + 0.2 and sp.has("say"):
 						F.tap()
 					continue

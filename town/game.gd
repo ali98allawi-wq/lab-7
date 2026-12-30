@@ -1270,7 +1270,7 @@ func set_fm(i: int) -> void:
 # ============ دوائر المحلات ============
 
 func _spots(dt: float) -> void:
-	if not mode in ["walk", "drive"] or ui.busy() or tale.busy():
+	if not mode in ["walk", "drive"] or ui.busy() or tale.busy() or saga.live:
 		return
 	var p: Vector3 = here()
 	var now: int = -1

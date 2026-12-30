@@ -1051,10 +1051,13 @@ func _together(i: String, a: String, go: bool) -> void:
 	if go:
 		var d: Vector3 = (game.me.global_position - m.global_position) * Vector3(1, 0, 1)
 		d = d.normalized() if d.length() > 0.1 else m.global_basis.z
-		var p: Vector3 = m.global_position + d * (1.12 if a == "shake" else 1.55)
+		var p: Vector3 = m.global_position + d * (1.26 if a == "shake" else 1.55) + (Vector3(d.z, 0, -d.x) * 0.03 if a == "shake" else Vector3.ZERO)
 		game.me.global_position = Vector3(p.x, game.me.global_position.y, p.z)
 	_face(m.global_position)
 	game.quest.count("f_shake")
+	if a == "shake":
+		game.me.pal = m
+		m.pal = game.me
 	if go:
 		game.me.act("shake2")
 	else:
