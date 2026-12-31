@@ -747,9 +747,11 @@ func seats() -> void:
 		var c: Color = GOLD if mine else (Color("55606e") if used else Color("2fbf71"))
 		for q in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(q, sb(Color(c, 0.95 if q != "pressed" else 0.7), 14, Color(1, 1, 1, 0.5), 4))
-		b.size = Vector2(56, 56)
-		b.position = mid + Vector2(-x * k * (1.05 if not two else 1.0), -(z - off) * k) - Vector2(28, 28)
+		# لازم ينضاف أول ويصير يسار-يمين، وإلا التخطيط العربي يقلب مكانه لبرّه الرسم
 		bx.add_child(b)
+		b.layout_direction = Control.LAYOUT_DIRECTION_LTR
+		b.size = Vector2(56, 56)
+		b.position = (mid + Vector2(-x * k * (1.05 if not two else 1.0), -(z - off) * k)).clamp(mid - Vector2(maxf(w / 2.0 - 30.0, 0.0), 168), mid + Vector2(maxf(w / 2.0 - 30.0, 0.0), 168)) - Vector2(28, 28)
 		var p := pic("seat", 36, INK if mine else Color.WHITE)
 		p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE

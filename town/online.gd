@@ -402,7 +402,7 @@ func _hear(ev: String, d: Dictionary) -> void:
 			# ماكو سيرفر (هوتسبوت): ناخذ الساعة من لاعب عنده ساعة السيرفر، أو من الي رقمه أصغر
 			var ts: float = num(d.get("t", 0.0), 0.0, 9.0e9)
 			if ts > 1.7e9 and not game.synced and (int(num(d.get("sv", 0), 0, 1)) == 1 or i < id):
-				game.off_s = ts - Time.get_unix_time_from_system()
+				game.set_clock(ts - Time.get_unix_time_from_system())
 			o["n"] = clean(str(d.get("n", "")), 18)
 			o["l_"] = int(num(d.get("l", 1), 1.0, 999.0))
 			o["ttl"] = str(d.get("tt", "")) if str(d.get("tt", "")) in ["الوفي", "صديق الظل"] else ""

@@ -815,7 +815,21 @@ func art(kind: String) -> Control:
 	im.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	w.add_child(im)
 	_shade(w, Vector2(0, 1), Vector2(0, 0.45), 0.94)
-	_shade(w, Vector2(0, 0), Vector2(0, 0.25), 0.45)
+	_shade(w, Vector2(0, 0), Vector2(0, 0.38), 0.85)
+	# فوگ: العنوان والشرح (ينزل لسطر ثاني إذا طال). جوّه: الشريط والأرقام
+	var up := VBoxContainer.new()
+	up.add_theme_constant_override("separation", 4)
+	up.anchor_right = 1.0
+	up.offset_left = 60
+	up.offset_right = -60
+	up.offset_top = 34
+	w.add_child(up)
+	var head: Label = ui.lab(up, "", 44, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var line: Label = ui.lab(up, "", 23, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	for q in [head, line]:
+		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		q.add_theme_constant_override("outline_size", 8)
+		q.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.06, 0.75))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.anchor_right = 1.0
@@ -823,15 +837,10 @@ func art(kind: String) -> Control:
 	v.anchor_bottom = 1.0
 	v.offset_left = 60
 	v.offset_right = -60
-	v.offset_top = -176
-	v.offset_bottom = -34
+	v.offset_top = -140
+	v.offset_bottom = -30
+	v.alignment = BoxContainer.ALIGNMENT_END
 	w.add_child(v)
-	var r1 := HBoxContainer.new()
-	v.add_child(r1)
-	var num: Label = ui.lab(r1, "", 20, SUB, HORIZONTAL_ALIGNMENT_LEFT)
-	num.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	num.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	var head: Label = ui.lab(r1, "", 44, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	var b := ProgressBar.new()
 	b.show_percentage = false
 	b.max_value = 1.0
@@ -841,12 +850,13 @@ func art(kind: String) -> Control:
 	b.add_theme_stylebox_override("fill", ui.sb(GOLD, 3, Color.TRANSPARENT, 0))
 	v.add_child(b)
 	var r2 := HBoxContainer.new()
-	r2.add_theme_constant_override("separation", 14)
+	r2.alignment = BoxContainer.ALIGNMENT_CENTER
+	r2.add_theme_constant_override("separation", 22)
 	v.add_child(r2)
-	var pc: Label = ui.lab(r2, "", 20, TXT, HORIZONTAL_ALIGNMENT_LEFT)
-	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var line: Label = ui.lab(r2, "", 21, TXT, HORIZONTAL_ALIGNMENT_RIGHT)
-	for q in [["bar", b], ["head", head], ["num", num], ["pc", pc], ["line", line], ["v", v]]:
+	var pc: Label = ui.lab(r2, "", 30, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var sz: Label = ui.lab(r2, "", 23, TXT, HORIZONTAL_ALIGNMENT_CENTER)
+	var num: Label = ui.lab(v, "", 17, SUB, HORIZONTAL_ALIGNMENT_CENTER)
+	for q in [["bar", b], ["head", head], ["num", num], ["pc", pc], ["sz", sz], ["line", line], ["v", v]]:
 		w.set_meta(q[0], q[1])
 	return w
 
@@ -866,7 +876,8 @@ func update_bar(x: float, t: String) -> void:
 	if ui.kind != "update":
 		return
 	(ui.win.get_meta("bar") as ProgressBar).value = x
-	(ui.win.get_meta("pc") as Label).text = "%d%%   %s" % [int(x * 100.0), t]
+	(ui.win.get_meta("pc") as Label).text = "%d%%" % int(x * 100.0)
+	(ui.win.get_meta("sz") as Label).text = t
 
 
 # نسخة قديمة: لازم ينزل التحديث حتى يدخل

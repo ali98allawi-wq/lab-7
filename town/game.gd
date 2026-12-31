@@ -1115,6 +1115,17 @@ func now_s() -> float:
 	return Time.get_unix_time_from_system() + off_s
 
 
+# ساعة جديدة من السيرفر أو لاعب: قبل اللعب تنحط مباشرة، ووقت اللعب نقرب منها شوية شوية حتى الوقت ما يرجع لورا
+var off_to: float = 0.0
+
+
+func set_clock(o: float) -> void:
+	off_to = o
+	if not ready_ok or mode == "menu":
+		off_s = o
+
+
+
 # السطر Date من جواب السيرفر: Tue, 29 Dec 2026 08:50:00 GMT
 func server_time(hd: PackedStringArray) -> void:
 	for h in hd:
@@ -1122,13 +1133,27 @@ func server_time(hd: PackedStringArray) -> void:
 			var p: PackedStringArray = h.substr(5).strip_edges().split(" ", false)
 			var m: int = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].find(p[2]) + 1 if p.size() >= 5 else 0
 			if m > 0:
-				off_s = float(Time.get_unix_time_from_datetime_string("%s-%02d-%02dT%s" % [p[3], m, int(p[1]), p[4]])) - Time.get_unix_time_from_system()
+				set_clock(float(Time.get_unix_time_from_datetime_string("%s-%02d-%02dT%s" % [p[3], m, int(p[1]), p[4]])) - Time.get_unix_time_from_system())
 				synced = true
 			return
 
 
+# الليل (من 6 ونص العصر لحد 6 الفجر) 25 دقيقة حقيقية، والنهار ساعتين تقريباً. اليوم كله بنفس الطول
+const NIGHT_S := 1500.0
+const DAWN := 6.0
+const DUSK := 18.4
+
+
 static func hour_at(t: float) -> float:
-	return fposmod(t, DAY_S) / 360.0
+	var u: float = fposmod(t, DAY_S)
+	var nh: float = NIGHT_S / (24.0 - DUSK + DAWN)
+	var a: float = DAWN * nh
+	var b: float = DAY_S - (24.0 - DUSK) * nh
+	if u < a:
+		return u / nh
+	if u > b:
+		return DUSK + (u - b) / nh
+	return DAWN + (u - a) / (b - a) * (DUSK - DAWN)
 
 
 # السما صافية دايماً: الي يتغير هو الوقت بس، من النهار لليل وبالعكس
@@ -1161,6 +1186,8 @@ func sky_now() -> void:
 
 
 func _sky(dt: float) -> void:
+	if absf(off_to - off_s) > 1.5:
+		off_s = move_toward(off_s, off_to, dt * 0.5)
 	var h: float = world.hour
 	# مشهد البداية له وقته الخاص، وبعده يرجع لوقت المدينة
 	if not hold and mode != "menu" and tale.on != "cut":
@@ -2955,9 +2982,9 @@ func _mid_stairs(dt: float) -> void:
 # ============ الأشياء القريبة: كراسي وبرادات وناس ============
 # مكان الحوض على كل كرسي: [النوع، الأماكن: x, z, ارتفاع, اتجاه الوجه]
 const SEATS := {
-	"wbench": [[-0.65, 0.05, 0.57, 0.0], [0.65, 0.05, 0.57, 0.0]],
-	"pbench": [[-0.75, 0.30, 0.56, 0.0], [0.75, 0.30, 0.56, 0.0], [-0.75, -0.30, 0.56, PI], [0.75, -0.30, 0.56, PI]],
-	"busstop": [[-0.50, -1.60, 0.51, PI / 2.0], [-0.50, -0.85, 0.51, PI / 2.0], [-0.50, -0.10, 0.51, PI / 2.0]],
+	"wbench": [[-0.65, -0.06, 0.57, 0.0], [0.65, -0.06, 0.57, 0.0]],
+	"pbench": [[-0.75, 0.19, 0.56, 0.0], [0.75, 0.19, 0.56, 0.0], [-0.75, -0.19, 0.56, PI], [0.75, -0.19, 0.56, PI]],
+	"busstop": [[-0.55, -1.60, 0.51, PI / 2.0], [-0.55, -0.85, 0.51, PI / 2.0], [-0.55, -0.10, 0.51, PI / 2.0]],
 }
 var seats_l: Array = []
 var seat_n: Array = []

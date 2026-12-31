@@ -295,6 +295,64 @@ func _extra3() -> void:
 	for f in ["anim3", "anim4", "anim5"]:
 		if M3d.has(f):
 			_moves_from(f, first or not lib.has_animation(str(M3d.head(f).keys()[0])))
+	_tidy()
+
+
+# ============ وقفة ومشية طبيعية ============
+# الحركات المسجلة: الچتف نازل 17 درجة، والصدر يفتر هواي ويه الخطوة، والإيدين بعيدة عن الجسم.
+# نعدلها مرة وحدة وقت التحميل، فتطلع صح عند كل الشخصيات واللاعبين وبدون حساب بكل فريم.
+# [رفعة الچتف المطلوبة، شگد يبقى من حركة الچتف، شگد يبقى من فرة الصدر، تقريب الإيد من الجسم]
+const TIDY := {"idle": [3.0, 0.5, 0.8, 5.0], "walk": [3.0, 0.3, 0.4, 7.0], "jog": [2.0, 0.35, 0.35, 8.0], "run": [2.0, 0.35, 0.5, 6.0]}
+
+
+static func _tidy() -> void:
+	for k in lib.get_animation_list():
+		var p: String = String(k).split("_")[0].rstrip("0123456789")
+		var an: Animation = lib.get_animation(k)
+		if not TIDY.has(p) or an.has_meta("tidy"):
+			continue
+		an.set_meta("tidy", true)
+		var c: Array = TIDY[p]
+		var tr: Dictionary = {}
+		for i in [PELVIS, SPINE, 2, CHEST, NECK, ARM_L - 1, ARM_L, ARM_R - 1, ARM_R]:
+			tr[i] = i
+		var n: int = an.track_get_key_count(PELVIS)
+		var q: Dictionary = {}
+		var mean: Dictionary = {}
+		for i in tr:
+			var l: Array = []
+			var e := Vector3.ZERO
+			for f in n:
+				var r: Quaternion = an.track_get_key_value(tr[i], f)
+				l.append(r)
+				e += r.get_euler() / n
+			q[i] = l
+			mean[i] = e
+		# الصدر بالمعدل يباوع لگدام: الميلان الثابت لجهة وحدة ينشال
+		var side: float = (mean[PELVIS].y + mean[SPINE].y + mean[2].y + mean[CHEST].y) / 3.0
+		var tilt: float = (mean[PELVIS].z + mean[SPINE].z + mean[2].z + mean[CHEST].z) / 3.0
+		for f in n:
+			var s0: Quaternion = q[PELVIS][f]
+			var s1: Quaternion = s0
+			for i in [SPINE, 2, CHEST]:
+				var m0 := Quaternion.from_euler(mean[i])
+				var m1 := Quaternion.from_euler(mean[i] - Vector3(0, side, tilt))
+				s0 = s0 * q[i][f]
+				var r: Quaternion = m1 * Quaternion.IDENTITY.slerp(m0.inverse() * q[i][f], c[2])
+				s1 = s1 * r
+				an.track_set_key_value(tr[i], f, r.normalized())
+			# الراس يبقى مثل ما چان
+			an.track_set_key_value(tr[NECK], f, (s1.inverse() * s0 * q[NECK][f]).normalized())
+			for a in [ARM_L, ARM_R]:
+				var sg: float = 1.0 if a == ARM_L else -1.0
+				var e: Vector3 = q[a - 1][f].get_euler()
+				var to := Vector3(0.0, -0.10 * sg, deg_to_rad(float(c[0])) * sg)
+				var r := Quaternion.from_euler(to + (e - mean[a - 1]) * float(c[1]))
+				an.track_set_key_value(tr[a - 1], f, r.normalized())
+				# الإيد تبقى بنفس تأرجحها بالعالم، بس أقرب للجسم
+				var arm: Quaternion = s0 * q[a - 1][f] * q[a][f]
+				var goal: Quaternion = Quaternion(Vector3.BACK, deg_to_rad(-float(c[3])) * sg) * arm
+				an.track_set_key_value(tr[a], f, ((s1 * r).inverse() * goal).normalized())
 
 
 func _moves_from(file: String, load_it: bool) -> void:
@@ -1173,6 +1231,7 @@ func _climb_pose() -> void:
 		_toss_pose(d2)
 		_ouch_pose(d2)
 		_gun_pose(d2)
+		_sit_pose()
 		_tied_pose()
 		_hug_pose(d2)
 		_clasp()
@@ -1262,6 +1321,7 @@ func _climb_pose() -> void:
 		_grip(ARM_R, 0.8 * reach_w, 0.9 * reach_w, 0.4 * reach_w)
 		return
 	_ground_pose(dt)
+	_sit_pose()
 	_punch_pose(dt)
 	_toss_pose(dt)
 	_ouch_pose(dt)
@@ -1540,6 +1600,32 @@ var bench_on: bool = false
 var bench_h: float = 0.45
 var bench_to := Vector3.ZERO
 var bench_y: float = 0.0
+
+
+# گاعد: ظهره عدل، راسه گدام، وكفوفه على فخذيه. نفسها عند اللاعبين الثانين
+func _sit_pose() -> void:
+	if not act_on in ["sit_m", "up_sm"] or tied > 0.0:
+		return
+	var n: float = ap.current_animation_position / maxf(ap.current_animation_length, 0.1)
+	var w: float = smoothstep(0.45, 0.95, n) if act_on == "sit_m" else 1.0 - smoothstep(0.0, 0.35, n)
+	if w <= 0.0:
+		return
+	var c: Basis = sk.get_bone_global_pose(CHEST).basis
+	var lean: float = atan2(c.y.z, c.y.y) - 0.02
+	_twist(SPINE, Quaternion(Vector3.RIGHT, -lean * 0.45), w)
+	_twist(2, Quaternion(Vector3.RIGHT, -lean * 0.30), w)
+	_twist(CHEST, Quaternion(Vector3.RIGHT, -lean * 0.25), w)
+	var par: Quaternion = sk.get_bone_global_pose(NECK).basis.get_rotation_quaternion()
+	sk.set_bone_pose_rotation(HEAD, sk.get_bone_pose_rotation(HEAD).slerp(par.inverse() * Quaternion(Vector3.RIGHT, 0.05), w))
+	for a in [ARM_L, ARM_R]:
+		var s: float = 1.0 if a == ARM_L else -1.0
+		sk.set_bone_pose_rotation(a - 1, sk.get_bone_pose_rotation(a - 1).slerp(Quaternion.from_euler(Vector3(0, -0.10 * s, 0.02 * s)), w))
+		var g0: int = LEG_L if a == ARM_L else LEG_R
+		var hip: Vector3 = sk.get_bone_global_pose(g0).origin
+		var knee: Vector3 = sk.get_bone_global_pose(g0 + 1).origin
+		var to: Vector3 = hip.lerp(knee, 0.52) + Vector3(0.015 * s, leg_r * 0.92 + 0.030, 0) + sk.position
+		_ik(a, to, to + Vector3(0.14 * s, -0.20, -0.75), w, false)
+		_palm(a, (knee - hip).normalized() + Vector3(-0.22 * s, -0.10, 0), Vector3.DOWN, w)
 
 
 # ارتفاع الحوض فوگ الخشب، والجسم يتوجه لمكانه أول الحركة

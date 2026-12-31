@@ -3025,6 +3025,7 @@ func p_quest() -> void:
 	say("walking counts", float(g.S["q"]["c"].get("walk", 0.0)) > 0.008 or float(Q.acc.get("walk", 0.0)) > 0.008, [g.S["q"]["c"], Q.acc])
 	g._drink()
 	g.off_s = 0.0
+	g.off_to = 0.0
 	g.S["q"] = {}
 	Q.fresh()
 
@@ -3726,8 +3727,9 @@ func p_sky() -> void:
 	say("same hour for all", absf(angle_difference(g.world.hour / 24.0 * TAU, g.hour_at(g.now_s()) / 24.0 * TAU)) < 0.01, [g.world.hour, g.hour_at(t0)])
 	say("server date read", (func() -> bool:
 		g.server_time(PackedStringArray(["Server: x", "Date: Tue, 29 Dec 2026 08:50:00 GMT"]))
-		var ok: bool = absf(g.now_s() - 1798534200.0) < 1.0 and g.synced
+		var ok: bool = absf(Time.get_unix_time_from_system() + g.off_to - 1798534200.0) < 1.0 and g.synced
 		g.off_s = 0.0
+		g.off_to = 0.0
 		g.synced = false
 		return ok).call())
 	var n: Dictionary = {"clear": 0, "cloud": 0, "rain": 0}
@@ -3736,7 +3738,7 @@ func p_sky() -> void:
 	say("always clear", n["rain"] == 0 and n["cloud"] == 0, n)
 	# لاعب ثاني ساعته من السيرفر، وجهازي متأخر
 	g.net._hear("w", {"i": "aaaa000001", "pid": "aaaa0000aaaa", "sv": 1, "t": Time.get_unix_time_from_system() + 4000.0, "n": "س", "l": 2, "w": {}, "c": {}})
-	say("clock from other player", absf(g.off_s - 4000.0) < 0.5, g.off_s)
+	say("clock from other player", absf(g.off_to - 4000.0) < 0.5, g.off_to)
 	g.net._gone("aaaa000001")
 	g.look()
 	g.ui.pg.wr = g.S["wear"].duplicate(true)
@@ -3759,6 +3761,7 @@ func p_sky() -> void:
 	say("keeps dancing", g.me.act_on == "dn_hip", g.me.act_on)
 	g.me.act_stop()
 	g.off_s = 0.0
+	g.off_to = 0.0
 	g.hold = true
 
 

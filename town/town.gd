@@ -219,6 +219,10 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = bp;
+	// تحت اليابسة ماكو ماي أبداً: بعض كروت الشاشة تطلع مربعات منه فوگ الشارع
+	vec2 du = (p - box.xy) / box.zw;
+	float h = texture(deep, du).r;
+	if (h > -0.75 && all(greaterThan(du, vec2(0.0))) && all(lessThan(du, vec2(1.0)))) { discard; }
 	float wake = 0.0;
 	for (int i = 0; i < 4; i++) {
 		vec2 o = wp.xz - hull[i].xy;
@@ -260,7 +264,6 @@ void fragment() {
 		rr.y = 0.10 + 0.25 * max(0.0, 0.10 - rr.y);
 		n = normalize(vv + normalize(rr));
 	}
-	float h = texture(deep, (p - box.xy) / box.zw).r;
 	float sh = wp.y - h;
 	float d = clamp(sh / 7.0, 0.0, 1.0);
 	// ضحل فيروزي، وكل ما يغمج يصير أزرق غامق
@@ -401,16 +404,16 @@ void sky() {
 "
 # الوقت: ساعة، فوگ، وسط، تحت، وهج، غيم، شمس لون، شمس قوة، إضاءة محيط
 const DAY := [
-	[0.0, "060a16", "0a1122", "141d30", "20304a", "1a2234", "8fa8d8", 0.22, 0.34],
-	[4.6, "0a1226", "141f38", "2a3350", "55507a", "252c44", "8fa8d8", 0.22, 0.36],
-	[5.8, "243b66", "566a92", "d8a68c", "ff9a5a", "c79a92", "ffb27a", 0.55, 0.60],
+	[0.0, "060a16", "0a1122", "141d30", "20304a", "1a2234", "a3b8e0", 0.42, 0.62],
+	[4.6, "0a1226", "141f38", "2a3350", "55507a", "252c44", "a3b8e0", 0.42, 0.62],
+	[5.8, "243b66", "566a92", "d8a68c", "ff9a5a", "c79a92", "ffb27a", 0.60, 0.66],
 	[7.2, "2f60a6", "6c9ac8", "e8d2b0", "ffcf92", "f2dcc8", "ffdcb0", 1.25, 0.85],
 	[10.0, "265aa6", "5a92cc", "b4cde2", "ffeccc", "f4f6fa", "fff2dc", 1.70, 0.98],
 	[15.0, "285ca8", "5f94cc", "bccfe0", "ffe8c4", "f6f6f8", "fff0d6", 1.70, 0.98],
 	[17.2, "2f5a9c", "7a94ba", "ecc08c", "ffb068", "f0c8a4", "ffc890", 1.25, 0.84],
-	[18.4, "28345e", "6a5a82", "e07a4c", "ff7a3a", "b87a78", "ff9a5c", 0.55, 0.58],
-	[19.4, "0e1630", "1c2644", "4a3c58", "7a4a5a", "34344c", "8fa8d8", 0.22, 0.38],
-	[24.0, "060a16", "0a1122", "141d30", "20304a", "1a2234", "8fa8d8", 0.22, 0.34]]
+	[18.4, "28345e", "6a5a82", "e07a4c", "ff7a3a", "b87a78", "ff9a5c", 0.60, 0.66],
+	[19.4, "0e1630", "1c2644", "4a3c58", "7a4a5a", "34344c", "a3b8e0", 0.42, 0.64],
+	[24.0, "060a16", "0a1122", "141d30", "20304a", "1a2234", "a3b8e0", 0.42, 0.62]]
 
 
 const LIC := 36
@@ -704,7 +707,7 @@ func set_hour(h: float, all: bool = true) -> void:
 	sun.light_energy = e * (1.0 - gr * 0.72) * smoothstep(0.0, 0.10, absf(sd.y + 0.03))
 	night = smoothstep(0.10, -0.10, sd.y)
 	RenderingServer.global_shader_parameter_set("night", night)
-	if all or absf(hour - sky_h) > 0.028 or absf(cloud - sky_c) > 0.02:
+	if all or absf(hour - sky_h) > (0.08 if night > 0.99 else 0.028) or absf(cloud - sky_c) > 0.02:
 		sky_h = hour
 		sky_c = cloud
 		sky_live = true
@@ -760,6 +763,8 @@ func _water() -> void:
 	var img := Image.create_from_data(hw, hd, false, Image.FORMAT_RF, hh.to_byte_array())
 	img.convert(Image.FORMAT_RH)
 	waterm = ShaderMaterial.new()
+	# ينرسم بعد الأرض، فالمغطى منه ما ينحسب أصلاً
+	waterm.render_priority = 10
 	waterm.set_shader_parameter("wave", load("res://data/wave.png"))
 	waterm.set_shader_parameter("deep", ImageTexture.create_from_image(img))
 	waterm.set_shader_parameter("box", Vector4(float(J["h"][3]), float(J["h"][4]), hw * 4.0, hd * 4.0))
