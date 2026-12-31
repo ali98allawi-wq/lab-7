@@ -155,3 +155,4 @@ Mask first. Includes all of the two lists above plus:
 - city 21 published 30 Dec: real handshake, glossy paint, soft take sound for eating/drinking.
 - NEXT: Ali sends gun sounds (shot, hit, far shot). In gun.gd _sounds()/hear(): add <gun>_far and crossfade by distance, delay by 343 m/s.
 - city 22 published 31 Dec: Ali's gun sounds, near/far by distance (gun.gd hear/_sound), im_body, test p:ears. Built by tools/gunsnd2.py (sources in his uploads, not in the repo). He sent no hit sounds.
+- 31 Dec: 305 new story lines recorded (chapters 8-12, girl story 1-7, side stories, shouts), 7 new speakers max. Script + ogg are in the PRIVATE repo mazad, branch 'voices'. NOT in the game: discuss the story with Ali, then build with lines2.py + pack_vo.py.
