@@ -684,6 +684,8 @@ func _draw() -> void:
 	if flash > 0.0:
 		for i in 6:
 			draw_rect(Rect2(Vector2(i, i) * 14.0, size - Vector2(i, i) * 28.0), Color(0.8, 0.05, 0.05, flash * 0.10), false, 28.0)
+	if game.guns.sc:
+		_lens()
 	var s: Dictionary = spots()
 	for k in s:
 		var c: Vector2 = s[k][0]
@@ -796,12 +798,34 @@ func _draw() -> void:
 		draw_string(font, Vector2(24, size.y - 14), info, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
 
 
+# عدسة السكوب: سواد برّه الدائرة، وخطوط دقيقة ونقطة حمرا بالنص
+func _lens() -> void:
+	var o: Vector2 = size / 2.0
+	var r: float = size.y * 0.46
+	var w: float = size.length()
+	draw_arc(o, r + w / 2.0, 0, TAU, 128, Color(0.008, 0.009, 0.011), w)
+	for i in 7:
+		draw_arc(o, r - 3.0 - i * 5.0, 0, TAU, 128, Color(0, 0, 0, 0.62 - i * 0.085), 5.5, true)
+	draw_arc(o, r + 2.0, 0, TAU, 128, Color(0.16, 0.17, 0.19), 3.0, true)
+	var k := Color(0.02, 0.02, 0.02, 0.9)
+	for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(o + d * 9.0, o + d * r * 0.52, k, 1.6, true)
+		draw_line(o + d * r * 0.52, o + d * r, k, 5.0, true)
+		for i in range(1, 5):
+			var p: Vector2 = o + d * r * 0.104 * i
+			var q: Vector2 = d.orthogonal() * (7.0 if i % 2 == 0 else 4.5)
+			draw_line(p - q, p + q, k, 1.5, true)
+	draw_circle(o, 3.2, Color("ff3b30"))
+
+
 # إشارة التصويب: تتوسع ويه الرمي والحركة، والعتاد يم زر الرمي
 func _cross() -> void:
 	var o: Vector2 = size / 2.0
 	var g: Node3D = game.guns
 	var w: float = game.me.aim_w
-	if w > 0.05:
+	if g.sc:
+		pass
+	elif w > 0.05:
 		var r: float = (7.0 if g.aim_on else 12.0) + g.bloom * 20.0 + 6.0 * smoothstep(0.5, 3.0, game.me.vel)
 		var c := Color(1, 1, 1, 0.92 * w)
 		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:

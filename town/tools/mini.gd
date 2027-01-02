@@ -211,3 +211,28 @@ func m_slow() -> void:
 				g.bot = {"stick": Vector2.ZERO, "brake": 1.0}; await wait(0.8); g.bot = {"stick": Vector2.ZERO}
 				say("slow %d off %.0f ang %.1f" % [zi, off, an], mv > 3.0, "moved %.1f tilt %.0f" % [mv, up])
 	await foot()
+func m_ak() -> void:
+	g.S["guns"] = {}; g.S["sl"] = ["stone", "", "", "", ""]; g.S["akg"] = 0; g.S["lvl"] = 1
+	g.world.hour = 10.0; g.world.set_hour(10.0, true)
+	await foot()
+	var o: Vector3 = g.parks._lt(1) * Vector3(0, 0.3, 12.0)
+	g.put_me(o, g.parks.LOTS[1][3] + PI); g.cy = g.me.yaw; g.cp = -0.02
+	await wait(1.5)
+	say("gift", g.S["guns"].has("ak47") and int(g.S["guns"]["ak47"]["s"]) == 2 and "ak47" in g.S["sl"] and g.S["akg"] == 1, [g.S["guns"], g.S["sl"], g.S["ammo"]])
+	await shot("ak_0")
+	g.guns.take("ak47"); await wait(0.8)
+	var cam := Camera3D.new(); g.add_child(cam); cam.fov = 26.0
+	cam.global_position = g.me.global_transform * Vector3(-1.9, 1.5, 1.5); cam.look_at(g.me.global_transform * Vector3(0, 1.15, 0.2)); cam.make_current(); await wait(0.1); cam.make_current(); await shot("ak_gun")
+	g.cam.make_current(); g.pad.held["hit"] = true; g.S["guns"]["ak47"]["n"] = 30; await wait(0.9); await shot("ak_hip"); g.pad.held.erase("hit"); await wait(0.3)
+	g._tap("aim"); await wait(1.5)
+	say("scope on", g.guns.sc and not g.me.visible and g.cam.fov < 14.0, [g.guns.sc, g.cam.fov])
+	await shot("ak_scope")
+	var n: int = int(g.S["guns"]["ak47"]["n"]); var p0: float = g.cp
+	g.pad.held["hit"] = true; await wait(0.6); await shot("ak_fire"); g.pad.held.erase("hit")
+	say("fires in scope", int(g.S["guns"]["ak47"]["n"]) < n, [n, g.S["guns"]["ak47"]["n"], g.cp - p0])
+	g.guns.load_gun(); await wait(0.4); say("reload leaves scope", not g.guns.sc and g.me.visible, ""); await wait(3.0); say("back in scope", g.guns.sc, "")
+	g._tap("aim"); await wait(0.6); say("scope off", not g.guns.sc and g.me.visible, ""); await shot("ak_off")
+	g._tap("aim"); await wait(1.0); g.guns.take(""); await wait(0.3); say("put away", not g.guns.sc and g.me.visible, "")
+	g.guns.shop(1); await wait(0.8); await shot("ak_shop"); g.ui.close()
+	var S2: Dictionary = g.S.duplicate(true); g.take_state(S2); await wait(1.0)
+	say("once only", int(g.S["akg"]) == 1 and int(g.S["ammo"]["ak47"]) == int(S2["ammo"]["ak47"]), g.S["ammo"])

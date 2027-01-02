@@ -143,6 +143,16 @@ static func build(k: String, q: Dictionary) -> Node3D:
 		m.set_instance_shader_parameter("fur", Color(str(sk[1])))
 		m.set_instance_shader_parameter("wood", float(sk[2]))
 		n.add_child(m)
+	# الكلاشن 47 ياخذ نفس نواظير الـ74: جسمهم واحد، بس ظهره أنزل 13 ملم
+	var si: int = int(q.get("s", 0))
+	if k == "ak47" and si > 0 and J["ak74"].has("sight%d" % si):
+		var m := MeshInstance3D.new()
+		m.name = "sight%d" % si
+		m.mesh = _mesh("ak74", m.name)
+		m.position.y = -0.013
+		m.visibility_range_end = 70.0
+		m.set_instance_shader_parameter("fur", Color("1c1d20"))
+		n.add_child(m)
 	n.set_meta("muz", {"g17": Vector3(0, 0.048, 0.175), "ak47": Vector3(0, 0.069, 0.64), "ak74": Vector3(0, 0.085, 0.67)}[k])
 	n.set_meta("k", k)
 	return n
@@ -240,7 +250,40 @@ func load_gun() -> void:
 			game.pad.queue_redraw())
 
 
+# جوّه السكوب: الكاميرا بعين اللاعب، وجسمه ينخفي بشاشته هو بس
+var sc: bool = false
+
+
+func _scope(v: bool) -> void:
+	if v == sc:
+		return
+	sc = v
+	game.me.visible = not v
+	game.pad.queue_redraw()
+
+
+# هدية لكل اللاعبين مرة وحدة: كلاشن 47 ويه السكوب، بدون مهمات ولا مستوى
+func gift() -> void:
+	game.S["akg"] = 1
+	give("ak47", 120)
+	var q: Dictionary = mine("ak47")
+	var own: Array = q.get("own", [])
+	for z in ["s1", "s2"]:
+		if not z in own:
+			own.append(z)
+	q["own"] = own
+	q["s"] = 2
+	if not "ak47" in game.S["sl"]:
+		game.S["sl"][4] = "ak47"
+	game.pad.slots_on = true
+	game.save()
+	game.ui.toast("وصلك كلاشن 47 ويه سكوب. تلگاه بمربعات الاختصار")
+
+
 func step(dt: float) -> void:
+	if int(game.S.get("akg", 0)) == 0 and game.S["made"] and able():
+		gift()
+	_scope(on() and aim_on and int(mine(game.held_k).get("s", 0)) == 2 and game.me.gun_aim and game.me.aim_w > 0.85 and game.me.rel_t < 0.0 and able())
 	_fx_step(dt)
 	_net_step(dt)
 	mark_t = maxf(0.0, mark_t - dt)
@@ -376,7 +419,7 @@ func _shoot() -> void:
 	if r2[1] >= 0 and (r2[0] as Vector3).distance_to(r[0]) > 0.5:
 		r = r2
 	me.kick = 1.0
-	var up: float = float(g["up"]) * steady * (0.8 if aim_on else 1.0)
+	var up: float = float(g["up"]) * steady * (0.3 if sc else 0.8 if aim_on else 1.0)
 	game.cp += up
 	game.cy += randf_range(-0.45, 0.45) * up
 	game.shake = maxf(game.shake, 0.05 if not g["two"] else 0.07)
@@ -1055,8 +1098,8 @@ func shop(i: int = 0, keep: bool = false) -> void:
 	var cr: HBoxContainer = ui.row(s, 8)
 	for z in SKIN[k].size():
 		_pick(cr, SKIN[k][z][0], "c", z, int(SKIN[k][z][3]), q, "c%d" % z)
-	if k == "ak74":
-		for y in KIT:
+	if G[k]["two"]:
+		for y in KIT if k == "ak74" else KIT.slice(0, 1):
 			ui.lab(s, y[1], 19, ui.SUB)
 			var kr: HBoxContainer = ui.row(s, 8)
 			for z in y[2].size():

@@ -107,7 +107,7 @@ var rec: Node = null
 
 
 static func fresh() -> Dictionary:
-	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "team": {}, "skip": [], "gw": [], "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
+	return {"v": 5, "name": "", "av": "m", "own": [], "money": 10, "gem": 5, "wear": {}, "have": [], "lvl": 1, "xp": 0, "hp": 100.0, "cars": [], "cur": 0, "bag": {"water": 1, "can": 1, "tools": 1}, "kit": 1, "sl": ["stone", "", "", "", ""], "rooms": [], "day": 1, "hour": 8.0, "jobs": 0, "km": 0.0, "at": [], "made": false, "tasks": {}, "pid": "", "friends": [], "mutes": [], "blocks": [], "tale": 0, "free": true, "play": 0, "cent": 0, "lic": {}, "lic_try": "", "tier": {}, "guns": {}, "akg": 0, "ammo": {}, "q": {}, "saga": {}, "title": "", "gift": 0, "team": {}, "skip": [], "gw": [], "set": {"q": 1, "fps": 60, "shadow": true, "sens": 1.0, "size": 1.0, "vol": {}, "wheel": false, "info": false}}
 
 
 func _notification(w: int) -> void:
@@ -2633,6 +2633,10 @@ func _camera(dt: float) -> void:
 	e = piv.lerp(e, cam_k)
 	lift = lerpf(lift, want_l if want_l > lift or hit.is_empty() else lift, 1.0 - exp(-dt * (7.0 if want_l > lift else 1.0)))
 	if mode != "room":
+		if guns.sc:
+			# السكوب: من عينه، بدون نعومة الكاميرا البعيدة
+			e = me.global_position + Vector3(0, 1.60, 0) - b.z * 0.12
+			fov = 13.0
 		e.y = maxf(e.y, World.SEA + 0.35 + (maxf(0.0, world.sea_y(e.x, e.z) - World.SEA) if e.z > 420.0 else 0.0))
 	var s2: float = shake * shake
 	var j := Vector3(sin(t * 47.0) + sin(t * 31.0 + 1.0), sin(t * 53.0 + 2.0) + sin(t * 37.0), 0) * 0.5 * s2
@@ -2696,7 +2700,7 @@ func _process(dt: float) -> void:
 	_pf("sky")
 	idle_look = idle_look + dt if bool(S["set"].get("auto", true)) or mode in ["enter", "leave"] else 0.0
 	if pad.look != Vector2.ZERO:
-		var se: float = float(S["set"]["sens"])
+		var se: float = float(S["set"]["sens"]) * (0.28 if guns.sc else 1.0)
 		cy -= pad.look.x * 0.0052 * se
 		cp = clampf(cp - pad.look.y * 0.0040 * float(S["set"].get("sensy", se)), -1.0, 0.55)
 		pad.look = Vector2.ZERO
